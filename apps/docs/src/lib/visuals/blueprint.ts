@@ -28,7 +28,7 @@
 import type { PartTarget } from './anatomy';
 import type { LineAxis } from './measure';
 import { SYSTEM_EVENT, atStart, settled, shadowRootsIn, systemOf, whenDrawn } from './frame';
-import { STATE_ATTRIBUTE, hold } from './pseudo-states';
+import { hold } from './pseudo-states';
 
 /** Sent on a figure's frame each time its overlay has been drawn. */
 export const DRAWN_EVENT = 'docs-blueprint-drawn';
@@ -289,17 +289,15 @@ const ownerOf = (element: Element): HTMLElement => ((element.getRootNode() as Sh
  * there: the element is held focused on the docs' side for the moment it takes to read its outline, then let go.
  */
 function focusReach(element: Element): { reach: number; radius: number } {
-  const owner = ownerOf(element);
-  const had = owner.getAttribute(STATE_ATTRIBUTE);
-  hold(owner, ['focused']);
+  // The keyboard's focus on the part, or on the part it would focus nearest it (a field's input, for the field's box).
+  const release = hold(ownerOf(element), ['focused'], { near: element });
   const style = getComputedStyle(element);
   const drawn = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
   const read = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
   // Where the component draws no outline (a ring of its own drawing), the system's: the offset, then both strokes.
   const reach = drawn ? parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth) : read('--tanrei-sys-focus-offset') + read('--tanrei-sys-focus-inner-width') + read('--tanrei-sys-focus-outer-width');
   const radius = parseFloat(style.borderStartStartRadius) || 0;
-  if (had === null) owner.removeAttribute(STATE_ATTRIBUTE);
-  else owner.setAttribute(STATE_ATTRIBUTE, had);
+  release();
   return { reach, radius: Math.max(0, radius + reach) };
 }
 

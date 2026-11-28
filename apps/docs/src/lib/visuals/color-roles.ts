@@ -125,7 +125,7 @@ function drawFigure(frame: HTMLElement, overlay: HTMLElement, subject: HTMLEleme
   const fallback = frame.getAttribute(DEFAULT_SYSTEM_ATTR) ?? '';
   const host = subject.querySelector<HTMLElement>(data.tag);
   if (!host) return;
-  if (data.held) hold(host, wordsOf(data.held, getComputedStyle(host).getPropertyValue(data.feedback).trim()));
+  if (data.held) hold(host, wordsOf(data.held, getComputedStyle(host).getPropertyValue(data.feedback).trim()), { within: subject });
   const origin = overlay.getBoundingClientRect();
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('class', 'docs-blueprint-lines');
