@@ -830,6 +830,8 @@ let clipValue: string | undefined;
 const clip = () => (clipValue ??= typeof CSS !== 'undefined' && CSS.supports('overflow', 'clip') ? 'clip' : 'hidden');
 
 const transitionsOf = (element: Element, property: RegExp) => element.getAnimations().filter((animation) => property.test((animation as CSSTransition).transitionProperty ?? ''));
+/** The transitions of `element`'s size (its block or inline size, height or width) under way. */
+export const sizeTransitionsOf = (element: Element): Animation[] => transitionsOf(element, SIZE_PROPERTIES);
 
 /**
  * MOT-5: a box whose size follows its content as one motion (the successor of `AutoHeight`'s box). `fit(true)` after
@@ -896,22 +898,23 @@ export class AnimatedSize implements ReactiveController {
     return Object.fromEntries(SIZE[this.options.axis ?? 'block'].map((property) => [property, style.getPropertyValue(property)]));
   }
 
-  /** The size the last frame drew, in the box's own `box-sizing`; none before it was first laid out. */
-  private drawn(box: HTMLElement): Record<string, string> | null {
-    if (!this.laid) return null;
-    const size = getComputedStyle(box).boxSizing === 'border-box' ? this.laid.border : this.laid.content;
-    const of: Record<string, number> = { 'block-size': size.blockSize, 'inline-size': size.inlineSize };
-    return Object.fromEntries(SIZE[this.options.axis ?? 'block'].map((property) => [property, `${of[property]}px`]));
+  /**
+   * The size the last frame drew, on each property of the axis: `told` by the caller, or in the box's own `box-sizing`
+   * from its resize observer; none before it was first laid out.
+   */
+  private drawn(box: HTMLElement, told?: { inline: number; block: number }): Record<string, string> | null {
+    const size = told ? { blockSize: told.block, inlineSize: told.inline } : this.laid && (getComputedStyle(box).boxSizing === 'border-box' ? this.laid.border : this.laid.content);
+    return size && Object.fromEntries(SIZE[this.options.axis ?? 'block'].map((property) => [property, `${property === 'block-size' ? size.blockSize : size.inlineSize}px`]));
   }
 
   /** The motion under way, if any, stopped, and the box and its content as tall and as wide as they are. */
   private stop(box: HTMLElement) {
     const content = this.options.content?.();
-    for (const animation of transitionsOf(box, SIZE_PROPERTIES)) animation.cancel();
+    for (const animation of sizeTransitionsOf(box)) animation.cancel();
     if (content) for (const animation of transitionsOf(content, /^(translate|inline-size|width)$/)) animation.cancel();
     for (const property of SET_BY_SIZE) box.style.removeProperty(property);
     if (content) for (const property of SET_ON_CONTENT) content.style.removeProperty(property);
-    if (box.hasAttribute('data-resizing')) box.removeAttribute('data-resizing');
+    box.removeAttribute('data-resizing');
     this.resizing = false;
   }
 
@@ -928,8 +931,7 @@ export class AnimatedSize implements ReactiveController {
     const run = ++this.run;
     const axis = this.options.axis ?? 'block';
     // The size shown: where the motion under way has got to, or what the last frame drew…
-    const told = drawn && Object.fromEntries(SIZE[axis].map((property) => [property, `${property === 'block-size' ? drawn.block : drawn.inline}px`]));
-    const shown = this.resizing ? this.sizes(box) : (told ?? this.drawn(box));
+    const shown = this.resizing ? this.sizes(box) : this.drawn(box, drawn);
     // …and the natural one, with the motion stopped (it would hold the box at its value otherwise).
     this.stop(box);
     if (!animate || !shown || this.options.still?.() || motionReduced() || !box.isConnected) return;
@@ -974,7 +976,7 @@ export class AnimatedSize implements ReactiveController {
       content.style.setProperty('translate', '0px 0px');
     }
     // Asking flushes style: the motion's transitions exist now. A duration of zero starts none, and none will end.
-    const running = [...transitionsOf(box, SIZE_PROPERTIES), ...(content && shift ? transitionsOf(content, /^translate$/) : [])];
+    const running = [...sizeTransitionsOf(box), ...(content && shift ? transitionsOf(content, /^translate$/) : [])];
     if (!running.length) {
       this.stop(box);
       return;
@@ -1005,14 +1007,21 @@ export class AnimatedSize implements ReactiveController {
 // state may be anywhere in a shadow tree. It is a layout the frame was about to make; letting go then changes only
 // `transition-property`, which lays nothing out.
 //
-// Nothing else is asked of an element as it is let go. Whether it is drawn is told by the page's first resize observer
-// (src/primitives/first-observer.ts), which is given every element let go and reports it in the same frame — after the
-// frame's layout, with nothing written since, and before any write of the report (the read phase's, when it is read in
-// the same report), so that what it asks costs nothing. A question of the element itself would have the browser style
-// and lay out there and then what the page skips: an element in a subtree `content-visibility` skips (a closed
-// `<details>`, a box of `content-visibility: auto` far from the view) is not reported while it is skipped, and any
-// question of its box or its style styles that subtree for it — before DOMContentLoaded on a loading page, the whole of
-// a component page's table of tokens.
+// Whether each element is drawn is asked then, of every element of the batch before any is let go, in the layout just
+// made, and only of what the page draws (`drawnAt`): from the root of its flat tree down, each element's `display` and
+// `content-visibility`, the answer for an element kept for the batch, so that the elements of one list ask its
+// container once. The walk stops above what may not be drawn — an element of `display: none`, one no slot takes, the
+// content of an element that may skip it (`content-visibility` other than `visible`, a closed `<details>`) — and asks
+// nothing of it. A question of an element the page skips would have the browser style and lay out there and then the
+// subtree it is in: an element in a subtree `content-visibility` skips (a closed `<details>`, a box of
+// `content-visibility: auto` far from the view) is drawn from no style, and any question of its box or its style styles
+// that subtree for it — before DOMContentLoaded on a loading page, the whole of a component page's table of tokens.
+//
+// An element drawn is let go, and nothing watches it: a page of a hundred rows drawn at once observes none of them. One
+// the walk stopped above is given to the page's first resize observer (src/primitives/first-observer.ts), which reports
+// it in the same frame where the page lays it out — after the frame's layout, with nothing written since, and before any
+// write of the report (the read phase's, when it is read in the same report), so that what it asks costs nothing — and
+// not while the page skips it. Reported drawn (a box of `content-visibility: auto` in the view), it waits no more.
 //
 // An element not reported by the next frame is skipped. It keeps there the style it was last given (a read of its own,
 // in its own turn): let go, a state it wrote while it settled would be drawn moving from that style when the page draws
@@ -1050,73 +1059,89 @@ interface Settler {
   box?: Element;
 }
 let settlingNow: Settler[] | null = null;
-/** By each box watched, the settlers that wait for its report. */
-const waiting = new Map<Element, Settler[]>();
-/** The settlers let go whose first report has not come: skipped, where it has not by the next frame. */
+/** By each box, the settlers that wait for its report: it is watched while there are any. */
+const waiting = new WeakMap<Element, Set<Settler>>();
+/** The settlers let go undrawn whose first report has not come: skipped, where it has not by the next frame. */
 const unasked = new Set<Settler>();
 
 /** `settler` waits for the report of `box`, which the first observer gives as it observes it, and as it is laid out. */
 const watch = (settler: Settler, box: Element) => {
   settler.box = box;
-  const list = waiting.get(box);
-  if (list) list.push(settler);
-  else {
-    waiting.set(box, [settler]);
+  let list = waiting.get(box);
+  if (!list?.size) {
+    waiting.set(box, (list = new Set()));
     reports.set(box, reported);
     firstObserver!.observe(box);
   }
+  list.add(settler);
 };
 
 /** `settler` waits for its box no more; the box is unwatched where no other settler waits for it. */
 const unwatch = (settler: Settler) => {
-  const list = waiting.get(settler.box!)?.filter((each) => each !== settler);
-  if (list?.length) waiting.set(settler.box!, list);
-  else if (waiting.delete(settler.box!)) firstObserver!.unobserve(settler.box!);
+  const list = waiting.get(settler.box!);
+  if (list?.delete(settler) && !list.size) firstObserver!.unobserve(settler.box!);
 };
 
 /**
  * What a report of `box` asks, read with the report's other reads: whether it is drawn (no box is no visibility,
- * `checkVisibility()`). A settler's first report, as it is let go: drawn, it waits no more; not drawn, it waits for the
+ * `checkVisibility()`). A settler's first report, as it is let go without being found drawn: drawn, it waits no more; not drawn, it waits for the
  * box that is laid out as it is drawn — of the elements up its flat tree from it that are not drawn, the last before
  * the nearest that is: the container not shown, whatever it holds (a host of `display: contents` has no box of its own
  * and draws its children in its place; a slot has none either), or the host itself where its parent is drawn. That box
  * is watched from the next frame: an element observed in the middle of a frame's reports, no deeper in the tree than
  * the last one reported, is left undelivered. A later report, drawn: the settler settles from this frame, but where a
- * transition runs in it that it did not carry skipped (`moving`). Nothing is asked of an element's style: one that no
- * slot takes (an option of a list not shown) has a style of its own nowhere, and asking for it has WebKit answer it
- * from then on as no ancestor's (its `color` the initial black).
+ * transition runs in it that it did not carry skipped (`moving`). Nothing is asked of an element's style here.
  */
-const reported = (box: Element) => [
-  () => {
-    const drawn = box.checkVisibility();
-    const writes: (() => void)[] = [];
-    for (const each of waiting.get(box) ?? []) {
-      const host = each.host!;
-      if (unasked.delete(each)) {
-        if (drawn) unwatch(each);
-        else {
-          let up = host;
-          for (let at = flatParent(host); at && !at.checkVisibility(); at = flatParent(at)) up = at;
-          if (up !== box) {
-            unwatch(each);
-            writes.push(() => requestAnimationFrame(() => each.host && watch(each, up)));
-          }
-        }
-      } else if (drawn) {
+const reported = (box: Element): PhaseRead[] =>
+  [...(waiting.get(box) ?? [])].map((each) => () => {
+    const host = each.host!;
+    if (box.checkVisibility()) {
+      unwatch(each);
+      // Held but where a transition runs in what its settling holds (`moving`) — its shadow root, or a light-DOM
+      // element's subtree — other than on the element that appears, which settling leaves alone.
+      if (
+        !unasked.delete(each) &&
+        (host.hasAttribute(SKIPPED) ||
+          !((host.shadowRoot ?? host) as Element).getAnimations({ subtree: true }).some((animation) => animation instanceof CSSTransition && !(animation.effect as KeyframeEffect).target!.hasAttribute(APPEARING)))
+      )
+        return () => {
+          host.removeAttribute(SKIPPED);
+          each.hold!();
+          settleAfterTwoFrames(each);
+        };
+    } else if (unasked.delete(each)) {
+      let up = host;
+      for (let at = flatParent(host); at && !at.checkVisibility(); at = flatParent(at)) up = at;
+      if (up !== box) {
         unwatch(each);
-        if (host.hasAttribute(SKIPPED) || !moving(host))
-          writes.push(() => {
-            host.removeAttribute(SKIPPED);
-            each.hold!();
-            settleAfterTwoFrames(each);
-          });
+        return () => requestAnimationFrame(() => each.host && watch(each, up));
       }
     }
-    return () => {
-      for (const write of writes) write();
-    };
-  },
-];
+  });
+
+/**
+ * Whether `at` is drawn, and may draw its content (truthy): asked from the root of its flat tree down, in a layout just
+ * made, and of nothing below an element that is not, or may not draw its content — `display: none`; no slot takes it;
+ * `content-visibility` other than `visible` (a box the page may skip, which it styles only as it draws it); a closed
+ * `<details>` (its content is skipped or has no box, whatever its own style says). Falsy is not found drawn, which the
+ * first resize observer then answers. Nothing is asked of an element no slot takes: it has a style of
+ * its own nowhere, and asking for it has WebKit answer it from then on as no ancestor's (its `color` the initial
+ * black). `seen` holds the batch's elements found drawn, which their children start from.
+ */
+let seen: Set<Element>;
+const drawnAt = (at: Element): unknown => {
+  const up = flatParent(at);
+  let style: CSSStyleDeclaration;
+  return (
+    seen.has(at) ||
+    ((!up || drawnAt(up)) &&
+      !(up?.shadowRoot && at.parentElement == up) &&
+      (style = getComputedStyle(at)).display != 'none' &&
+      style.contentVisibility == 'visible' &&
+      !at.matches('details:not([open])') &&
+      seen.add(at))
+  );
+};
 
 const settleAfterTwoFrames = (settler: Settler): void => {
   if (typeof requestAnimationFrame !== 'function') return settler.done();
@@ -1127,13 +1152,16 @@ const settleAfterTwoFrames = (settler: Settler): void => {
       settlingNow = null;
       requestAnimationFrame(() => {
         void document.documentElement.offsetWidth;
+        // Every host is asked before any is let go: a style written would have the next question style the page again.
+        // Only the hosts not found drawn are watched.
+        seen = new Set();
         for (const each of batch) {
-          each.done();
-          if (each.host) {
+          if (each.host && !drawnAt(each.host)) {
             unasked.add(each);
             watch(each, each.host);
           }
         }
+        for (const each of batch) each.done();
         // Not reported by the next frame: skipped.
         requestAnimationFrame(() => {
           for (const each of batch) if (unasked.delete(each)) each.host?.setAttribute(SKIPPED, '');
@@ -1152,21 +1180,6 @@ const settleAfterTwoFrames = (settler: Settler): void => {
 export const afterTwoFrames = (done: () => void): void => settleAfterTwoFrames({ done });
 
 /**
- * Whether a transition runs in what `host`'s settling holds — its shadow root, or a light-DOM element's subtree — other
- * than on the element that appears, which settling leaves alone.
- */
-const moving = (host: Element): boolean =>
-  ((host.shadowRoot ?? host) as Element).getAnimations({ subtree: true }).some((animation) => animation instanceof CSSTransition && !(animation.effect as KeyframeEffect).target!.hasAttribute(APPEARING));
-
-/** The settler waits for nothing more, and lets nothing go that is no longer its: its host was taken out of the page. */
-const stopWaiting = (settler: Settler) => {
-  settler.host?.removeAttribute(SKIPPED);
-  settler.host = undefined;
-  unasked.delete(settler);
-  if (settler.box) unwatch(settler);
-};
-
-/**
  * MOT-3: the host carries `data-tanrei-settling` from each time it is connected until two frames after its first
  * update there — the frame its first render is drawn in, and the one after it, where a state it measured in a frame
  * callback or a resize observer is written — and `settleStyles` (src/styles/motion.ts) starts no transition in it
@@ -1174,10 +1187,10 @@ const stopWaiting = (settler: Settler) => {
  * skips) settles again from the first frame it is drawn in until two frames after it, so that it is first shown at rest
  * whenever that is — unless a transition already runs in it then, begun by what showed it (the focus or the states a
  * surface's opening gives it), which plays on as on every later showing; one the page skips carries
- * `data-tanrei-skipped` until then, and starts no transition meanwhile. Nothing is asked of a host as it is let go: the
- * page's first resize observer tells whether it is drawn. It makes a state
- * written late arrive without a motion, not on time: the component still writes its first state where it renders
- * (`willUpdate`).
+ * `data-tanrei-skipped` until then, and starts no transition meanwhile. Whether a host is drawn as it is let go is
+ * asked only of what the page draws, from the root down; the page's first resize observer tells it of the others. It
+ * makes a state written late arrive without a motion, not on time: the component still writes its first state where it
+ * renders (`willUpdate`).
  */
 export class Settle implements ReactiveController {
   /** Whether the host is settling. */
@@ -1197,7 +1210,7 @@ export class Settle implements ReactiveController {
         this.settling = false;
         this.host.removeAttribute(SETTLING);
       },
-      // As it is connected, and again as it is first drawn: only this connection's settler waits for that (stopWaiting).
+      // As it is connected, and again as it is first drawn: only this connection's settler waits for that (hostDisconnected).
       hold: () => {
         this.settling = true;
         this.host.setAttribute(SETTLING, '');
@@ -1213,9 +1226,11 @@ export class Settle implements ReactiveController {
 
   hostDisconnected() {
     // Taken out before it was let go: it waits to be drawn no more, and is let go now; where it is still in a batch it
-    // is let go there as what is let go regardless, which no connection heeds.
+    // is let go there as what is let go regardless, which no connection heeds. It lets nothing go that is no longer its.
     const settler = this.settler!;
-    stopWaiting(settler);
+    this.host.removeAttribute(SKIPPED);
+    settler.host = undefined;
+    unwatch(settler);
     settler.done();
     this.settler = undefined;
     settlers.delete(this.host);

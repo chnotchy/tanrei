@@ -44,9 +44,12 @@ export const STILL_POINTER = 'data-tanrei-still-pointer';
 const QUIET = 'transition-property: none !important;';
 const withPseudos = (selectors: string[]) => selectors.flatMap((selector) => [selector, `${selector}::before`, `${selector}::after`]).join(',\n');
 
-/** A shadow root in which nothing, the host and its pseudo-elements included, starts a transition while `host` matches. */
-const quietWhile = (host: string): CSSResult =>
-  unsafeCSS(`${withPseudos([`:host(${host}:not([${APPEARING}]))`, `:host(${host}) :not([${APPEARING}])`])} {
+/**
+ * A shadow root in which nothing, the host and its pseudo-elements included, starts a transition while the host matches
+ * one of `hosts`: one rule, its selectors in their order.
+ */
+const quietWhile = (...hosts: string[]): CSSResult =>
+  unsafeCSS(`${withPseudos(hosts.flatMap((host) => [`:host(${host}:not([${APPEARING}]))`, `:host(${host}) :not([${APPEARING}])`]))} {
   ${QUIET}
 }`);
 
@@ -54,7 +57,7 @@ const quietWhile = (host: string): CSSResult =>
  * The shadow root's rule: nothing in it starts a transition while the host settles — except the element that appears.
  * Composed last in every element's styles (`TanreiElement`).
  */
-export const settleStyles: CSSResult = /* @__PURE__ */ (() => quietWhile(`:is([${SETTLING}], [${SKIPPED}])`))();
+export const settleStyles: CSSResult = /* @__PURE__ */ (() => quietWhile(`[${SETTLING}]`, `[${SKIPPED}]`))();
 
 /**
  * The shadow root's rule for a hover under a pointer that has not moved since the surface the host is in opened: nothing

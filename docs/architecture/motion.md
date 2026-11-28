@@ -144,16 +144,21 @@ How the web package keeps MOT-3 and MOT-4 (`packages/web/src/primitives/motion.t
   first update there: the frame its first render is drawn in, and the one after it, where a state it measured in a
   frame callback or a resize observer is written. An element the page does not draw then (`display: none` on it or an
   ancestor, a subtree `content-visibility: hidden` skips) is let go with the others and settles again from the first
-  frame it is drawn in, until two frames after it, so that it is first shown at rest whenever that is. Nothing is asked
-  of an element as it is let go: whether it is drawn is told by the page's first resize observer, the one the read
-  phase shares, which reports it in that frame before anything in the report is written — so the question forces no
-  style or layout of its own. One reported not drawn waits for the box laid out as it is drawn: up the flat tree, the
-  element not drawn just below the nearest one that is (the hidden container; a host of `display: contents` has no box
-  of its own). Content the page skips (a closed `<details>`, a box of `content-visibility: auto` far from the view) is
-  not reported while it is skipped, and a question of it would style the whole skipped subtree there and then: an
-  element not reported by the next frame carries `data-tanrei-skipped` instead, which starts no transition in it, until
-  the first frame it is drawn in, where it settles. Meanwhile nothing in a settling element starts a transition
-  (`transition-property: none`, never a zero duration, which still runs a transition that has a delay). The element a
+  frame it is drawn in, until two frames after it, so that it is first shown at rest whenever that is. Whether an
+  element is drawn as it is let go is asked in the layout just made, before any element of the batch is let go, and only
+  of what the page draws: from the root of its flat tree down, each element's `display` and `content-visibility`, each
+  answered once for the batch, stopping above an element of `display: none`, one no slot takes, and the content of a
+  closed `<details>` or of a box whose `content-visibility` is not `visible`. An element found drawn is let go and
+  watched by nothing: a page of a hundred rows drawn at once observes none of them. Only the others are given to the
+  page's first resize observer, the one the read phase shares, which reports them in that frame before anything in the
+  report is written — so the question forces no style or layout of its own. One reported not drawn waits for the box
+  laid out as it is drawn: up the flat tree, the element not drawn just below the nearest one that is (the hidden
+  container; a host of `display: contents` has no box of its own). Content the page skips (a closed `<details>`, a box
+  of `content-visibility: auto` far from the view) is not reported while it is skipped, and a question of it would style
+  the whole skipped subtree there and then: an element not reported by the next frame carries `data-tanrei-skipped`
+  instead, which starts no transition in it, until the first frame it is drawn in, where it settles. Meanwhile nothing
+  in a settling element starts a transition (`transition-property: none`, never a zero duration, which still runs a
+  transition that has a delay). The element a
   surface's entrance moves (`data-tanrei-appear`) is left alone: its entrance is MOT-4's to play or skip.
 - **Settling holds what starts, never what is under way.** An element in which a transition already runs as it is
   first drawn is not held again. That transition was begun by the change that showed it — the task of the act or the

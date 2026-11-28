@@ -1,5 +1,5 @@
 import { type PropertyDeclarations, type PropertyValues, html } from 'lit';
-import { AnimatedSize, numericAttribute, report, usableLength } from '../../primitives/index.js';
+import { AnimatedSize, numericAttribute, report, sizeTransitionsOf, usableLength } from '../../primitives/index.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { ANCHORS, AXES, styles } from './size-transition.styles.js';
 import { DEBUG } from '../../primitives/debug.js';
@@ -26,7 +26,6 @@ interface Room {
   direction: string;
 }
 
-const SIZE_TRANSITIONS = /^(block-size|inline-size|height|width)$/;
 /** The attribute a size transition carries while it moves: one that holds another follows it (SZT-6). */
 const RESIZING = 'data-resizing';
 
@@ -254,7 +253,7 @@ export class TanreiSizeTransition extends TanreiElement {
     this.target = now;
     if (this.size.resizing) {
       this.toggleAttribute(RESIZING, true);
-      const motions = box.getAnimations().filter((animation) => SIZE_TRANSITIONS.test((animation as CSSTransition).transitionProperty ?? ''));
+      const motions = sizeTransitionsOf(box);
       void Promise.allSettled(motions.map((animation) => animation.finished)).then(() => {
         if (change !== this.change) return;
         this.toggleAttribute(RESIZING, false);
