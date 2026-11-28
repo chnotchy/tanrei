@@ -1,6 +1,7 @@
-// Where the package's probes stand (src/primitives/probe-place.ts): an element the package puts in the page for the
-// instant it is measured — the style queries' probe, the box of the window `windowBox()` reads — goes at the end of the
-// body once there is one, never into the root element. A child put in or taken out of the root element has Firefox
+// Where the package's probes stand (`windowBox()` in src/primitives/modal.ts, `placeProbe()` in src/primitives/separation.ts):
+// an element the package puts in the page for the instant it is measured — the style queries' probe, the box of the
+// window `windowBox()` reads — goes at the end of the body once there is one, and into the root element only where the
+// body holds what is fixed in a box of its own. A child put in or taken out of the root element has Firefox
 // style the whole body again, each way: it marks the root element for the rules that look at a child's place among its
 // siblings, and the light-DOM stylesheets' rules whose last part names no tag or class are tried on the body and the
 // head too (about 200 ms each way on the documentation's Button page, against about 10 ms at the end of the body). So
@@ -63,14 +64,12 @@ test('MNU-35: the style queries\' probe a loading page asks is put at the end of
   expect(await page.evaluate(() => [...document.body.children].some((child) => child.shadowRoot?.querySelector('[data-tanrei-style-query-probe]'))), 'the probe is taken out').toBe(false);
 });
 
-/** A page of `body`, in a document whose body has the style `bodyStyle`, with the modal primitives as they are built. */
+/** A page of `body`, in a document whose body has the style `bodyStyle`, with the modal primitives as they are built (they import nothing). */
 async function windowPage(page: Page, bodyStyle: string) {
   await page.route(PAGE, (route) =>
     route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>html { margin: 0 } body { margin: 0 37px; ${bodyStyle} }</style></head><body><p>Content</p></body></html>` }),
   );
-  for (const file of ['modal.js', 'probe-place.js']) {
-    await page.route(`${PAGE}${file}`, (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: read(`dist/primitives/${file}`) }));
-  }
+  await page.route(`${PAGE}modal.js`, (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: read('dist/primitives/modal.js') }));
   await page.goto(PAGE);
 }
 
@@ -78,13 +77,13 @@ async function windowPage(page: Page, bodyStyle: string) {
 const boxes = (page: Page) =>
   page.evaluate(async () => {
     const { windowBox } = (await import('/modal.js' as string)) as { windowBox(root: HTMLElement): { left: number; right: number } };
-    const read = windowBox(document.documentElement);
+    const { left: readLeft, right: readRight } = windowBox(document.documentElement);
     const fixed = document.createElement('div');
     fixed.style.cssText = 'position: fixed; left: 0; right: 0; top: 0; height: 0';
     document.documentElement.append(fixed);
     const { left, right } = fixed.getBoundingClientRect();
     fixed.remove();
-    return { read, window: { left, right } };
+    return { read: { left: readLeft, right: readRight }, window: { left, right } };
   });
 
 test('NVD-97, MDL-2: the window\'s box is read from a probe at the end of the body, and is the window\'s, not the body\'s', async ({ page }) => {
@@ -98,12 +97,17 @@ test('NVD-97, MDL-2: the window\'s box is read from a probe at the end of the bo
   expect(root).toEqual(['div']);
 });
 
+// Where the body holds it, a probe fixed to the window has an offsetParent there, in all three engines, and nowhere else:
+// it is then read from a child of the root element.
 for (const [what, style] of [
   ['a transform', 'transform: translateX(11px)'],
+  ['a translation of its own', 'translate: 11px'],
   ['a filter', 'filter: blur(0px)'],
-  ['layout containment', 'contain: layout'],
-  ['a container', 'container-type: inline-size'],
+  ['a backdrop filter', 'backdrop-filter: blur(1px)'],
+  ['paint containment', 'contain: paint'],
   ['a promised transform', 'will-change: transform'],
+  ['content skipped while out of view', 'content-visibility: auto'],
+  ['a 3D context', 'transform-style: preserve-3d'],
 ] as const) {
   test(`NVD-97, MDL-2: where the body holds what is fixed in a box of its own (${what}), the window's box is read from a child of the root element`, async ({ page }) => {
     await watch(page);
@@ -111,7 +115,31 @@ for (const [what, style] of [
     const { read, window } = await boxes(page);
     expect(read).toEqual(window);
     const { root, body } = await seen(page);
-    expect(body).toEqual([]);
+    expect(body, 'put in the body first').toEqual(['window']);
     expect(root).toEqual(['window', 'div']);
   });
 }
+
+// A style that holds nothing fixed leaves the probe in the body.
+for (const [what, style] of [
+  ['a container', 'container-type: inline-size'],
+  ['a promised opacity', 'will-change: opacity'],
+] as const) {
+  test(`NVD-97, MDL-2: where the body holds nothing fixed (${what}), the window's box is read at the end of the body`, async ({ page }) => {
+    await watch(page);
+    await windowPage(page, style);
+    const { read, window } = await boxes(page);
+    expect(read).toEqual(window);
+    const { root, body } = await seen(page);
+    expect(body).toEqual(['window']);
+    expect(root).toEqual(['div']);
+  });
+}
+
+// WebKit holds what is fixed in a body with its prefixed backdrop filter (all Safari 17 reads); the other engines do not
+// read the prefixed name. Either way the box is the window's.
+test('NVD-97, MDL-2: the window\'s box is the window\'s where the body has a prefixed backdrop filter', async ({ page }) => {
+  await windowPage(page, '-webkit-backdrop-filter: blur(1px)');
+  const { read, window } = await boxes(page);
+  expect(read).toEqual(window);
+});

@@ -1,5 +1,3 @@
-import { fixedProbeParent } from './probe-place.js';
-
 /**
  * The modal `<dialog>`s of Tanrei's surfaces open in this window, the topmost last: every surface opened with
  * `openModal()` (src/primitives/modal-exit.ts) — a dialog, a modal layer, a modal side or bottom sheet, a modal navigation
@@ -251,13 +249,22 @@ export const SCROLL_HOLD_INSET = { left: '--tanrei-scroll-hold-inset-left', righ
 
 /**
  * Where the window's own box stands — the containing block of an element in `position: fixed`, and the box the top layer
- * and its backdrop are laid out in — read from such an element for the instant it is measured: at the end of the body,
- * or a child of the root where the body would hold it in a box of its own (`fixedProbeParent()`, src/primitives/probe-place.ts:
- * a child put in the root element and taken out has Firefox style the whole body twice). The root's `clientWidth` does
- * not say it: Chromium keeps a stable gutter and reports it as no room taken. The scroll hold reads it, and so does what
- * is sized against the window while the scroll is held (the drawer over the content, NVD-97).
+ * and its backdrop are laid out in — read from such an element for the instant it is measured. The root's `clientWidth`
+ * does not say it: Chromium keeps a stable gutter and reports it as no room taken. The scroll hold reads it, and so does
+ * what is sized against the window while the scroll is held (the drawer over the content, NVD-97).
  * `viewport` is the width `100vw` resolves to in the same instant, which counts what the box does not (a classic scroll
  * bar, a kept gutter), as each engine counts it: a style that reads `100vw` takes the difference off.
+ *
+ * The probe stands at the end of the body, not in the root element. Firefox marks an element when a rule that looks at
+ * a child's place among its siblings (`:first-child`, `+`, `~`) is tried on its children, and a child put in or taken
+ * out of a marked element has it style again every sibling after it and the child that was last before it, with all
+ * they hold. Rules whose last part names no tag or class (`:where(* + *)`: this package's light-DOM stylesheets have
+ * them) are tried on the head and the body too, so on a page that loads them a probe in the root element had the whole
+ * body styled again as it went in and as it came out: about 0.1 s each way on the documentation's Button page (13,000
+ * elements), against a few milliseconds at the end of the body. Where the body holds what is fixed in a box of its own
+ * (a transform, a filter, layout or paint containment, skipped content, a promise of one in `will-change`), the probe
+ * there has an offsetParent, which it has nowhere its box is the window's, in all three engines: it then reads from a
+ * child of the root element, as it did before.
  */
 export function windowBox(root: HTMLElement) {
   const probe = document.createElement('div');
@@ -265,7 +272,8 @@ export function windowBox(root: HTMLElement) {
   const unit = document.createElement('div');
   unit.style.cssText = 'width:100vw;min-width:0;max-width:none;height:0;margin:0;padding:0;border:0';
   probe.append(unit);
-  fixedProbeParent(root).append(probe);
+  (document.body ?? root).append(probe);
+  if (probe.offsetParent) root.append(probe);
   const { left, right } = probe.getBoundingClientRect();
   const viewport = unit.getBoundingClientRect().width;
   probe.remove();
