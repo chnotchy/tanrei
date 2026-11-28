@@ -60,7 +60,7 @@ import { WordsController } from '../../primitives/words.js';
 import { fillPlaces } from '../../primitives/places.js';
 // Not re-exported by the primitives' index: internal to a region and its destinations.
 import { askDestinationContext } from '../../primitives/destination.js';
-import { type CutTextContent, CutTextTip, isCut } from '../../primitives/cut-text.js';
+import { type CutTextContent, CutTextTip, TipWait, isCut } from '../../primitives/cut-text.js';
 import { flatParent } from '../../primitives/flat-tree.js';
 import { ownDirection } from '../../styles/product-text.js';
 import { TanreiBadge } from '../badge/badge.js';
@@ -80,6 +80,11 @@ import { TanreiElement } from '../../primitives/element.js';
 import { startFromNextFrame, statesFromNextFrame } from '../../primitives/motion.js';
 import { cancelPhaseRead, readInPhase, readTogether } from '../../primitives/read-phase.js';
 import { DEBUG } from '../../primitives/debug.js';
+// What the drawer writes on its host, its dialog or its panel (each holds every item) is written counted: a custom
+// property written alone leaves the element's number of them as it was, and WebKit then compares the token set each
+// element below inherits, value by value (a name written alone on the host of an open drawer of 350 elements: 0.19 to
+// 0.29 s; counted, 0.18 to 0.20 s — what is left is the restyle of every element that inherits it).
+import { writeCounted } from '../../set-tokens.js';
 
 export type { TanreiNavigationChangeDetail } from '../../primitives/index.js';
 
@@ -175,8 +180,8 @@ const ITEM = 'tanrei-navigation-drawer-item';
 const GROUP = 'tanrei-navigation-drawer-group';
 const SECTION = 'tanrei-navigation-drawer-section';
 const DRAWER = 'tanrei-navigation-drawer';
-/** NVD-97: the width of the window's own box, measured, less a scroll bar or a gutter kept for one, for the styles (\`windowWatch\`). */
-const WINDOW = '--_nvd-window';
+/** NVD-97: what \`100vw\` counts that the window's own box does not — a scroll bar or a gutter kept for one — for the styles (\`windowWatch\`). */
+const BAR = '--_nvd-bar';
 /** The drawer's cells: its destinations and its groups' rows. */
 const CELLS = `${ITEM}, ${GROUP}`;
 
@@ -502,25 +507,19 @@ abstract class DrawerCell extends TanreiElement {
     return this.renderRoot?.querySelector<TanreiTooltip>('.tip') ?? null;
   }
 
-  private tipTimer: ReturnType<typeof setTimeout> | undefined;
+  /** NVD-56: the tooltip's show and hide delays, read from `.tip-clock` in the frame's read phase. */
+  private readonly tipWait = new TipWait(() => this.renderRoot?.querySelector('.tip-clock') ?? null);
   private hovered = false;
 
   /** NVD-56: shows or hides the cell's name beside it. The tooltip is the tooltip component's plain one, opened by the cell. */
   private showName(shown: boolean) {
-    clearTimeout(this.tipTimer);
+    this.tipWait.cancel();
     if (!shown) {
       this.sightline?.disconnect();
       this.sightline = null;
     }
     const tip = this.tip;
     if (tip && tip.open !== shown) tip.open = shown;
-  }
-
-  /** The tooltip's waits, as its tokens resolve now, in ms. */
-  private tipWaits(): { show: number; hide: number } {
-    const clock = this.renderRoot?.querySelector('.tip-clock');
-    const style = clock ? getComputedStyle(clock) : null;
-    return { show: ms(style?.transitionDelay ?? ''), hide: ms(style?.transitionDuration ?? '') };
   }
 
   /** NVD-56: a fine pointer resting on the cell shows its name after the tooltip's show delay; a touch does not. */
@@ -531,10 +530,9 @@ abstract class DrawerCell extends TanreiElement {
       return;
     }
     this.hovered = true;
-    clearTimeout(this.tipTimer);
-    this.tipTimer = setTimeout(() => {
+    this.tipWait.start('show', () => {
       if (this.hovered && this.unnamed) this.showName(true);
-    }, this.tipWaits().show);
+    });
   };
 
   protected readonly onPointerLeave = (event: PointerEvent) => {
@@ -542,11 +540,11 @@ abstract class DrawerCell extends TanreiElement {
     if (event.pointerType === 'touch') return;
     this.cutTip.pointerLeave(event.pointerType);
     this.hovered = false;
-    clearTimeout(this.tipTimer);
+    this.tipWait.cancel();
     // NVD-56: only a cell drawn without its label has a name to hide (an expanded row draws no `.tip`); and it stays
     // while the cell has keyboard focus, as a tooltip does.
     if (!this.unnamed || this.cell?.matches(':focus-visible')) return;
-    this.tipTimer = setTimeout(() => this.showName(false), this.tipWaits().hide);
+    this.tipWait.start('hide', () => this.showName(false));
   };
 
   /** An activation closes the tooltip, and so does focus leaving the cell. */
@@ -580,7 +578,7 @@ abstract class DrawerCell extends TanreiElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    clearTimeout(this.tipTimer);
+    this.tipWait.cancel();
     this.cutTip.hide();
     this.sightline?.disconnect();
     this.sightline = null;
@@ -596,7 +594,7 @@ abstract class DrawerCell extends TanreiElement {
     if (before && before.selected !== this.context.selected && before.collapsed === this.context.collapsed) markConditionChange(this.cell);
     // NVD-56: a cell that draws its label again, or leaves the collapsed form, has no tooltip to leave open; NVD-75: nor
     // does a cut row that collapses.
-    if (!this.unnamed) clearTimeout(this.tipTimer);
+    if (!this.unnamed) this.tipWait.cancel();
     if (before && !before.collapsed && this.context.collapsed) this.cutTip.hide();
   }
 
@@ -2180,21 +2178,27 @@ export class TanreiNavigationDrawer extends TanreiElement {
   private instantFrame = 0;
   private readonly sizes = new ResizeObserver(() => this.measure());
   /**
-   * NVD-97: the width of the window's own box while the drawer is over the content — the box the panel and its scrim are
-   * laid out in, less a scroll bar that takes room in it, which \`100vw\` counts (a classic one, or the gutter the page's
-   * scroll hold keeps) — for the styles (\`--_nvd-window\`): the room over the content, at which every part of the drawer
-   * and its items lay their rows out, is reckoned from it, as the panel itself is held to its containing block, that box
-   * exactly. Watched on the root element's box, which changes with the window's width and with a scroll bar that comes,
-   * goes or gives its room to the root's padding while the page's scroll is held, and then read as the box of an element
-   * fixed to the window (\`windowBox()\`) — not as the root's \`clientWidth\`, which Chromium does not narrow by the
-   * gutter its scroll hold keeps (Linux, Windows), so that a drawer that measured the window while the scroll was held
-   * laid its rows out a bar's width wider than the panel; and never off the drawer, whose width follows it. Where the
-   * hold keeps a gutter the root's box and the window's own box stay as they were, and so does the value.
+   * NVD-97: while the drawer is over the content, what \`100vw\` counts that the window's own box does not — the box the
+   * panel and its scrim are laid out in, which a scroll bar takes room in (a classic one, or the gutter the page's
+   * scroll hold keeps) — for the styles (\`--_nvd-bar\`): the room over the content, at which every part of the drawer
+   * and its items lay their rows out, is reckoned from \`100vw\` less it, as the panel itself is held to its containing
+   * block, that box exactly. Watched on the root element's box, which changes with the window's width and with a scroll
+   * bar that comes, goes or gives its room to the root's padding while the page's scroll is held, and then read as the
+   * box of an element fixed to the window (\`windowBox()\`) — not as the root's \`clientWidth\`, which Chromium does not
+   * narrow by the gutter its scroll hold keeps (Linux, Windows), so that a drawer that measured the window while the
+   * scroll was held laid its rows out a bar's width wider than the panel; and never off the drawer, whose width follows
+   * it. Where the hold keeps a gutter the root's box and the window's own box stay as they were, and so does the value.
+   *
+   * The window's width itself is never written: every element of the drawer inherits what the host holds, and in WebKit
+   * a name written there restyles each of them with the whole token set it inherits, so that each width of the window
+   * below the one from which it no longer holds the rows narrower cost the whole drawer's restyle. A width changes
+   * \`100vw\`, which only the parts whose own width or inset reads it resolve again; what the bar takes changes as a
+   * scroll bar comes or goes, so a window that only changes width writes nothing.
    */
   private readonly windowWatch = new ResizeObserver(() => {
-    const { left, right } = windowBox(document.documentElement);
-    const value = `${right - left}px`;
-    if (this.style.getPropertyValue(WINDOW) !== value) this.style.setProperty(WINDOW, value);
+    const { left, right, viewport } = windowBox(document.documentElement);
+    const bar = Math.max(0, viewport - (right - left));
+    writeCounted(this.style, { [BAR]: bar > 0 ? `${bar}px` : '' });
   });
   private watchingWindow = false;
   /** NVD-57, NVD-58: the value whose selection was last shown (null: none was selected); undefined before the first. */
@@ -2991,7 +2995,16 @@ export class TanreiNavigationDrawer extends TanreiElement {
     // above and below it that NVD-6 makes part of its hit area (rows with no gap between them could not).
     let gap = 0;
     let top = 0;
-    if (this.stickyParents && !this.collapsed && scroller && scroller.clientHeight && scroller.scrollTop > 0) {
+    const pinning = this.stickyParents && !this.collapsed && !!scroller;
+    const height = pinning ? scroller.clientHeight : 0;
+    // A drawer that is not rendered (itself or an ancestor `display: none`) lays nothing out: its space reads no height,
+    // which would say that nothing scrolled under the top. It keeps the rows it pinned, and reckons them again when it
+    // is shown (its observer of the groups reports them laid out): unpinned while hidden, they were drawn in the list
+    // in the frame it was shown in, and pinned only in the next. Only a space that reads no height is asked whether it
+    // has a box: a rendered drawer reads nothing more. (A drawer that pins nothing — sticky parents off, or collapsed —
+    // has nothing to keep.)
+    if (pinning && !height && !scroller.getClientRects().length) return () => {};
+    if (pinning && height && scroller.scrollTop > 0) {
       gap = Number.parseFloat(getComputedStyle(scroller).rowGap) || 0;
       top = scroller.getBoundingClientRect().top + scroller.clientTop;
       // The open groups, outermost first, whose items run past the top of the space: each pins under those above it.
@@ -3352,8 +3365,8 @@ export class TanreiNavigationDrawer extends TanreiElement {
   }
 
   /**
-   * NVD-97: the window's width is watched while the drawer is over the content, and nothing otherwise; until it is first
-   * measured (in the frame after it begins), and without script, the styles take \`100vw\`.
+   * NVD-97: the window's box is watched while the drawer is over the content, and nothing otherwise; until it is first
+   * measured (in the frame after it begins), and without script, the styles take \`100vw\` whole.
    */
   private watchWindow(on: boolean) {
     if (on === this.watchingWindow) return;
@@ -3361,7 +3374,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
     if (on) this.windowWatch.observe(document.documentElement, { box: 'border-box' });
     else {
       this.windowWatch.disconnect();
-      this.style.removeProperty(WINDOW);
+      writeCounted(this.style, { [BAR]: '' });
     }
   }
 
@@ -3631,10 +3644,8 @@ export class TanreiNavigationDrawer extends TanreiElement {
    * frame, so that it is drawn at its width from the first.
    */
   private writeWidths() {
-    const write = (name: string, value: number | null) => (value === null ? this.style.removeProperty(name) : this.style.setProperty(name, `${value}px`));
-    write('--tanrei-navigation-drawer-width', this.dragWidth ?? given(this.width));
-    write('--_nvd-min-given', given(this.minWidth));
-    write('--_nvd-max-given', given(this.maxWidth));
+    const length = (value: number | null) => (value === null ? '' : `${value}px`);
+    writeCounted(this.style, { '--tanrei-navigation-drawer-width': length(this.dragWidth ?? given(this.width)), '--_nvd-min-given': length(given(this.minWidth)), '--_nvd-max-given': length(given(this.maxWidth)) });
   }
 
   /**
@@ -3660,8 +3671,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
       // As the host, the panel follows the room at once, without the change of form's motion.
       this.setAttribute('data-resizing', '');
       this.settleResize();
-      if (narrowed) this.style.setProperty('--_nvd-room', narrowed);
-      else this.style.removeProperty('--_nvd-room');
+      writeCounted(this.style, { '--_nvd-room': narrowed });
     };
     if (!this.resizeShown) return writeRoom;
     const next = {
@@ -4243,7 +4253,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
     // A drag the product's close interrupted ends where the drawer is drawn: it leaves from there.
     this.drag = null;
     dialog?.classList.remove('dragging');
-    dialog?.style.removeProperty('--_drag');
+    if (dialog) writeCounted(dialog.style, { '--_drag': '' });
     holdPageScroll(this, false);
     const widening = !dialog || dialog.classList.contains('widening');
     // What focus goes back to (`restoreFocus`, now or once its column has taken the dialog's place): often outside it.
@@ -4352,11 +4362,14 @@ export class TanreiNavigationDrawer extends TanreiElement {
     const top = Math.max(0, header ? header.getBoundingClientRect().bottom : 0);
     const rtl = getComputedStyle(this).direction === 'rtl';
     const start = rtl ? document.documentElement.clientWidth - box.right : box.left;
-    this.style.setProperty('--_top', `${Math.round(top * 100) / 100}px`);
-    this.style.setProperty('--_start', `${Math.round(start * 100) / 100}px`);
-    // NVD-97: where the room over the content is reckoned from, for the strip of scrim it leaves at the window's end.
-    this.style.setProperty('--_nvd-from', `${Math.round(start * 100) / 100}px`);
-    this.style.setProperty('--_reach', `${Math.round(Math.max(0, window.innerHeight - box.top) * 100) / 100}px`);
+    const length = (value: number) => `${Math.round(value * 100) / 100}px`;
+    writeCounted(this.style, {
+      '--_top': length(top),
+      '--_start': length(start),
+      // NVD-97: where the room over the content is reckoned from, for the strip of scrim it leaves at the window's end.
+      '--_nvd-from': length(start),
+      '--_reach': length(Math.max(0, window.innerHeight - box.top)),
+    });
   }
 
   /**
@@ -4428,7 +4441,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
     this.drag = null;
     const panel = this.panel;
     panel?.classList.remove('dragging');
-    panel?.style.removeProperty('--_drag');
+    if (panel) writeCounted(panel.style, { '--_drag': '' });
     this.leavingHeld = true;
     const run = ++this.overRun;
     this.syncOver();
@@ -4603,7 +4616,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
     drag.lastTime = event.timeStamp;
     const offset = Math.max(0, distance);
     const rtl = getComputedStyle(this).direction === 'rtl';
-    dialog.style.setProperty('--_drag', `${rtl ? offset : -offset}px`);
+    writeCounted(dialog.style, { '--_drag': `${rtl ? offset : -offset}px` });
   };
 
   private readonly onPointerUp = (event: PointerEvent) => {
@@ -4613,7 +4626,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
     if (!drag || !dialog || event.pointerId !== drag.id || !drag.following) return;
     const distance = this.towardStart(event.clientX - drag.x);
     dialog.classList.remove('dragging');
-    dialog.style.removeProperty('--_drag');
+    writeCounted(dialog.style, { '--_drag': '' });
     // The click that ends a drag is not an activation.
     this.dragged = true;
     setTimeout(() => (this.dragged = false), 0);
@@ -4846,7 +4859,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
         // column — and the room over the content is reckoned from the column's start (the host's \`--_nvd-from\`, which
         // the width its rows are laid out at reads there).
         this.place = { '--_top': `${box.top}px`, '--_start': `${start}px`, '--_height': `${box.height}px`, '--_column-drawn': `${box.width}px` };
-        this.style.setProperty('--_nvd-from', `${start}px`);
+        writeCounted(this.style, { '--_nvd-from': `${start}px` });
         this.presented = true;
         // MOT-4: a drawer that appears open before the document's first paint never showed its column: it is drawn open
         // at its full width, scrim and all, from its first frame, and does not widen from the column
@@ -4874,7 +4887,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
       if (DEBUG && this.resizeShown && (changed.has('label') || changed.has('resizeLabel') || changed.has('resizable')) && !this.resizeLabel.trim() && !this.label.trim()) {
         report(this, 'NVD-102', 'resizeLabel and label are empty, so the resize handle has no accessible name; give the drawer a label');
       }
-    } else this.style.removeProperty('--_nvd-room');
+    } else writeCounted(this.style, { '--_nvd-room': '' });
     // NVD-66: groups become destinations, or stop being ones, at once; nothing is emitted for it.
     if (changed.has('selectableGroups') && changed.get('selectableGroups') !== undefined) this.destinations.sync();
     // NVD-58: turned on, it shows the selection it has.

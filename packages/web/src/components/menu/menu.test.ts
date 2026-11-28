@@ -4380,14 +4380,16 @@ test.describe('link items', () => {
     expect(await anchorOf(labelled(page, 'links-trailing', 'English'))).toMatchObject({ tag: 'a', href: '/en/', role: 'menuitem' });
   });
 
-  test('MNU-30: a check that was marked drawable in the turn of a render is taken back when its font is gone again before a frame was drawn', async ({ page }) => {
+  test('MNU-30: a check whose font arrives and is gone again before a frame was drawn, while its item renders, is not drawn', async ({ page }) => {
     // The mark is written by two readers: the shared
     // ResizeObserver, which hears the ink's width change, and the read a host makes in the turn of its render or when
     // a face has loaded. The observer compares with the width it last reported — so a glyph the second reader marked
     // (narrow: the ligature) while the observer had last reported the name spelled out (wide) was never read again
     // when it went back to wide before a frame: the same width as the observer knew, and no report. Here the face
     // arrives, the item renders and the family is taken away again in one task, which is what a busy machine made of
-    // «the faces are ready» followed by `withoutIconFont()`.
+    // «the faces are ready» followed by `withoutIconFont()`. A render that keeps the glyph's name reads nothing of it
+    // in its turn: whether the family changed is read in the frame's read phase (src/primitives/glyph.ts), by when it
+    // is gone again, so the check is never marked at all.
     await mountFixtures(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => f.id === 'checkbox-check-mark') });
     const check = row(page, 'checkbox-check-mark', 0).locator('.check');
     await expect(check).toHaveAttribute('data-drawn', '');
@@ -4407,7 +4409,7 @@ test.describe('link items', () => {
       for (const each of families) root.style.setProperty(each, `"${name}"`);
       return was;
     }, family);
-    expect(marked, 'the render read the ligature and marked it').toBe(true);
+    expect(marked, 'the render read nothing of the glyph in its turn, and marked nothing').toBe(false);
     await expect(check).not.toHaveAttribute('data-drawn');
     await expect(check).toHaveCSS('visibility', 'hidden');
     // And the other way: the face is back, and the glyph with it.
@@ -5273,7 +5275,7 @@ test.describe('accessibility', () => {
 test.describe('before definition', () => {
   const dist = (file: string) => fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../dist', file), 'utf8');
 
-  test('MNU-19: a menu drawn in place holds, before its elements are defined, the block size its surface will have — every in-place fixture, by menu.css alone: the surface’s padding, each row’s height (MNU-20: a line of supporting text more), a group’s title (MNU-28) and what parts a group from what is next to it (MNU-23, MNU-36) — so nothing under it moves when the script arrives', async ({ page }) => {
+  test('MNU-19: a menu drawn in place holds, before its elements are defined, the box its surface will have — every in-place fixture, by menu.css alone: the surface’s padding and width (MNU-3: as wide as its widest row, its columns and its words), each row’s height (MNU-20: a line of supporting text more), a group’s title (MNU-28) and what parts a group from what is next to it (MNU-23, MNU-36) — so nothing under it moves when the script arrives', async ({ page }) => {
     // The fixtures' own markup, as a page writes it: what the elements wrote on themselves is taken off again.
     await mountFixtures(page, spec);
     const WRITTEN = ['role', 'aria-label', 'aria-labelledby', 'aria-checked', 'aria-disabled', 'aria-haspopup', 'aria-expanded', 'aria-setsize', 'aria-posinset', 'tabindex', 'id', 'style'];
@@ -5300,12 +5302,30 @@ test.describe('before definition', () => {
       expect(await page.evaluate(() => !!customElements.get('tanrei-menu'))).toBe(false);
       const measure = () =>
         page.evaluate(() => ({
-          menus: [...document.querySelectorAll<HTMLElement>('section')].map((section) => ({ id: section.dataset.id!, height: section.querySelector('tanrei-menu')!.getBoundingClientRect().height })),
+          menus: [...document.querySelectorAll<HTMLElement>('section')].map((section) => {
+            const menu = section.querySelector('tanrei-menu')!;
+            return {
+              id: section.dataset.id!,
+              height: menu.getBoundingClientRect().height,
+              // MNU-3: the surface's width, which is the host's before the menu is defined.
+              width: (menu.shadowRoot?.querySelector('.surface') ?? menu).getBoundingClientRect().width,
+              // MNU-31: the width of a shortcut and of a trailing text is the element's to draw (keycaps, the words it is given).
+              trailing: !!menu.querySelector(':is(tanrei-menu-item, tanrei-menu-checkbox-item, tanrei-menu-radio-item, tanrei-submenu):is([shortcut]:not([shortcut=""]), [trailing-text]:not([trailing-text=""]))'),
+            };
+          }),
           after: [...document.querySelectorAll('p.after')].map((p) => p.getBoundingClientRect().top),
         }));
       const before = await measure();
-      // It holds a size and draws nothing: a menu of one row is at least a row tall.
+      // It holds a size and draws nothing: a menu of one row is at least a row tall, and the words that hold its width
+      // are laid out unpainted.
       for (const menu of before.menus) expect(menu.height, `${separation} ${menu.id} before`).toBeGreaterThanOrEqual(await resolveToken(page, T('container-height-medium')));
+      expect(
+        await page.evaluate(() =>
+          [...document.querySelectorAll('tanrei-menu :is(tanrei-menu-item, tanrei-menu-checkbox-item, tanrei-menu-radio-item, tanrei-submenu)')]
+            .flatMap((row) => ['::before', '::after'].map((pseudo) => getComputedStyle(row, pseudo)))
+            .filter((style) => !['none', 'normal'].includes(style.content) && style.visibility !== 'hidden').length,
+        ),
+      ).toBe(0);
       await page.addScriptTag({ type: 'module', content: dist('tanrei.bundle.js') });
       await page.waitForFunction(() => !!customElements.get('tanrei-menu'));
       await page.evaluate(async () => {
@@ -5315,6 +5335,13 @@ test.describe('before definition', () => {
       });
       const after = await measure();
       after.menus.forEach((menu, i) => expect(Math.abs(menu.height - before.menus[i].height), `${separation} ${menu.id}: ${before.menus[i].height} → ${menu.height}`).toBeLessThanOrEqual(0.5));
+      // MNU-3, MNU-19: as wide as it will be drawn — but a menu whose rows end in a shortcut or a trailing text, which
+      // the element draws from what CSS cannot measure, and which is then held narrower, never wider.
+      after.menus.forEach((menu, i) => {
+        const said = `${separation} ${menu.id}: ${before.menus[i].width} → ${menu.width} px wide`;
+        if (menu.trailing) expect(before.menus[i].width, said).toBeLessThanOrEqual(menu.width + 0.5);
+        else expect(Math.abs(menu.width - before.menus[i].width), said).toBeLessThanOrEqual(0.5);
+      });
       after.after.forEach((top, i) => expect(Math.abs(top - before.after[i]), `${separation}: what is under menu ${i} moved from ${before.after[i]} to ${top}`).toBeLessThanOrEqual(0.5));
       // The gap is drawn where it was held.
       expect(await page.locator('tanrei-menu').first().evaluate((el) => getComputedStyle(el).getPropertyValue('--_separation').trim())).toBe(separation === 'divider' ? 'divider' : 'gap');

@@ -10,7 +10,8 @@
 //                 its ::before, so the text under it is still checked for contrast
 //   target      — the minimum target (::before); neighbourTarget(): it stops toward a neighbour, on both axes, at a cap of
 //                 its own or of the row it stands in (TARGET_CAPS; rowTargets(): half the gap between the two)
-//   cut-text    — isCut() and CutTextTip: a one-line text cut with an ellipsis, shown whole in a tooltip while it is cut (TRV-50)
+//   cut-text    — isCut() and CutTextTip: a one-line text cut with an ellipsis, shown whole in a tooltip while it is cut (TRV-50);
+//                 TipWait: a tooltip's show or hide delay begun now, its length read in the frame's read phase
 //   kept-length — KeptLengths, keptLength() and keptSpaces(): controls that stand close in a row keep a touch target's
 //                 length each, the gap between two growing only by what they lack (SRC-34, TBR-16); between slotted
 //                 elements the space is a spacer of the host's box, never a margin a page's reset could take away
@@ -145,7 +146,7 @@
 //                 deepActive(), tabbables(), trapFocus() and holdPageScroll(): what every modal overlay (dialog, drawer) does;
 //                 SCROLL_HOLD_INSET: the room the window gains on each side while the scroll is held, for what is fixed to it;
 //                 windowBox(): where the window's own box stands, which what is fixed to it is laid out in — not the root's
-//                 clientWidth, which leaves out no gutter the scroll hold keeps (Chromium);
+//                 clientWidth, which leaves out no gutter the scroll hold keeps (Chromium) — and the width `100vw` resolves to;
 //                 focusWithin() and returnFocus(): focus inside a host, and given back to its opener (the sheets);
 //                 focusLost(): focus on nothing, the page or a removed element — the one focus a late answer may move;
 //                 hasFocusVisibleOption(): whether focus() reads `focusVisible`, before a focus is given as a pointer's;
@@ -175,15 +176,17 @@
 //   follow      — FollowController: an overlay placed by script follows its anchor by events (scroll, resize, sizes, a place
 //                 that changed with no event, a motion beginning), frame by frame only while something moves (TIP-9,
 //                 MNU-2, FBM-13, SRC-7, DTM-2), and says when its anchor is no longer drawn (anchorUndrawn(): out of the
-//                 page, display none, visibility hidden, skipped by content-visibility; MNU-65, DTM-51)
+//                 page, display none, visibility hidden, skipped by content-visibility; MNU-65, DTM-51); given changed(), a
+//                 frame's check is read in the frame's read phase
 //   disclosure  — lineArrow(): the arrow key toward the end or the start of the line, for a row that opens and closes what is
 //                 under it (a navigation drawer's group, NVD-45; an accordion's header, ACC-11)
 //   placement   — placeAnchored(): where a surface that opens beside a control goes (the thirteen placements, offsets,
 //                 flipping, shifting, holding, the arrow's point: TIP-9, TIP-22…25, POP-2…5); anchorGone() (the anchor
 //                 removed, hidden or out of sight); the attributes of `offset`, `cross-offset` and a true/false/unset choice;
-//                 visibleViewport() (the visible part of the window, above the on-screen keyboard) and surfaceCap() (a
-//                 product's `max-block-size` on a placed surface); placeMenu(), placeAtPoint() and placeSubmenu() (a
-//                 menu's kind of surface: MNU-2, MNU-46, MNU-47, MNU-61, DTM-2)
+//                 visibleViewport() (the visible part of the window, above the on-screen keyboard), surfaceCap() (a
+//                 product's `max-block-size` on a placed surface) and surfaceCapKey() (what that is resolved from, read
+//                 alone); placeMenu(), placeAtPoint() and placeSubmenu() (a menu's kind of surface: MNU-2, MNU-46,
+//                 MNU-47, MNU-61, DTM-2)
 //   arrow       — arrowStyles(), shadowLayers(), shadeFilter() and shadeOn(): the arrow of an anchored surface, one shape with it
 //                 under one elevation (TIP-25, POP-10); arrowOutlineStyles(): its outline in forced colors (POP-32)
 //   compact-sheet — CompactWindow, compactProbeStyles() and sheetLookStyles(): a compact window, and the bottom sheet's
@@ -280,6 +283,7 @@ export {
   placeMenu,
   placeSubmenu,
   surfaceCap,
+  surfaceCapKey,
   usableLength,
   viewportKey,
   visibleViewport,
@@ -350,7 +354,7 @@ export {
   selectionStates,
 } from './selection.js';
 export { TARGET_CAPS, minimumTarget, neighbourTarget, rowTargets } from './target.js';
-export { type CutTextContent, CutTextTip, type CutTextTipOptions, type CutTextTooltip, isCut } from './cut-text.js';
+export { type CutTextContent, CutTextTip, type CutTextTipOptions, type CutTextTooltip, TipWait, isCut } from './cut-text.js';
 export { KeptLengths, type LaidOut, keptLength, keptSpaces } from './kept-length.js';
 export { type ItemRowOptions, itemRowStyles, rowTarget } from './item-row.js';
 export { type LabelBegins, RovingKeys, type RovingItem, TYPEAHEAD_WINDOW } from './roving.js';
