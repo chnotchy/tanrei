@@ -10,15 +10,17 @@
 // element first drawn, which a component's own observer, told after, finds written.
 //
 // It is made with the module, before the elements that observe make their observers, and kept observing an element in
-// no document, which is never reported: WebKit forgets an observer that observes nothing, and counts it from its next
-// `observe()`. Never `observe()` with it from an observer's report: an element given to an observer in the middle of
-// the reports of a frame, no deeper in the tree than the last one reported, is left for the next frame, and the
-// browser reports an error ("ResizeObserver loop completed with undelivered notifications").
+// no document, whose one report (its first, at no size: every engine makes it) asks for nothing: WebKit forgets an
+// observer that observes nothing, and counts it from its next `observe()`. Never `observe()` with it from an
+// observer's report: an element given to an observer in the middle of the reports of a frame, no deeper in the tree
+// than the last one reported, is left for the next frame, and the browser reports an error ("ResizeObserver loop
+// completed with undelivered notifications").
 import { type PhaseRead, readThenWrite } from './read-together.js';
 
 /**
  * By each element the observer watches, what its report asks to read, given the element: the reads, each returning its
- * write. Weak: an element no longer watched is never reported, and what it asked goes with it.
+ * write. Weak: an element no longer watched is never reported, and what it asked goes with it; one that has no entry (the
+ * element in no document) asks for nothing.
  */
 export const reports = new WeakMap<Element, (target: Element) => PhaseRead[]>();
 
