@@ -103,8 +103,9 @@ function observeShifts() {
  * the elements and the four frames after it are for what a step defines, and such a step defines nothing. In a page
  * paged through defined, that is every step (the Text field's page at a phone's width: 127 steps, each drawn 6 frames
  * rather than 2: 12.7 s of the read in Chromium, 25.6 s in WebKit, on a laptop). Read at both, the 8236 steps of the
- * 144 pages of the held-room files in the three engines gave every figure, table and list the same height to a
- * hundredth of a pixel. Any other step waits as before. It returns how many steps were read so (`quick`).
+ * 144 pages of the eight held-room files there were on 2026-11-28, in the three engines, gave every figure, table and
+ * list the same height to a hundredth of a pixel. Any other step waits as before. It returns how many steps were read
+ * so (`quick`).
  */
 async function pageThrough({ defined, settled = false, grid, legend }) {
   const seen = {};
