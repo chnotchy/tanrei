@@ -143,10 +143,14 @@ How the web package keeps MOT-3 and MOT-4 (`packages/web/src/primitives/motion.t
 - **Settling.** Every element carries `data-tanrei-settling` from each time it is connected until two frames after its
   first update there: the frame its first render is drawn in, and the one after it, where a state it measured in a
   frame callback or a resize observer is written. An element the page does not draw then (`display: none` on it or an
-  ancestor, a subtree `content-visibility: hidden` skips; a host of `display: contents` asks the nearest box up its
-  flat tree) is let go with the others and settles again from the first frame it is drawn in — told by a resize
-  observer of its box, in the round where the component's own observers measure it — until two frames after it, so
-  that it is first shown at rest whenever that is. Meanwhile nothing in it starts a transition
+  ancestor, a subtree `content-visibility: hidden` skips) is let go with the others and settles again from the first
+  frame it is drawn in, until two frames after it, so that it is first shown at rest whenever that is. What is watched
+  is told from boxes alone, never a style: up the flat tree, the element without a box just below the nearest one that
+  is drawn or has a box (the hidden container; a drawn host of `display: contents` reads no box). It is asked in the
+  page's first resize observer, the one the read phase shares, before anything in that report is written — so the
+  question forces no style or layout of its own. A host inside content the page skips (a closed `<details>`) has its
+  layout brought up to date while it is held, so that the style it had when skipped is not taken for a transition its
+  showing began. Meanwhile nothing in it starts a transition
   (`transition-property: none`, never a zero duration, which still runs a transition that has a delay). The element a
   surface's entrance moves (`data-tanrei-appear`) is left alone: its entrance is MOT-4's to play or skip.
 - **Settling holds what starts, never what is under way.** An element in which a transition already runs as it is
