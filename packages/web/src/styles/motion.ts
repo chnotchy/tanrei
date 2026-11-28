@@ -27,6 +27,11 @@ import { type CSSResult, unsafeCSS } from 'lit';
 
 /** The host's attribute while it settles. */
 export const SETTLING = 'data-tanrei-settling';
+/**
+ * The host's attribute while the page skips it (`content-visibility`), let go before it was drawn: it starts no
+ * transition either, as it is first drawn from what it was given while it settled (`Settle`, src/primitives/motion.ts).
+ */
+export const SKIPPED = 'data-tanrei-skipped';
 /** The attribute of the element an `AppearController` moves: settling never turns its transitions off. */
 export const APPEARING = 'data-tanrei-appear';
 /**
@@ -49,7 +54,7 @@ const quietWhile = (host: string): CSSResult =>
  * The shadow root's rule: nothing in it starts a transition while the host settles — except the element that appears.
  * Composed last in every element's styles (`TanreiElement`).
  */
-export const settleStyles: CSSResult = /* @__PURE__ */ (() => quietWhile(`[${SETTLING}]`))();
+export const settleStyles: CSSResult = /* @__PURE__ */ (() => quietWhile(`:is([${SETTLING}], [${SKIPPED}])`))();
 
 /**
  * The shadow root's rule for a hover under a pointer that has not moved since the surface the host is in opened: nothing
@@ -63,12 +68,14 @@ export const stillPointerStyles: CSSResult = /* @__PURE__ */ (() => quietWhile(`
  * The same rule for an element that draws in the light DOM (its stylesheet is the document's: a tree view, a table of
  * contents): `host` is a selector of the element (its tag or class), and the rule reaches everything inside it.
  */
-export const settleRule = (host: string): string => {
-  const quiet = `:where(${host}):is([${SETTLING}], [${STILL_POINTER}]:hover)`;
-  return `${withPseudos([`${quiet}:not([${APPEARING}])`, `${quiet} :not([${APPEARING}])`])} {
+export const settleRule = (host: string): string =>
+  [`:where(${host}):is([${SETTLING}], [${STILL_POINTER}]:hover)`, `:where(${host})[${SKIPPED}]`]
+    .map(
+      (quiet) => `${withPseudos([`${quiet}:not([${APPEARING}])`, `${quiet} :not([${APPEARING}])`])} {
   ${QUIET}
-}`;
-};
+}`,
+    )
+    .join('\n');
 
 // Reduced motion (MOT-6, docs/architecture/motion.md): motion is reduced where the person asks their system for it
 // (`prefers-reduced-motion: reduce`) or where the product reduces it from inside the app (`data-tanrei-motion="reduce"`
