@@ -490,6 +490,18 @@ export interface HoldOptions {
   near?: Element | null;
 }
 
+/**
+ * The part of an element a held state is on: the one the keyboard would focus first in the part asked for (`near`),
+ * else nearest it, else in the element; the element itself where nothing in it takes the focus.
+ */
+export function focusTargetOf(element: Element, near: Element | null = null): Element {
+  for (let at: Element | null = near; at; at = at === element ? null : parentOf(at)) {
+    const found = firstTabbable(at);
+    if (found) return found;
+  }
+  return firstTabbable(element) ?? element;
+}
+
 /** The marks a hold wrote taken away again, but those another wrote. */
 function unmark(held: Held): void {
   for (const [element, words] of held.marks) {
@@ -504,10 +516,7 @@ function apply(element: HTMLElement, words: string[], options: HoldOptions): voi
   const previous = holds.get(element);
   if (previous) unmark(previous);
   const { within = null, near = null } = options;
-  // The part the state is on: the one the keyboard would focus first, in the part asked for or nearest it.
-  let target: Element | undefined;
-  for (let at: Element | null = near; at && !target; at = at === element ? null : parentOf(at)) target = firstTabbable(at);
-  target ??= firstTabbable(element) ?? element;
+  const target = focusTargetOf(element, near);
   // It and the elements it stands in: up to the element, and on up to the figure's box where there is one.
   const path: Element[] = [];
   for (let at: Element | null = target; at && at !== within; at = parentOf(at)) {
