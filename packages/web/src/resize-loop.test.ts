@@ -13,7 +13,8 @@
 // the box's width (or the window's, for a surface in the top layer), the text it holds, the direction, a CSS zoom.
 // Each change is made in a frame callback of its own, before that frame's layout. The probe counts the loop errors —
 // none is allowed — and the frames in which anything the element draws (its host, what it holds, and what their shadow
-// roots hold) changed size or place, each read in a task after the frame that drew it: one as it is first drawn (MOT-3),
+// roots hold) changed size or place, each read in a task after the frame that drew it, at the window size that frame was
+// drawn at (a reading made after the window resized, before a frame drew that size, is not one): one as it is first drawn (MOT-3),
 // and at most one after each change — what the change makes is drawn whole in the frame of the change, and never put
 // off to a later frame to keep the observer quiet (IMPLEMENTATION.md "Write nothing in a resize observer's report").
 // A subject that still fails is marked `known`, with what it does, and expected to fail until it is fixed.
@@ -310,7 +311,7 @@ interface Seen {
   steps: { frames: number; errors: number }[];
 }
 
-type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; append: boolean; window: string | null };
+type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; append: boolean; window: string | null; framed: string };
 
 /** Builds the holder and the element, and starts counting the frames in which what it draws changes. */
 function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
@@ -328,7 +329,7 @@ function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
   element.innerHTML = subject.html ?? '';
   if (subject.style) element.setAttribute('style', subject.style);
   holder.append(element);
-  const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, append: true, window: null };
+  const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, append: true, window: null, framed: '' };
   // Every box the element draws, read in a task after each frame: what that frame drew.
   const signature = () => {
     // The element, what it holds, and what the shadow roots of each of them hold.
@@ -349,15 +350,26 @@ function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
       })
       .join(';');
   };
+  // The window's size in the last frame callback: the size that frame was drawn at.
+  const frameCallback = () => {
+    probe.framed = `${innerWidth}x${innerHeight}`;
+    setTimeout(sample);
+  };
   const sample = () => {
     if (!probe.running) return;
-    // Not on the page yet: the first frame counted is the first one it is drawn in.
-    const now = holder.isConnected ? signature() : '';
-    // While the window is on its way to the size a step gives it (Firefox may draw a frame between its width and its
-    // height), what is drawn is the browser's, not the element's: counted from the first frame at that size.
-    const between = probe.window !== null && `${innerWidth}x${innerHeight}` !== probe.window;
-    if (now !== probe.last && !between) probe.changed++;
-    probe.last = now;
+    // The window resized after the frame was drawn and before this task (Firefox applies a new window size in a task
+    // between frames): reading the boxes now would lay out at the new size what no frame has drawn yet. Nothing is
+    // read or counted; the next frame, the first drawn at that size, is compared with the last frame drawn.
+    const stale = `${innerWidth}x${innerHeight}` !== probe.framed;
+    if (!stale) {
+      // Not on the page yet: the first frame counted is the first one it is drawn in.
+      const now = holder.isConnected ? signature() : '';
+      // While the window is on its way to the size a step gives it (Firefox may draw a frame between its width and
+      // its height), what is drawn is the browser's, not the element's: counted from the first frame at that size.
+      const between = probe.window !== null && probe.framed !== probe.window;
+      if (now !== probe.last && !between) probe.changed++;
+      probe.last = now;
+    }
     // Appended in a task, as a product draws a view: in the task that read the frame before, so that the next frame
     // is the first to draw it and the next reading is of that frame.
     if (probe.append) {
@@ -365,10 +377,10 @@ function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
       document.body.append(holder);
       if (subject.show) void (element as unknown as { show: (options: Record<string, unknown>) => Promise<unknown> }).show(subject.show);
     }
-    requestAnimationFrame(() => setTimeout(sample));
+    requestAnimationFrame(frameCallback);
   };
   (window as unknown as { probe: Probe }).probe = probe;
-  requestAnimationFrame(() => setTimeout(sample));
+  requestAnimationFrame(frameCallback);
 }
 
 /**
