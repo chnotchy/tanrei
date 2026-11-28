@@ -49,6 +49,16 @@ function due(): PhaseRead[] {
   return reads;
 }
 
+// The first report the observer makes after the module is run — of an element in no document, which every engine
+// reports once — reads what was asked by then, without a frame callback: where frame callbacks are held (a test's
+// page clock holds `requestAnimationFrame` with its timers) the elements that asked as the page was built are read all
+// the same, as the frame's layout leaves them.
+if (firstObserver) {
+  const nothing = document.createElement('div');
+  reports.set(nothing, due);
+  firstObserver.observe(nothing);
+}
+
 function schedule() {
   if (frame || observing || typeof requestAnimationFrame !== 'function') return;
   frame = requestAnimationFrame(() => {
