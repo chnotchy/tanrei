@@ -1,6 +1,7 @@
 import { type CSSResult, type ReactiveController, type ReactiveControllerHost, unsafeCSS } from 'lit';
 import { APPEARING, REDUCED_MOTION_ATTRIBUTE, REDUCED_MOTION_MEDIA, REDUCED_MOTION_VALUE, SETTLING, STILL_POINTER, reducedMotion } from '../styles/motion.js';
 import { afterFirstPaint, documentPainted } from './first-paint.js';
+import { firstObserver, reports } from './first-observer.js';
 import { flatParent } from './flat-tree.js';
 import { type PhaseRead, readThenWrite, readTogether } from './read-together.js';
 
@@ -1005,13 +1006,13 @@ export class AnimatedSize implements ReactiveController {
 // `transition-property`, which lays nothing out.
 //
 // An element that settles and is not drawn then — mounted inside what the page does not draw: `display: none` on it or
-// an ancestor (a tab panel not shown, a hidden container), or a subtree `content-visibility: hidden` skips (a closed
-// `<details>`) — has drawn no frame yet: what it measures on its first frame drawn (a resize observer told its boxes
+// an ancestor (a tab panel not shown, a hidden container), or a subtree `content-visibility` skips (a closed
+// `<details>`, a box of `content-visibility: auto` far from the view) — has drawn no frame yet: what it measures on its first frame drawn (a resize observer told its boxes
 // for the first time, a read phase after it) is written then. It is let go with the others all the same — nothing in
 // it moves while it is not drawn, and one that never draws (an option a list holds as data) carries nothing of it — and
 // is held again as it is first drawn, which a resize observer of its box tells: in the round of resize observers where
 // its components' own observers are told the boxes they measure, so that what they write there is styled with the hold.
-// It is let go two frames after that, as at its first update.
+// It is let go two frames after that, as at its first update, and watched again where it is still not drawn then.
 //
 // Settling holds what starts; it never cuts what is under way. A host in which a transition already runs as it is first
 // drawn is not held again (`moving`): that transition was begun by the change that showed it — the task of the act or
@@ -1025,11 +1026,10 @@ export class AnimatedSize implements ReactiveController {
 // itself drawn (a size, a mark fitted to it), which a page that drew it at once would never have shown moving.
 //
 // So that a write of that frame is not mistaken for one of the showing, the question is asked before any component
-// writes in the frame: the observer is made with the module and kept observing an element in no document (an image
-// made for nothing else), which is never reported, because a frame's observers are told in the order they started to
-// observe (WebKit forgets one that observes nothing, and counts it from its next `observe()`). Only the read phase's
-// (src/primitives/read-phase.ts) may come before it. Asking brings style up to date: after the first host of a round,
-// all it has left to style is the holds written before it, a `transition-property` that lays nothing out.
+// writes in the frame, and it costs nothing: the observer is the page's first (src/primitives/first-observer.ts), told
+// with nothing written since the frame's layout, and it asks every host first drawn before it holds any — with the read
+// phase's reads, before the phase's writes, when the phase is read in the same report. A question asked after a write
+// would have the browser style the page there and then for it; asked first, they find it styled by the frame.
 interface Settler {
   done(): void;
   /** Holds the element: as it is connected, and again as it is first drawn. */
@@ -1040,22 +1040,26 @@ interface Settler {
 let settlingNow: Settler[] | null = null;
 /** The settlers waiting to be drawn, each with the box whose resize observer tells it (`watchUntilDrawn`). */
 const undrawn = new Map<Settler, Element>();
-const drawnWatch =
-  typeof ResizeObserver == 'function'
-    ? new ResizeObserver((entries) => {
-        for (const { target } of entries) {
-          // No box is no visibility (`checkVisibility()`).
-          if (!target.checkVisibility()) continue;
-          drawnWatch!.unobserve(target);
-          for (const [each, box] of undrawn) {
-            if (box !== target || !undrawn.delete(each) || moving(each.host!)) continue;
-            each.hold!();
-            settleAfterTwoFrames({ done: each.done });
-          }
-        }
-      })
-    : null;
-drawnWatch?.observe(new Image());
+
+/**
+ * What a report of `box` asks: whether it is drawn now (no box is no visibility, `checkVisibility()`), and which of the
+ * settlers that wait on it move (`moving`) — read with the report's other reads. The others are held in its writes, and
+ * let go two frames after with the others of their frame, where each is watched again if it is still not drawn (a host
+ * hidden itself inside a container just shown).
+ */
+const drawnReads = (box: Element) => [
+  () => {
+    if (!box.checkVisibility()) return;
+    firstObserver!.unobserve(box);
+    const held = [...undrawn].filter(([each, at]) => at === box && undrawn.delete(each) && !moving(each.host!));
+    return () => {
+      for (const [each] of held) {
+        each.hold!();
+        settleAfterTwoFrames(each);
+      }
+    };
+  },
+];
 
 const settleAfterTwoFrames = (settler: Settler): void => {
   if (typeof requestAnimationFrame !== 'function') return settler.done();
@@ -1084,35 +1088,30 @@ const settleAfterTwoFrames = (settler: Settler): void => {
 export const afterTwoFrames = (done: () => void): void => settleAfterTwoFrames({ done });
 
 /**
- * Watches `host` until it is drawn, where it is not now: it has no box (`display: none` on it or an ancestor) or is in a
- * subtree `content-visibility: hidden` skips (`checkVisibility()`; `visibility: hidden` lays it out still, and counts as
- * drawn). A host of `display: contents` has no box of its own and draws its children in its place: the nearest element
- * up its flat tree that has one is asked for it (a slot is of `display: contents` too), and only for a host found
- * without a box is its display asked. The box is watched by a resize observer, which is told as the box is first laid
- * out — the first frame it is drawn in — and the settlers that wait on it are held then and let go two frames after.
+ * Watches `host` until it is drawn, where it is not now: it has no box (`display: none` on it or an ancestor), or is in a
+ * subtree `content-visibility` skips (`checkVisibility()`; `visibility: hidden` lays it out still, and counts as drawn).
+ * What is watched is the box that is laid out as it is drawn: of the elements without a box up its flat tree from it,
+ * the last before the nearest that has one — the container not shown (a tab panel, a hidden stage), whatever it holds
+ * (a host of `display: contents` has no box of its own, and draws its children in its place; a slot has none either);
+ * the host itself where its parent has a box. The page's first resize observer is told as that box is first laid out —
+ * the first frame it is drawn in — and the settlers that wait on it are held then.
  *
- * Nothing is asked of the style of an element that has no box before it is known to be in the flat tree: one that no
- * slot takes (an option of a list not shown, held in its host's light DOM) has a style of its own nowhere, and asking
- * for it has WebKit answer it from then on as no ancestor's (its `color` the initial black) where it answered it before
- * from the tree it is written in — a change for whatever reads it, which settling must not make. A box laid out is asked
- * first, which the layout made before the batch is let go answers.
+ * Nothing is asked of any element's style, only of boxes, which the layout made before the batch is let go answers. A
+ * style asked of what has no box would style there and then what the page does not: the content of a subtree
+ * `content-visibility` skips (a closed `<details>`, a table far from the view in a box of `content-visibility: auto`),
+ * before DOMContentLoaded on a loading page; and one that no slot takes (an option of a list not shown, held in its
+ * host's light DOM) has a style of its own nowhere, and asking for it has WebKit answer it from then on as no
+ * ancestor's (its `color` the initial black) where it answered it before from the tree it is written in — a change for
+ * whatever reads it, which settling must not make. So a host of `display: contents` whose parent is drawn (a dialog's,
+ * a popover's) is watched as well, and is told nothing while it takes no box.
  */
 const watchUntilDrawn = (settler: Settler, host: Element): void => {
-  let box: Element | null = host;
-  if (host.getClientRects().length) {
-    if (host.checkVisibility()) return;
-  } else if (!outsideFlatTree(host)) {
-    while (box && getComputedStyle(box).display === 'contents') box = flatParent(box);
-    if (!box || (box !== host && box.checkVisibility())) return;
-  }
+  if (host.checkVisibility()) return;
+  let box = host;
+  if (!host.getClientRects().length) for (let at = flatParent(host); at && !at.getClientRects().length; at = flatParent(at)) box = at;
   undrawn.set(settler, box);
-  drawnWatch!.observe(box);
-};
-
-/** Whether `element` is outside the flat tree: it, or an element up its tree, is a child of a shadow host that no slot takes. */
-const outsideFlatTree = (element: Element): boolean => {
-  for (let at: Element | null = element; at; at = flatParent(at)) if (!at.assignedSlot && at.parentElement?.shadowRoot) return true;
-  return false;
+  reports.set(box, drawnReads);
+  firstObserver!.observe(box);
 };
 
 /**
@@ -1129,7 +1128,7 @@ const moving = (host: Element): boolean =>
 const stopWaiting = (settler: Settler) => {
   settler.host = undefined;
   const box = undrawn.get(settler);
-  if (box && undrawn.delete(settler) && ![...undrawn.values()].includes(box)) drawnWatch!.unobserve(box);
+  if (box && undrawn.delete(settler) && ![...undrawn.values()].includes(box)) firstObserver!.unobserve(box);
 };
 
 /**

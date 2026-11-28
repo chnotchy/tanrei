@@ -1019,6 +1019,46 @@ test.describe('Settle', () => {
     expect(seen.moving, 'still moving five frames on').toEqual({ focused: ['background-color:running'], given: ['background-color:running'], still: [] });
   });
 
+  test('MOT-3: a host hidden itself in a container that is shown first is let go again undrawn, and settles from the first frame it is drawn in itself — however many containers it waits behind', async ({ page }) => {
+    await open(page, '<div id="stage"><div id="outer" style="display: none"><div id="inner" style="display: none"><x-settle id="s" style="display: none"></x-settle></div></div></div>');
+    await painted(page);
+    const seen = await page.locator('#stage').evaluate(async (stage) => {
+      const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const el = stage.querySelector('x-settle') as HTMLElement & { updateComplete: Promise<unknown>; runs: string[] };
+      await el.updateComplete;
+      const settlingAfter = async () => {
+        // Far longer than settling lasts.
+        for (let i = 0; i < 6; i++) await nextFrame();
+        return el.hasAttribute('data-tanrei-settling');
+      };
+      const waits = [await settlingAfter()];
+      // Each shown in a task of its own, the host last; what the host writes as it is drawn, written in that frame.
+      for (const shown of ['#outer', '#inner']) {
+        await new Promise<void>((resolve) => setTimeout(resolve));
+        (stage.querySelector(shown) as HTMLElement).style.removeProperty('display');
+        waits.push(await settlingAfter());
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve));
+      el.style.removeProperty('display');
+      let held = false;
+      const mark = el.shadowRoot!.querySelector('.mark')!;
+      const watch = new ResizeObserver(() => {
+        if (held || mark.getBoundingClientRect().height === 0) return;
+        held = el.hasAttribute('data-tanrei-settling');
+        mark.removeAttribute('data-on');
+      });
+      watch.observe(mark);
+      const settled = await settlingAfter();
+      watch.disconnect();
+      return { waits, held, settled, runs: [...el.runs], color: getComputedStyle(mark).backgroundColor };
+    });
+    expect(seen.waits, 'not settling while it is not drawn, a container shown or not').toEqual([false, false, false]);
+    expect(seen.held, 'held as it is itself first drawn').toBe(true);
+    expect(seen.settled, 'and let go').toBe(false);
+    expect(seen.runs, 'what it wrote there started no transition').toEqual([]);
+    expect(seen.color).toBe('rgb(255, 0, 0)');
+  });
+
   test('MOT-3: a host taken out of the page while it waits to be drawn waits no more, and settles as always where it is connected again', async ({ page }) => {
     await open(page, '<div id="stage"><div id="hide" style="display: none"><x-settle id="s"></x-settle></div></div><div id="elsewhere"></div>');
     await painted(page);
