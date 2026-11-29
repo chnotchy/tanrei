@@ -10,7 +10,7 @@
 // src/primitives/delegated-aria.test.ts.
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
-import { type Fixture, type FixtureItem, acmeSystemCss, loadSpec, mountFixtures, resolveColor, resolveToken, tab, tabTo, rootTokens, warnings } from '../../../test/harness.js';
+import { type Fixture, type FixtureItem, acmeSystemCss, loadSpec, mountFixtures, resolveColor, resolveToken, resolveTokenIn, tab, tabTo, rootTokens, warnings } from '../../../test/harness.js';
 import { atRatio, shoot, stageBehind } from '../../../test/one-shape.js';
 import { decodePng, paintedColor } from '../../../test/png.js';
 import { readSeam } from '../../../test/seam.js';
@@ -1631,8 +1631,13 @@ test.describe('accessibility', () => {
 
   test('BGR-3 / BGR-4: every item of every fixture has a hit area of at least the target on both axes', async ({ page }) => {
     await mountFixtures(page, spec, { icons: true });
-    const pointer = await resolveToken(page, '--tanrei-sys-target-pointer');
+    // The target where the fixture is drawn: a fixture drawn at a control height sets the minimum target on its stage,
+    // as a product's layer does, and sys.target.pointer follows it there, so the target is read in the stage, not on the root.
+    const standard = await resolveToken(page, '--tanrei-sys-target-pointer');
     for (const f of spec.fixtures) {
+      const pointer = await resolveTokenIn(page.locator(`[data-fixture="${f.id}"]`), '--tanrei-sys-target-pointer');
+      // The stage's target is the one its fixture names, and the document's everywhere else.
+      expect(pointer, `${f.id}: the target its stage sets`).toBe(f.controlHeight ?? standard);
       for (let n = 0; n < f.items!.length; n++) {
         const hit = await inner(page, f.id, n).evaluate((el) => {
           const area = getComputedStyle(el, '::before');

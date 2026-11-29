@@ -3091,6 +3091,26 @@ export async function resolveToken(page: Page, name: string, kind: 'length' | 'd
   );
 }
 
+/**
+ * A length or duration token's value where `within` is drawn, as `resolveToken` reads it on the root. A fixture drawn at
+ * a control height (`controlHeight`) sets the control height and the minimum target on its stage, and the tokens that
+ * read them resolve again there: read them in the stage, not on the root.
+ */
+export async function resolveTokenIn(within: Locator, name: string, kind: 'length' | 'duration' = 'length'): Promise<number> {
+  return within.evaluate(
+    (el, [n, k]) => {
+      const probe = document.createElement('div');
+      probe.style.cssText = k === 'length' ? `position:absolute;visibility:hidden;width:var(${n})` : `transition-duration:var(${n})`;
+      el.appendChild(probe);
+      const computed = getComputedStyle(probe);
+      const value = k === 'length' ? Number.parseFloat(computed.width) : Number.parseFloat(computed.transitionDuration) * 1000;
+      probe.remove();
+      return value;
+    },
+    [name, kind] as const,
+  );
+}
+
 /** The color a token resolves to in the page's current scheme, as the browser serializes it. */
 export async function resolveColor(page: Page, name: string): Promise<string> {
   return page.evaluate((n) => {
