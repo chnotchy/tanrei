@@ -3249,6 +3249,11 @@ async function watchGlyphs(page: Page, families: string[], held: Set<string>) {
           .map((node) => node.data)
           .join('')
           .trim();
+      // The page's own functions, taken now: a test that counts what the page calls (it wraps `getComputedStyle` or the
+      // observer's `observe`: src/frames.test.ts, src/components/search/search.test.ts SRC-42) counts the components'
+      // calls, not this watch's.
+      const style = window.getComputedStyle;
+      const observe = MutationObserver.prototype.observe;
       const told = new WeakMap<Element, string>();
       // The words the harness answered are no glyph, so that a word a page writes again and again (a number) is asked once.
       const words = new Set<string>();
@@ -3261,7 +3266,7 @@ async function watchGlyphs(page: Page, families: string[], held: Set<string>) {
         report(word)
           .then((glyph) => {
             if (!glyph) words.add(word);
-            if (!glyph || !el.isConnected || textOf(el) !== word || !doc.tanreiGlyphFamilies!.includes(unquote(getComputedStyle(el).fontFamily.split(',')[0]))) return;
+            if (!glyph || !el.isConnected || textOf(el) !== word || !doc.tanreiGlyphFamilies!.includes(unquote(style.call(window, el).fontFamily.split(',')[0]))) return;
             const host = (el.getRootNode() as ShadowRoot).host;
             return report(word, `${host ? `${host.localName} › ` : 'document › '}${el.localName}${el.className ? `.${String(el.className).split(' ')[0]}` : ''}`);
           })
@@ -3284,7 +3289,7 @@ async function watchGlyphs(page: Page, families: string[], held: Set<string>) {
         }
       });
       const watch = (root: Document | ShadowRoot) => {
-        observer.observe(root, { subtree: true, childList: true, characterData: true });
+        observe.call(observer, root, { subtree: true, childList: true, characterData: true });
         for (const el of root.querySelectorAll('*')) if (el.shadowRoot) watch(el.shadowRoot);
       };
       doc.tanreiGlyphsWatch = watch;
