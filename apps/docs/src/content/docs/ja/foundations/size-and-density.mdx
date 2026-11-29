@@ -2,11 +2,12 @@
 title: サイズと密度
 description: コントロールのサイズのための 5 段の高さ、押せるものを描く最小の大きさ、そしてコンテナが中のものに渡すサイズ。
 translationOf: foundations/size-and-density.mdx
-sourceHash: 0c15202bde8b986e755b2cf5d0a67cc68cf59d97
+sourceHash: f57fddb89189efd1af51ad625c405997052a67fa
 ---
 
 import DialHeights from '../../../../components/tokens/DialHeights.astro';
 import SystemValues from '../../../../components/tokens/SystemValues.astro';
+import ControlHeightExample from '../../../../components/visuals/ControlHeightExample.astro';
 
 コントロールや行の高さは、3 つの値で決まります。**コントロールの高さ**と**最小ターゲット**はデザインシステム全体のもので、プロダクトはそれぞれをレイヤで一度だけ設定します。**サイズ**は 1 つのコンポーネント、またはそのグループのもので、ボタンは置かれた場所で small、medium、large のどれかになります。
 
@@ -44,6 +45,55 @@ import SystemValues from '../../../../components/tokens/SystemValues.astro';
 ```
 
 Web では高さがダイヤルの CSS 式になっているので、ルート要素に `--tanrei-dial-control-height` を設定すると、ビルドし直さなくても、それに従う高さがすべて一度に動きます。[Theme Studio](/ja/foundations/theme-studio/) では、「サイズ」の行にコントロールの高さ、サイズ単位、最小ターゲットがあります。
+
+## 密度の高いレイアウト
+
+コントロールの高さを 32 にし、最小ターゲットもそれに合わせると、段の medium を読むものはすべて高さ 32 で描かれます。ボタンとツールバーのアイコンのアクション、テキストフィールドの入力欄の箱、セレクト、スイッチ、タブ、メニューとナビゲーションドロワーの項目、リストの行です。下の例は、この 2 つの値を設定して描いています。既定のシステムの値である 36 を選ぶと見比べられます。文字、色、角はそのままで、変わるのは高さと、その内側の余白だけです。
+
+<ControlHeightExample label="ひとつのコントロールの高さで描いたメールアプリ" choice="コントロールの高さ">
+  <div class="docs-dense">
+    <tanrei-navigation-drawer open value="inbox" label="メール">
+      <tanrei-navigation-drawer-section headline="メールボックス">
+        <tanrei-navigation-drawer-item value="inbox" label="受信トレイ" icon="inbox" trailing-text="12"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="drafts" label="下書き" icon="draft"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="sent" label="送信済み" icon="send"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="archive" label="アーカイブ" icon="archive"></tanrei-navigation-drawer-item>
+      </tanrei-navigation-drawer-section>
+    </tanrei-navigation-drawer>
+    <div class="docs-dense-main">
+      <div class="docs-dense-row">
+        <tanrei-toolbar label="メッセージの操作">
+          <tanrei-button variant="text" label="アーカイブ"><span slot="icon">archive</span></tanrei-button>
+          <tanrei-button variant="text" label="削除"><span slot="icon">delete</span></tanrei-button>
+          <tanrei-button variant="text" label="未読にする"><span slot="icon">mark_email_unread</span></tanrei-button>
+        </tanrei-toolbar>
+        <tanrei-tabs variant="tonal" value="all" label="表示">
+          <tanrei-tab value="all" label="すべて"></tanrei-tab>
+          <tanrei-tab value="unread" label="未読"></tanrei-tab>
+          <tanrei-tab value="flagged" label="フラグ付き"></tanrei-tab>
+        </tanrei-tabs>
+      </div>
+      <div class="docs-dense-row">
+        <tanrei-text-field label="メールを検索" label-hidden placeholder="メールを検索"></tanrei-text-field>
+        <tanrei-select label="並べ替え" label-hidden value="newest">
+          <tanrei-option label="新しい順" value="newest"></tanrei-option>
+          <tanrei-option label="古い順" value="oldest"></tanrei-option>
+        </tanrei-select>
+        <tanrei-switch label="未読のみ"></tanrei-switch>
+        <tanrei-button variant="filled">適用</tanrei-button>
+      </div>
+      <tanrei-menu inline open label="メッセージ">
+        <tanrei-menu-item label="返信" leading-icon="reply"></tanrei-menu-item>
+        <tanrei-menu-item label="転送" leading-icon="forward"></tanrei-menu-item>
+        <tanrei-menu-item label="フォルダに移動" leading-icon="drive_file_move"></tanrei-menu-item>
+        <tanrei-menu-item label="削除" leading-icon="delete" destructive></tanrei-menu-item>
+      </tanrei-menu>
+    </div>
+  </div>
+  <Fragment slot="caption">この例はステージ自身に `--tanrei-dial-control-height` と `--tanrei-sys-target-minimum` を設定しています。プロダクトでは、同じ 2 つをレイヤでプロダクト全体に設定します。</Fragment>
+</ControlHeightExample>
+
+いくつかのものは、あえて独自の高さを保ちます。文字に合わせて大きさが決まるタグとキーボードショートカット、ターゲットより小さく描かれるしるしである小さいチップ、そしてページの枠になるバー、つまりアプリバーと、ドッキングまたはフローティングのツールバーです。バーの高さはバーのものであって、コントロールのものではありません。
 
 ## コンテナに設定するサイズ
 
