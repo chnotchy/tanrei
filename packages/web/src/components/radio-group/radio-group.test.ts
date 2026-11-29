@@ -16,6 +16,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { axTree, insideHost, ofRoles } from '../../../test/ax-tree.js';
 import { type Fixture, type FixtureItem, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, setWords, tab, tabTo, rootTokens, warnings } from '../../../test/harness.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { settledCss } from '../../../test/motions.js';
 
 const spec = loadSpec('radio-group');
 type P = Page;
@@ -953,9 +954,14 @@ test.describe('behavior', () => {
     await tabTo(page, option(page, 'plain', 0));
     expect(await option(page, 'plain', 0).locator('input').evaluate((el) => el.matches(':focus-visible'))).toBe(true);
     const ring = option(page, 'plain', 1).locator('.container');
-    const rest = await css(ring, 'background-color');
-    await option(page, 'plain', 1).locator('.container').hover();
-    await expect.poll(() => css(ring, 'background-color')).not.toBe(rest);
+    // The pointer still rests where it clicked "named", and Tab scrolled "plain" into view under it: it now rests over
+    // this very radio button, which is hovered before the test hovers it (Firefox hovers what scrolls under a resting
+    // pointer). Take the pointer off every radio button, and read the resting look once its motion back has ended.
+    await page.mouse.move(0, 0);
+    await expect.poll(() => options(page, 'plain').evaluateAll((all) => all.some((el) => el.matches(':hover'))), 'the pointer rests over no radio button').toBe(false);
+    const rest = await settledCss(ring, 'background-color');
+    await ring.hover();
+    await expect.poll(() => settledCss(ring, 'background-color')).not.toBe(rest);
     await page.mouse.down();
     await expect(ring).toHaveAttribute('data-pressed', /.+/);
     await page.mouse.up();
