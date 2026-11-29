@@ -23,6 +23,7 @@ import { afterEach, beforeEach } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as playwright from '@playwright/test';
 import { serveDist } from './host.mjs';
+import { stallReport } from './stall.mjs';
 import { SETTLE, describeRequests, settleDocument, settleFrame } from './waits.mjs';
 
 /** How long a browser has to answer what has no limit of Playwright's: a new context or page, closing one, a script. */
@@ -151,7 +152,7 @@ export function outstanding(page, now = Date.now()) {
  */
 export async function settle(page, selector, { scroll, pending } = {}) {
   const lost = await page.evaluate(settleFrame, { selector, scroll, pending, bounds: SETTLE });
-  if (lost) throw new Error(`${page.url()} did not settle: ${lost}. Outstanding: ${outstanding(page)}.`);
+  if (lost) throw await unsettled(page, lost);
 }
 
 /**
@@ -164,7 +165,18 @@ export async function settle(page, selector, { scroll, pending } = {}) {
  */
 export async function settlePage(page, options = {}) {
   const lost = await page.evaluate(settleDocument, { ...options, bounds: SETTLE });
-  if (lost) throw new Error(`${page.url()} did not settle: ${lost}. Outstanding: ${outstanding(page)}.`);
+  if (lost) throw await unsettled(page, lost);
+}
+
+/**
+ * The failure of a settle wait of `page` that said `lost`: what it waited for and the requests that had not ended;
+ * where it says frames were not drawn, what the page and the machine reported then too (stall.mjs).
+ * @param {import('@playwright/test').Page} page
+ * @param {string} lost
+ */
+async function unsettled(page, lost) {
+  const said = `${page.url()} did not settle: ${lost}. Outstanding: ${outstanding(page)}.`;
+  return new Error(`${said}${await stallReport(page, lost)}`);
 }
 
 /**
