@@ -9022,10 +9022,7 @@ Parcel and esbuild define it for the browser by themselves, `"production"` in a 
 build tells the developer is guarded by the constant `DEBUG` (`src/primitives/debug.ts`) where it starts, never by a
 call, so that a production bundle leaves out the message with the code that makes it:
 
-- `if (DEBUG && <condition>) report(…)`, `if (DEBUG) report(…)`, `DEBUG ? <read> : ''` — `DEBUG` first. esbuild (the
-  bundler the budgets measure with) puts the constant of another module in place only after it has merged nested `if`s
-  into one `&&` chain and decided what code is used, so a guard in the middle of a chain (`if (a) { if (DEBUG && b) … }`
-  is `a && false && b`) keeps what follows it: write the guard into the outermost condition.
+- `if (DEBUG && <condition>) report(…)`, `if (DEBUG) report(…)`, `DEBUG ? <read> : ''`.
 - A missing word's report is `this.words.missing(key, DEBUG && { id, effect })`: the key is recorded for
   `missingWords()` in every build, the words of the report only in a debug one. A condition that records something
   (`this.words.lacks(…)`) is evaluated in every build, before the guard: `const lacks = … && this.words.lacks(…); if
@@ -9035,19 +9032,23 @@ call, so that a production bundle leaves out the message with the code that make
 
 How the constant reaches each build: `debug.ts` reads `process` in a try (the module a page loads without a bundler,
 and Node's), so there it is a value at run time — true where there is no `process`, so reports stay on, and
-`dist/tanrei.bundle.js` is built as a development bundle. The package's `browser` field maps it onto
-`debug.bundled.ts`, whose constant is the bare `process.env.NODE_ENV !== 'production'`: a bundler that builds for the
-browser takes that module and replaces it (a tool that reads the `browser` field and defines nothing would leave
-`process` unguarded there; esbuild, webpack, Vite and Parcel all define it). A bundler that does not read the `browser` field (Rollup without `@rollup/plugin-node-resolve`'s
-`browser: true`) keeps `debug.ts`: every report stays in the bundle, and in production makes none. What a production bundle still carries: a function or method that only reports (a `check()`, a message
-builder) — a bundler decides that it is used before it replaces the constant, so it stays though nothing calls it — and
-the code before a guard that only makes its message. Where that is much, the code is reached through a module of its
-own that the `browser` field maps as it maps `debug.ts`: availability's reading (`availability-read.ts`, with its
-message builders such as `unavailableMessage()`) is reached by `AvailabilityController` only through
-`availabilityRead`, from `availability-debug.ts` — the value of `DEBUG` there, the bare `process.env.NODE_ENV` in
-`availability-debug.bundled.ts` — so a production bundle uses none of it and leaves it out (about 2.4 kB minified, 0.8
-kB gzip of every component's bundle). `test/debug-code.test.mjs` bundles
-`@tanrei/web/all` both ways and looks for a sample of reports in each.
+`dist/tanrei.bundle.js` is built as a development bundle. A bundler cannot drop what that value guards in another
+module: esbuild (the bundler the budgets measure with) puts a constant imported from another module in place only after
+it has decided what code is used, so the guarded call folds away when it is printed while everything it uses stays —
+`report()`'s body, the lists a check compares with, the functions only a check calls (on average 0.4 kB gzip of each
+element's bundle, 4 kB of `@tanrei/web/all`, before the bundled forms). So a bundler that builds for the browser never
+reads `debug.ts`: beside every compiled module that imports `DEBUG`, and beside every element's module, the build
+writes its **bundled form**, `<name>.bundled.js` (`scripts/bundled-forms.js`) — the same module with the constant written
+in place as the bare `(process.env.NODE_ENV !== 'production')`, which the bundler replaces while it reads the module, so
+the dead code and all it alone uses are left out. The bundler takes the form by the package's `browser` field (a module
+another one imports: the field lists every form) and by the `browser` condition of `exports` (a module a product names:
+`./components/*`, `./link`, `./steps`, `./timeline`, `./previous-next-links`), and `sideEffects` names the form of each
+module it names. A tool that reads the `browser` field and defines nothing would leave `process` unguarded in a form;
+esbuild, webpack, Vite and Parcel all define it. A bundler that reads neither (Rollup without
+`@rollup/plugin-node-resolve`'s `browser: true`) keeps the modules as they are: every report stays in the bundle, and in
+production makes none. `test/debug-code.test.mjs` holds the package's fields to the forms, and bundles `@tanrei/web/all`
+and each element's module as a product names them: each production bundle must be, character for character, the bundle
+of the same modules with `DEBUG` written as `false` in each.
 
 ## Icons
 
