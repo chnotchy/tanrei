@@ -1585,6 +1585,113 @@
           }
         }
       ]
+    },
+    {
+      "id": "size-small-nested-control-height-32",
+      "props": {
+        "label": "On this page",
+        "size": "small"
+      },
+      "items": [
+        {
+          "kind": "item",
+          "props": {
+            "href": "#when-to-use",
+            "label": "When to use"
+          }
+        },
+        {
+          "kind": "item",
+          "props": {
+            "href": "#anatomy",
+            "label": "Anatomy"
+          },
+          "items": [
+            {
+              "kind": "item",
+              "props": {
+                "href": "#container",
+                "label": "Container"
+              }
+            },
+            {
+              "kind": "item",
+              "props": {
+                "href": "#label",
+                "label": "Label"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item",
+          "props": {
+            "href": "#behaviour",
+            "label": "Behaviour"
+          },
+          "items": [
+            {
+              "kind": "item",
+              "props": {
+                "href": "#states",
+                "label": "States"
+              }
+            },
+            {
+              "kind": "item",
+              "props": {
+                "href": "#keyboard",
+                "label": "Keyboard"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item",
+          "props": {
+            "href": "#accessibility",
+            "label": "Accessibility"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "flat-control-height-32",
+      "props": {
+        "label": "On this page"
+      },
+      "items": [
+        {
+          "kind": "item",
+          "props": {
+            "href": "#install",
+            "label": "Install"
+          }
+        },
+        {
+          "kind": "item",
+          "props": {
+            "href": "#configure",
+            "label": "Configure"
+          }
+        },
+        {
+          "kind": "item",
+          "props": {
+            "href": "#build",
+            "label": "Build"
+          }
+        },
+        {
+          "kind": "item",
+          "props": {
+            "href": "#check",
+            "label": "Check"
+          }
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

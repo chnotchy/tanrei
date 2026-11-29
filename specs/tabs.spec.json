@@ -3615,6 +3615,71 @@
           }
         }
       ]
+    },
+    {
+      "id": "primary-small-control-height-32",
+      "props": {
+        "variant": "primary",
+        "size": "small",
+        "value": "overview",
+        "label": "Project"
+      },
+      "items": [
+        {
+          "kind": "tab",
+          "props": {
+            "value": "overview",
+            "label": "Overview"
+          }
+        },
+        {
+          "kind": "tab",
+          "props": {
+            "value": "activity",
+            "label": "Activity"
+          }
+        },
+        {
+          "kind": "tab",
+          "props": {
+            "value": "settings",
+            "label": "Settings"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "primary-control-height-32",
+      "props": {
+        "variant": "primary",
+        "value": "overview",
+        "label": "Project"
+      },
+      "items": [
+        {
+          "kind": "tab",
+          "props": {
+            "value": "overview",
+            "label": "Overview"
+          }
+        },
+        {
+          "kind": "tab",
+          "props": {
+            "value": "activity",
+            "label": "Activity"
+          }
+        },
+        {
+          "kind": "tab",
+          "props": {
+            "value": "settings",
+            "label": "Settings"
+          }
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

@@ -8369,6 +8369,191 @@
       "slots": {
         "empty": "لا توجد منتجات تطابق عوامل التصفية."
       }
+    },
+    {
+      "id": "small-control-height-32",
+      "props": {
+        "caption": "Button sizes",
+        "size": "small"
+      },
+      "items": [
+        {
+          "kind": "column",
+          "props": {
+            "header": "Size"
+          }
+        },
+        {
+          "kind": "column",
+          "props": {
+            "header": "Height",
+            "align": "end",
+            "wrap": false
+          }
+        },
+        {
+          "kind": "column",
+          "props": {
+            "header": "Use"
+          }
+        },
+        {
+          "kind": "row",
+          "props": {},
+          "items": [
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "Small"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "32"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "Toolbars and dense forms"
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "props": {},
+          "items": [
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "Medium"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "40"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "Most screens"
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "props": {},
+          "items": [
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "Large"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "48"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "The one action a screen is for"
+            }
+          ]
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "basic-control-height-32",
+      "props": {
+        "caption": "Button sizes"
+      },
+      "items": [
+        {
+          "kind": "column",
+          "props": {
+            "header": "Size"
+          }
+        },
+        {
+          "kind": "column",
+          "props": {
+            "header": "Height",
+            "align": "end",
+            "wrap": false
+          }
+        },
+        {
+          "kind": "column",
+          "props": {
+            "header": "Use"
+          }
+        },
+        {
+          "kind": "row",
+          "props": {},
+          "items": [
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "Small"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "32"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "Toolbars and dense forms"
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "props": {},
+          "items": [
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "Medium"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "40"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "Most screens"
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "props": {},
+          "items": [
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "Large"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "48"
+            },
+            {
+              "kind": "cell",
+              "props": {},
+              "content": "The one action a screen is for"
+            }
+          ]
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

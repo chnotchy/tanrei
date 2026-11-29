@@ -429,6 +429,13 @@
             ],
             "default": "surface",
             "description": "The color role the fixture's stage is painted in: an ancestor of the component, never a prop of it. Every harness, baseline and gallery paints the stage in that role of the system and scheme it draws, so that a fixture shows how the component reads on that surface (a filled card is surface-container-highest). Omitted means surface."
+          },
+          "controlHeight": {
+            "type": "number",
+            "minimum": 24,
+            "maximum": 64,
+            "multipleOf": 1,
+            "description": "The control height, in px, the fixture's stage is drawn at: `tanrei.dial.control.height` and `tanrei.sys.target.minimum` both set to it, as a product's layer sets them for a whole system (a minimum above the control height is refused, and the default system keeps the two equal). Every harness, baseline and gallery sets them on the fixture's stage — an ancestor of the component, never a prop of it — so that a fixture shows the component in a system of that density: the size ladder, the heights read from it and the rows floored at the minimum all move with it. Omitted means the system's own. Its id ends `-control-height-<value>`."
           }
         }
       }

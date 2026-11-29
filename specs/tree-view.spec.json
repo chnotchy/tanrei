@@ -5526,6 +5526,214 @@
           }
         }
       ]
+    },
+    {
+      "id": "small-control-height-32",
+      "props": {
+        "label": "Project files",
+        "size": "small"
+      },
+      "items": [
+        {
+          "kind": "item",
+          "props": {
+            "label": "src",
+            "icon": "folder",
+            "open": true
+          },
+          "items": [
+            {
+              "kind": "item",
+              "props": {
+                "label": "components",
+                "icon": "folder",
+                "open": true
+              },
+              "items": [
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "button.ts",
+                    "icon": "draft"
+                  }
+                },
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "checkbox.ts",
+                    "icon": "draft"
+                  }
+                },
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "tree-view.ts",
+                    "icon": "draft"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "item",
+              "props": {
+                "label": "styles",
+                "icon": "folder"
+              },
+              "items": [
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "tokens.css",
+                    "icon": "draft"
+                  }
+                },
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "prose.css",
+                    "icon": "draft"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "item",
+              "props": {
+                "label": "index.ts",
+                "icon": "draft"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "test",
+            "icon": "folder"
+          },
+          "items": [
+            {
+              "kind": "item",
+              "props": {
+                "label": "button.test.ts",
+                "icon": "draft"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "package.json",
+            "icon": "draft"
+          }
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "README.md",
+            "icon": "draft"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "basic-control-height-32",
+      "props": {
+        "label": "Project files"
+      },
+      "items": [
+        {
+          "kind": "item",
+          "props": {
+            "label": "src",
+            "open": true
+          },
+          "items": [
+            {
+              "kind": "item",
+              "props": {
+                "label": "components",
+                "open": true
+              },
+              "items": [
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "button.ts"
+                  }
+                },
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "checkbox.ts"
+                  }
+                },
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "tree-view.ts"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "item",
+              "props": {
+                "label": "styles"
+              },
+              "items": [
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "tokens.css"
+                  }
+                },
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "prose.css"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "item",
+              "props": {
+                "label": "index.ts"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "test"
+          },
+          "items": [
+            {
+              "kind": "item",
+              "props": {
+                "label": "button.test.ts"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "package.json"
+          }
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "README.md"
+          }
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

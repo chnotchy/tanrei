@@ -1816,6 +1816,117 @@
           "content": "Send"
         }
       ]
+    },
+    {
+      "id": "inline-small-control-height-32",
+      "props": {
+        "label": "Document actions",
+        "overflowLabel": "More document actions",
+        "size": "small"
+      },
+      "items": [
+        {
+          "kind": "action",
+          "props": {
+            "label": "Undo"
+          },
+          "content": "undo"
+        },
+        {
+          "kind": "action",
+          "props": {
+            "label": "Redo"
+          },
+          "content": "redo"
+        },
+        {
+          "kind": "separator",
+          "props": {}
+        },
+        {
+          "kind": "button-with-menu",
+          "props": {
+            "label": "Save",
+            "menuLabel": "More save options",
+            "variant": "tonal"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "inline-formatting-control-height-32",
+      "props": {
+        "label": "Formatting",
+        "overflowLabel": "More formatting"
+      },
+      "items": [
+        {
+          "kind": "group",
+          "props": {
+            "label": "Text style"
+          },
+          "items": [
+            {
+              "kind": "action",
+              "props": {
+                "label": "Bold",
+                "toggle": true,
+                "selected": true
+              },
+              "content": "format_bold"
+            },
+            {
+              "kind": "action",
+              "props": {
+                "label": "Italic",
+                "toggle": true
+              },
+              "content": "format_italic"
+            },
+            {
+              "kind": "action",
+              "props": {
+                "label": "Underline",
+                "toggle": true
+              },
+              "content": "format_underlined"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "props": {},
+          "items": [
+            {
+              "kind": "action",
+              "props": {
+                "label": "Insert link"
+              },
+              "content": "link"
+            },
+            {
+              "kind": "action",
+              "props": {
+                "label": "Insert image"
+              },
+              "content": "image"
+            }
+          ]
+        },
+        {
+          "kind": "separator",
+          "props": {}
+        },
+        {
+          "kind": "action",
+          "props": {
+            "label": "Clear formatting"
+          },
+          "content": "format_clear"
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {
