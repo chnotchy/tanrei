@@ -19,7 +19,8 @@
 //            `getClientRects`, the offset, client and scroll sizes, `getComputedStyle` — at 100 against 10: the reads
 //            the 90 more cost. A read after a write makes the browser lay the page out again before it answers, so a
 //            component whose every instance reads at build forces a layout per instance. 0 is a build that reads
-//            nothing per instance.
+//            nothing per instance; settling reads each element's display once, after the frame's style is up to date,
+//            which forces nothing, so a component counts one read per element it draws.
 //   updates  how many times the elements drew again (Lit's `updated`, every element counted) for one change of one
 //            property: 1 is the change drawn once.
 //   sheets   the stylesheets the instances' shadow roots adopt that are not shared, at 100 against 1: 0 is a component
@@ -565,6 +566,57 @@ test.describe('upgrading a page that is still loading (a Chromium trace)', () =>
     expect(rendered, 'the group rendered its list').toBe(true);
     const forced = forcedPasses(events).map((event) => `${event.name} ${event.args!.beginData!.stackTrace!.slice(0, 4).map((frame) => `${frame.functionName || '(anonymous)'}:${frame.lineNumber}:${frame.columnNumber ?? 0}`).join(' < ')}`);
     expect(forced, 'passes forced while the page loads and paints').toEqual([]);
+  });
+});
+
+// MOT-3: an element connected where the page draws nothing settles again from the first frame it is drawn in, and the
+// question settling asks then — whether a transition the showing began runs in it — is asked with the read phase's
+// reads, in the report of the page's first resize observer (src/primitives/first-observer.ts), before any write. Asked
+// in an observer of its own, told after the phase's writes, it had the browser style and lay out the page for it,
+// and again after each element it held: on a docs page that was still loading, before DOMContentLoaded.
+test.describe('settling what is first drawn (a Chromium trace)', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'the passes are counted from a Chromium trace');
+
+  test('MOT-3: a container shown in the frame whose read phase writes, its elements let go undrawn, is drawn with no style or layout pass more than the same frame without it forces', async ({ page }) => {
+    await budgetPage(page);
+    // Elements that measure nothing as they are first drawn, so that what is counted is settling's alone: an element's
+    // own observer told after the first one's writes reads a page styled for it (a glyph's, a Button's).
+    const waiting = times(10, () => `${fixtureMarkup('card', 'outlined')}${fixtureMarkup('swatch', 'default')}`);
+    // A table measures its sizes in the frame's read phase, and writes them there.
+    const table = fixtureMarkup('table', loadSpec('table').fixtures[0]!.id);
+    const run = async (hidden: boolean) => {
+      await page.evaluate(
+        ([html, hidden]) => {
+          document.querySelector('#pane')!.innerHTML = `<div id="table"></div><div id="waiting"${hidden ? ' style="display: none"' : ''}>${html}</div>`;
+        },
+        [waiting, hidden] as const,
+      );
+      // Far longer than settling from the first update lasts: the elements are let go, undrawn where the container is hidden.
+      for (let i = 0; i < 3; i++) await twoFrames(page);
+      const counted = await forcedDuring(page, () =>
+        page.evaluate((html) => {
+          // In one task, as a product shows a panel: the table put in, and the container shown — both drawn first in
+          // the next frame, whose read phase the table asks for.
+          document.querySelector('#table')!.innerHTML = html;
+          (document.querySelector('#waiting') as HTMLElement).style.removeProperty('display');
+          // Whether the elements settle in the frame after the first one drawn (held as that one is drawn).
+          requestAnimationFrame(() => requestAnimationFrame(() => ((globalThis as { __held?: boolean }).__held = [...document.querySelectorAll('#waiting [data-tanrei-settling]')].length > 0)));
+        }, table),
+      );
+      const held = await page.evaluate(() => (globalThis as { __held?: boolean }).__held);
+      const settled = await page.evaluate(() => !document.querySelector('#waiting [data-tanrei-settling]'));
+      return { ...counted, held, settled };
+    };
+    // The first run compiles what the others run, and loads what they draw with.
+    await run(true);
+    const drawn = await run(false);
+    const shown = await run(true);
+    expect(drawn.held, 'drawn before, the elements are not held again').toBe(false);
+    expect(shown.held, 'first drawn, the elements are held').toBe(true);
+    expect(shown.settled, 'and let go').toBe(true);
+    const line = `${shown.forced} passes forced with the container first drawn, ${drawn.forced} with it drawn before`;
+    console.log(`perf-budget ${line}`);
+    expect(shown.forced, [line, ...Object.keys(shown.at)].join('\n')).toBeLessThanOrEqual(drawn.forced);
   });
 });
 

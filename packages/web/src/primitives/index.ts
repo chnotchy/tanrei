@@ -309,6 +309,7 @@ export {
   documentPainted,
   holdStillPointer,
   motionReduced,
+  sizeTransitionsOf,
   watchMotionReduced,
 } from './motion.js';
 export { APPEARING, REDUCED_MOTION_ATTRIBUTE, SETTLING, STILL_POINTER, reducedMotion, settleRule, settleStyles, stillPointerStyles } from '../styles/motion.js';
