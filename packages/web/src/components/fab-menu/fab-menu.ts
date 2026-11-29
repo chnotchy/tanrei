@@ -1,5 +1,6 @@
 import { LitElement, type PropertyDeclarations, type PropertyValues, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
+import { styleMap } from 'lit/directives/style-map.js';
 import { hiddenHost } from '../../primitives/hidden.js';
 import {
   AppearController,
@@ -218,8 +219,12 @@ export class TanreiFabMenuItem extends TanreiElement {
 
   protected override render() {
     // FBM-19: `.appear` is what moves as the item appears and leaves; the container keeps its own state transitions.
+    // `--_order` is written as one property of its own (`styleMap`), never as the whole style attribute: the appearance
+    // holds the box's transitions in its inline style (`transition-property: none`, src/primitives/motion.ts), and an
+    // attribute written whole as the order changes would take the hold away: a style read before the controller puts it
+    // back would start the entrance of an item drawn whole at once.
     return html`
-      <div class=${classMap({ appear: true, open: this.shown, 'in-place': this.inPlace })} style="--_order: ${this.order}">
+      <div class=${classMap({ appear: true, open: this.shown, 'in-place': this.inPlace })} style=${styleMap({ '--_order': String(this.order) })}>
         <div
           part="container"
           class="container p"
