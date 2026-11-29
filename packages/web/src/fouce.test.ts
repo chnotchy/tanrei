@@ -898,6 +898,10 @@ test.describe('a page whose elements are defined late', () => {
     test(`${cloak ? 'with' : 'without'} the cloak: ${cloak ? 'nothing unstyled is painted, and the text below the controls stays where it is' : 'the elements are shown as the browser draws unknown elements, as before the cloak — it is opted into, never loaded for a page'}`, async ({ page: first, browserName }) => {
       const page = await first.context().newPage();
       await page.setViewportSize({ width: 800, height: 900 });
+      // Chromium counts a shift in the 500 ms after the viewport changed size as one the person caused (its entry's
+      // `hadRecentInput`), and leaves it out of the sum: a page written and drawn sooner than that after the resize (the
+      // icon faces cut down, it is) moved without a shift counted.
+      const resized = await page.evaluate(() => performance.now());
       // The page before the fixtures' document's (empty) stages: that document's tokens and faces, and no fixture.
       const markup = await fixturesDocument(loadSpec('button'), { fixtures: [], icons: true, lead: `<div id="product">${PRODUCT_PAGE}</div>` });
       const { page: html, scripts } = withoutScripts(markup, cloak);
@@ -906,7 +910,10 @@ test.describe('a page whose elements are defined late', () => {
       await frames(page, 2);
       const before = await page.evaluate(productPage);
       expect(before.elements.length).toBe(13);
-      if (browserName === 'chromium') await observeShifts(page);
+      if (browserName === 'chromium') {
+        await observeShifts(page);
+        await page.waitForFunction((at) => performance.now() - at > 500, resized);
+      }
       const after = await define(page, scripts, () => page.evaluate(productPage));
       const shift = browserName === 'chromium' ? await shifts(page) : undefined;
       if (shift) test.info().annotations.push({ type: 'layout shift', description: shift.sum.toFixed(4) });
