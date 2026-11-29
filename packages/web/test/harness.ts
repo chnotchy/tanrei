@@ -3156,8 +3156,8 @@ export async function glyphsDrawn(page: Page, families: string[], cover?: () => 
 }
 
 /**
- * Runs in the page: the text of every element, in every shadow tree, that is set in one of `families` — shown or not
- * (a closed menu's glyphs are drawn once it opens) — each once: what the page's icon faces must draw.
+ * Runs in the page: the text of every element, in every shadow tree, that is drawn in one of `families`, each once:
+ * what the page's icon faces must draw.
  */
 export function glyphsWritten(families: string[]): string[] {
   const words = new Set<string>();
@@ -3171,7 +3171,9 @@ export function glyphsWritten(families: string[]): string[] {
         .map((node) => node.data)
         .join('')
         .trim();
-      if (text && families.includes(unquote(getComputedStyle(el).fontFamily.split(',')[0]))) words.add(text);
+      // Content that is not rendered is not looked into, as `glyphsSpelled` does not: reading its style makes Chromium
+      // lay it out, and a tree's closed rows then report their parent's place.
+      if (text && el.checkVisibility() && families.includes(unquote(getComputedStyle(el).fontFamily.split(',')[0]))) words.add(text);
     }
   };
   visit(document);
