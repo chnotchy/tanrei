@@ -9042,9 +9042,11 @@ it has decided what code is used, so the guarded call folds away when it is prin
 `report()`'s body, the lists a check compares with, the functions only a check calls (on average 0.4 kB gzip of each
 element's bundle, 4 kB of `@tanrei/web/all`, before the bundled forms). So a bundler that builds for the browser never
 reads `debug.ts`: beside every compiled module that imports `DEBUG`, and beside every element's module, the build
-writes its **bundled form**, `<name>.bundled.js` (`scripts/bundled-forms.js`) — the same module with the constant written
-in place as the bare `(process.env.NODE_ENV !== 'production')`, which the bundler replaces while it reads the module, so
-the dead code and all it alone uses are left out. The bundler takes the form by the package's `browser` field (a module
+writes its **bundled form**, `dist/bundled/<its path>` (`scripts/bundled-forms.js`) — the same module with the constant
+written in place as the bare `(process.env.NODE_ENV !== 'production')`, which the bundler replaces while it reads the
+module, so the dead code and all it alone uses are left out; its relative imports name the forms of the modules that
+have one, and it keeps its module's file name, so a product's bundler names a chunk of it as it names one of the
+module. The bundler takes the form by the package's `browser` field (a module
 another one imports: the field lists every form) and by the `browser` condition of `exports` (a module a product names:
 `./components/*`, `./link`, `./steps`, `./timeline`, `./previous-next-links`), and `sideEffects` names the form of each
 module it names. A tool that reads the `browser` field and defines nothing would leave `process` unguarded in a form;

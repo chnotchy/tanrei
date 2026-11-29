@@ -5,8 +5,8 @@
 A production bundle now leaves out all the debug-only code, not only the report messages. esbuild puts a constant
 imported from another module in place only after it has decided what code is used, so `DEBUG` (`false` in a production
 build) did not remove what it guarded: `report()`'s body, the lists a check compares with and the functions only a check
-calls stayed in every bundle. The build now writes a bundled form beside each guarded module and each element's module
-(`dist/**/<name>.bundled.js`), with the constant written as the bare `process.env.NODE_ENV` test that the bundler
+calls stayed in every bundle. The build now writes a bundled form of each guarded module and each element's module
+(`dist/bundled/<its path>`), with the constant written as the bare `process.env.NODE_ENV` test that the bundler
 replaces while it reads the module. A browser bundler takes these forms through the package's `browser` field and the
 `browser` condition of `exports` (`./components/*`, `./link`, `./steps`, `./timeline`, `./previous-next-links`).
 The code block's and the copy button's reports, which were not guarded, are now, and debug-only code that followed an

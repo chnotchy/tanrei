@@ -20,7 +20,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { build } from 'esbuild';
-import { browserField, bundledPath, isElementModule } from '../scripts/bundled-forms.js';
+import { browserField, bundledPackagePath, bundledPath, isElementModule, moduleOf } from '../scripts/bundled-forms.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = path.join(root, 'dist');
@@ -57,7 +57,7 @@ const folded = {
   setup(builder) {
     builder.onLoad({ filter: /\.js$/ }, (args) => {
       if (!args.path.startsWith(dist)) return undefined;
-      const file = args.path.replace(/\.bundled\.js$/, '.js');
+      const file = moduleOf(args.path);
       const source = fs.readFileSync(file, 'utf8');
       return { contents: DEBUG_IMPORT.test(source) ? source.replace(DEBUG_IMPORT, '').replace(/\bDEBUG\b/g, 'false') : source, loader: 'js', resolveDir: path.dirname(file) };
     });
@@ -90,13 +90,13 @@ const bundle = async (mode, { plugins = [], only } = {}) => {
 const [production, ideal, development] = await Promise.all([bundle('production'), bundle('production', { plugins: [folded] }), bundle('development', { only: 'all' })]);
 
 test('every module guarded by DEBUG, and every element module, has a bundled form; no other does', () => {
-  const plain = compiled.filter((file) => !file.endsWith('.bundled.js') && file !== 'tanrei.bundle.js' && !file.startsWith('links/'));
+  const plain = compiled.filter((file) => !file.startsWith('bundled/') && file !== 'tanrei.bundle.js' && !file.startsWith('links/'));
   for (const file of plain) {
     const source = fs.readFileSync(path.join(dist, file), 'utf8');
     const expected = DEBUG_IMPORT.test(source) || isElementModule(file);
     assert.equal(fs.existsSync(path.join(dist, bundledPath(file))), expected, `dist/${file}: ${expected ? 'no' : 'a'} bundled form`);
   }
-  for (const file of compiled.filter((name) => name.endsWith('.bundled.js'))) {
+  for (const file of compiled.filter((name) => name.startsWith('bundled/'))) {
     const source = fs.readFileSync(path.join(dist, file), 'utf8');
     assert.ok(!/['"][^'"]*\/debug\.js['"]/.test(source), `dist/${file} imports debug.js`);
     assert.ok(!/\bDEBUG\b/.test(source.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '')), `dist/${file} still names DEBUG`);
@@ -115,10 +115,13 @@ test('the package leads a browser bundler to the bundled forms: its browser fiel
       continue;
     }
     assert.deepEqual(Object.keys(value), [...('types' in value ? ['types'] : []), 'browser', 'default'], `${key}: the browser condition before the default`);
-    assert.equal(value.browser, bundledPath(target), `${key}: the browser condition names the bundled form`);
+    assert.equal(value.browser, bundledPackagePath(target), `${key}: the browser condition names the bundled form`);
   }
-  // A module with side effects keeps them in its form.
-  for (const entry of pkg.sideEffects) if (pkg.browser[entry]) assert.ok(pkg.sideEffects.includes(pkg.browser[entry]), `sideEffects names ${entry} and not its form`);
+  // A module with side effects keeps them in its form; a pattern under dist/components/ names every element's form.
+  for (const entry of pkg.sideEffects) {
+    const form = pkg.browser[entry] ?? (entry.startsWith('./dist/components/') && entry.includes('*') ? bundledPackagePath(entry) : undefined);
+    if (form) assert.ok(pkg.sideEffects.includes(form), `sideEffects names ${entry} and not ${form}`);
+  }
 });
 
 test('a production bundle is made from the bundled forms only, and never reads process', () => {
