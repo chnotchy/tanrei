@@ -452,32 +452,30 @@
           },
           "height": {
             "$type": "dimension",
-            "$description": "A section heading's minimum height, per size; its text is centered in it. The row keeps this height while the drawer is collapsed, so the cells below it do not move.",
+            "$description": "A section heading's minimum height, per size; its text is centered in it. It is the step of the size ladder its size reads (sys.control.height.medium, .small), so that the headings move with the control height as the rows under them do; no minimum target floors it, since nothing is pressed on it. The row keeps this height while the drawer is collapsed, so the cells below it do not move.",
             "medium": {
               "$value": {
-                "value": 36,
+                "value": 40,
                 "unit": "px"
               },
               "$extensions": {
                 "dev.tanrei.derive": {
                   "fn": "mul",
-                  "of": "{tanrei.dial.size.unit}",
-                  "by": 9,
-                  "round": "{tanrei.dial.size.unit}"
+                  "of": "{tanrei.sys.control.height.medium}",
+                  "by": 1
                 }
               }
             },
             "small": {
               "$value": {
-                "value": 28,
+                "value": 32,
                 "unit": "px"
               },
               "$extensions": {
                 "dev.tanrei.derive": {
                   "fn": "mul",
-                  "of": "{tanrei.dial.size.unit}",
-                  "by": 7,
-                  "round": "{tanrei.dial.size.unit}"
+                  "of": "{tanrei.sys.control.height.small}",
+                  "by": 1
                 }
               }
             }

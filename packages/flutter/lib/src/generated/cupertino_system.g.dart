@@ -6692,7 +6692,7 @@ const TanreiSystem cupertinoSystem = TanreiSystem(
         collapsedContainerWidth: 72.0,
         collapsedItemContainerWidth: 48.0,
         collapsedItemContainerPaddingBlock: 12.0,
-        headingHeight: 36.0,
+        headingHeight: 40.0,
       ),
       small: TanreiNavigationDrawerSizeTokens(
         containerGap: 2.0,
@@ -6708,7 +6708,7 @@ const TanreiSystem cupertinoSystem = TanreiSystem(
         collapsedContainerWidth: 56.0,
         collapsedItemContainerWidth: 32.0,
         collapsedItemContainerPaddingBlock: 8.0,
-        headingHeight: 28.0,
+        headingHeight: 32.0,
       ),
     ),
     hovered: TanreiNavigationDrawerStateTokens(

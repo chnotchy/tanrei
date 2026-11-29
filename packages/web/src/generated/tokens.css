@@ -5140,8 +5140,8 @@
     --tanrei-comp-navigation-drawer-header-typescale-letter-spacing: var(--tanrei-sys-typescale-heading-5-letter-spacing);
     --tanrei-comp-navigation-drawer-header-typescale-line-height: var(--tanrei-sys-typescale-heading-5-line-height);
     --tanrei-comp-navigation-drawer-heading-color: var(--tanrei-sys-color-on-surface-variant);
-    --tanrei-comp-navigation-drawer-heading-height-medium: round(nearest, calc(var(--tanrei-dial-size-unit) * 9), var(--tanrei-dial-size-unit));
-    --tanrei-comp-navigation-drawer-heading-height-small: round(nearest, calc(var(--tanrei-dial-size-unit) * 7), var(--tanrei-dial-size-unit));
+    --tanrei-comp-navigation-drawer-heading-height-medium: var(--tanrei-sys-control-height-medium);
+    --tanrei-comp-navigation-drawer-heading-height-small: var(--tanrei-sys-control-height-small);
     --tanrei-comp-navigation-drawer-heading-typescale-font-family: var(--tanrei-sys-typescale-label-small-font-family);
     --tanrei-comp-navigation-drawer-heading-typescale-font-size: var(--tanrei-sys-typescale-label-small-font-size);
     --tanrei-comp-navigation-drawer-heading-typescale-font-weight: var(--tanrei-sys-typescale-label-small-font-weight);

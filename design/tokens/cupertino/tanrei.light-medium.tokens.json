@@ -60123,14 +60123,14 @@
             "medium": {
               "$type": "dimension",
               "$value": {
-                "value": 36,
+                "value": 40,
                 "unit": "px"
               }
             },
             "small": {
               "$type": "dimension",
               "$value": {
-                "value": 28,
+                "value": 32,
                 "unit": "px"
               }
             }
