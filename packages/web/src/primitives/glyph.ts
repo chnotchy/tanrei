@@ -160,7 +160,11 @@ function decideTogether(host: GlyphDrawnController, again = false) {
  * changes the name is read in the turn of the render. A render that keeps the name can have changed only the family (a
  * toggle that turns selected under a system whose selected glyphs have a family of their own), which only the cascade
  * says: that is read in the read phase of the next frame (`recheck`), not in the turn of the render. An ink read in no
- * box (its glyph not laid out) is read again on its next render: being laid out is not a change of name or family.
+ * box (its glyph not laid out) is kept under nothing: being laid out is not a change of name or family. Its next render
+ * reads it again only where the observer has not reported its box empty since; where it has, the observer reports the
+ * box again once it is laid out, after that layout, and decides it there. So a render reads nothing of a glyph that is
+ * not drawn: the marks of a list in a closed panel, rendered again as its selection follows another list's, had the
+ * browser lay the page out in the task of a press (4 to 7 ms on a docs page in CI's WebKit).
  */
 const readUnder = new WeakMap<Element, string>();
 /** An ink's name and the family it is set in, as `readUnder` keeps them. */
@@ -548,7 +552,9 @@ export class GlyphDrawnController implements ReactiveController {
    * Each glyph, and whether its ink is the ligature: a reading of the layout. None for a host that is not connected,
    * nor for a `slotted` one (`decided`). `again`: read every glyph (a face arrived);
    * otherwise only the glyphs whose name changed since they were read (`readUnder`), or that were never read — the
-   * others are left out, keep their mark, and have their family compared in the next read phase (`recheck`).
+   * others are left out, keep their mark, and have their family compared in the next read phase (`recheck`); a glyph
+   * whose box the observer last reported empty, and that no read has found in a box since, is left out too, and the
+   * observer decides it once it is laid out.
    *
    * The family is read only of an ink that is laid out: one read in a box last time (and compared in the read phase),
    * or one whose box was just read and is not empty. An ink in a part that is not drawn (the buttons of a search's
@@ -568,6 +574,8 @@ export class GlyphDrawnController implements ReactiveController {
         recheck(this, glyph);
         continue;
       }
+      // Its box reported empty, and not read in one since: the observer decides it once it is laid out (`readUnder`).
+      if (!again && watched && known === undefined && sizes.get(glyph) === 0) continue;
       readings.push(this.readOne(glyph, ink, watched));
     }
     // After the layout the reads forced: the icon face a glyph first asked for in it is loading now.

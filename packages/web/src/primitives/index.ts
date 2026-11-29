@@ -2,7 +2,8 @@
 // properties, so a component composes them with its own comp tokens (README "Building a component").
 //   shape       — styles/shape.ts: `shape` (the one corner rule) and `cornerRadius()` (a box names its shape token)
 //   states      — the state rules and their precedence (pressed > focused > hovered, disabled over all)
-//   press       — PressController (data-pressed, press-hold, the ripple's lifecycle) and pressHold()
+//   press       — PressController (data-pressed, press-hold, the ripple's lifecycle) and pressHold(); what a press
+//                 is answered with, kept for its scope (press-answer: internal)
 //   ripple      — the ripple layer's styles, and its origin from a pointer or a key
 //   focus-ring  — the keyboard focus indicator (ring or glow), the glow alone (focusGlow) and syncFocusStyle();
 //                 focusRingBox(): a box added only to carry the indicator over content, drawn as no element
@@ -83,7 +84,8 @@
 //                : how it is read, and what a debug build says of one that does not fit
 //   roving      — RovingKeys: the arrow keys, Home, End and typeahead of a column of items that is one tab stop
 //   interactive — findInteractive() / slottedInteractive(): what an action's content must not hold (CRD-15, LST-20)
-//                 answersPress(): what a hit area that reaches over other content yields a press to (TAB-5)
+//                 answersPress(): what a hit area that reaches over other content yields a press to (TAB-5), and
+//                 answersByWhatItIs(): the part of it that reads nothing of the cascade
 //                 pressTakenWithin(): what a press inside an item's content belongs to instead of the item (ACC-36)
 //   link        — a control with a destination is a link: LinkController (the link a control is now, the keys
 //                 that press it, its description, the debug reports), linkAttributes() (the anchor's attributes, the
@@ -309,6 +311,7 @@ export {
   documentPainted,
   holdStillPointer,
   motionReduced,
+  sizeTransitionsOf,
   watchMotionReduced,
 } from './motion.js';
 export { APPEARING, REDUCED_MOTION_ATTRIBUTE, SETTLING, STILL_POINTER, reducedMotion, settleRule, settleStyles, stillPointerStyles } from '../styles/motion.js';
@@ -358,7 +361,7 @@ export { type CutTextContent, CutTextTip, type CutTextTipOptions, type CutTextTo
 export { KeptLengths, type LaidOut, keptLength, keptSpaces } from './kept-length.js';
 export { type ItemRowOptions, itemRowStyles, rowTarget } from './item-row.js';
 export { type LabelBegins, RovingKeys, type RovingItem, TYPEAHEAD_WINDOW } from './roving.js';
-export { answersPress, findInteractive, pressTakenWithin, slottedInteractive } from './interactive.js';
+export { answersByWhatItIs, answersPress, findInteractive, pressTakenWithin, slottedInteractive } from './interactive.js';
 export { VisibilityController } from './visibility.js';
 export { ShowDelay, type ShowDelayHost, milliseconds, unusableMilliseconds, usableMilliseconds } from './show-delay.js';
 export { cssZoom, layoutScale } from './layout-scale.js';

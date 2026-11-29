@@ -1,7 +1,7 @@
 // Reading together in the task of the render (`readTogether`), and the step every batch of reads takes
 // (`readThenWrite`): every read, then every write the reads returned. The frame's read phase (`readInPhase`) is in
 // src/primitives/read-phase.ts, which says why both exist; this module is apart from it so that what reads together
-// only (the motions held from the next frame, src/primitives/motion.ts) does not bring the phase's resize observer.
+// only (the motions held from the next frame, src/primitives/motion.ts) does not bring the phase.
 //
 // A host that reads the cascade or the layout in its own update has the browser style and lay out the page for it
 // there: Lit updates the hosts connected in one task one microtask after another, each read comes after the render
