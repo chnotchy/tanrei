@@ -6160,6 +6160,14 @@
             "tanrei.comp.tabs.primary.selected.icon.color": {
               "$value": "{tanrei.sys.color.primary}"
             },
+            "tanrei.comp.tabs.primary.underline.thickness": {
+              "derive": {
+                "fn": "mul",
+                "of": "{tanrei.dial.stroke.unit}",
+                "by": 3
+              },
+              "reason": "Material 3's primary tab indicator is a line 3dp thick, heavier than its secondary tab's 2dp, where the default system draws both 2."
+            },
             "tanrei.comp.tabs.primary.underline.shape": {
               "$value": {
                 "value": 3,

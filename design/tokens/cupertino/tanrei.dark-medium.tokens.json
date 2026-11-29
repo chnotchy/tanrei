@@ -87948,7 +87948,7 @@
                 "value": 4,
                 "unit": "px"
               },
-              "$description": "The radius of the underline's corners that face away from the divider. Primary's heavier line is rounded on top; secondary's stays square."
+              "$description": "The radius of the underline's corners that face away from the divider. Primary's line is rounded on top; secondary's stays square."
             },
             "thickness": {
               "$type": "dimension",
@@ -87956,7 +87956,7 @@
                 "value": 3,
                 "unit": "px"
               },
-              "$description": "The underline's thickness in this variant. Primary's is heavier than secondary's, so that two rows of underlined tabs on one screen read as main views and sub-views even where their colors are the same."
+              "$description": "The underline's thickness in this variant. Each tab's content keeps clear of it at the bottom edge (TAB-18), so a line thicker than the track's inset makes a small row taller: the default system's is secondary's, under which a small row at a control height of 32 is 24 tall as a small Button is, and it draws the line transparent. A layer that colors the underline may make primary's heavier than secondary's, so that two rows of underlined tabs on one screen read as main views and sub-views even where their colors are the same, and its small rows grow by what the line takes beyond the inset."
             }
           }
         },

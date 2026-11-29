@@ -7676,7 +7676,7 @@
     --tanrei-comp-tabs-primary-underline-color: rgb(0 0 0 / 0);
     --tanrei-comp-tabs-primary-underline-shape: var(--tanrei-sys-shape-corner-extra-small);
     --tanrei-comp-tabs-primary-underline-shape-pill: 0;
-    --tanrei-comp-tabs-primary-underline-thickness: round(nearest, calc(var(--tanrei-dial-stroke-unit) * 3), 0.25px);
+    --tanrei-comp-tabs-primary-underline-thickness: var(--tanrei-sys-border-thick);
     --tanrei-comp-tabs-secondary-active-indicator-color: rgb(0 0 0 / 0);
     --tanrei-comp-tabs-secondary-active-indicator-shape: var(--tanrei-sys-shape-corner-full);
     --tanrei-comp-tabs-secondary-active-indicator-shape-pill: 1;

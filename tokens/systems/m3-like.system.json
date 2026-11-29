@@ -772,6 +772,7 @@
     "tanrei.comp.menu.shortcut.variant": {"$value": 1, "reason": "Material Design 3 writes a menu item's shortcut as trailing text, not as keys."},
     "tanrei.comp.tabs.primary.selected.label.color": {"$value": "{tanrei.sys.color.primary}"},
     "tanrei.comp.tabs.primary.selected.icon.color": {"$value": "{tanrei.sys.color.primary}"},
+    "tanrei.comp.tabs.primary.underline.thickness": {"derive": {"fn": "mul", "of": "{tanrei.dial.stroke.unit}", "by": 3}, "reason": "Material 3's primary tab indicator is a line 3dp thick, heavier than its secondary tab's 2dp, where the default system draws both 2."},
     "tanrei.comp.tabs.primary.underline.shape": {"$value": {"value": 3, "unit": "px"}, "reason": "Material 3's primary tab indicator is a line with a 3dp top radius, below m3-like's extra-small corner (4)."},
     "tanrei.comp.tabs.primary.selected.active-indicator.color": {"$value": {"colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0, "hex": "#000000"}, "reason": "Material 3 marks the selected tab with a line under it, not a shape behind its content."},
     "tanrei.comp.tabs.primary.selected.underline.color": {"$value": "{tanrei.sys.color.primary}", "reason": "Material 3's active indicator line."},
