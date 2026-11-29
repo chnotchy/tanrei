@@ -7909,7 +7909,7 @@
     --tanrei-comp-tabs-tonal-underline-shape: var(--tanrei-sys-shape-corner-none);
     --tanrei-comp-tabs-tonal-underline-shape-pill: 0;
     --tanrei-comp-tabs-tonal-underline-thickness: var(--tanrei-sys-border-thick);
-    --tanrei-comp-tabs-track-padding: var(--tanrei-sys-space-space50);
+    --tanrei-comp-tabs-track-padding: max(0px, round(nearest, calc(var(--tanrei-sys-space-space75) + (var(--tanrei-comp-tabs-container-height-small) - calc(max(var(--tanrei-dial-control-height), 2.5rem) + var(--tanrei-dial-size-unit) * -2)) / 2), 0.25px));
     --tanrei-comp-tabs-track-shape: var(--tanrei-sys-shape-corner-full);
     --tanrei-comp-tabs-track-shape-pill: 1;
     --tanrei-comp-tabs-track-visible: on;

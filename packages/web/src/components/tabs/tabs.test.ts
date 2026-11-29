@@ -5,7 +5,7 @@
 // src/primitives/delegated-aria.test.ts.
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
-import { type Fixture, type FixtureItem, acmeSystemCss, fixturesDocument, iconFaceArrives, loadSpec, mountFixtures, resolveColor, resolveToken, tab, tabTo, withoutIconFont, rootTokens, mountFixtureAsInAll, typeRole, warnings, isRobotoMonoGlyphWarning } from '../../../test/harness.js';
+import { type Fixture, type FixtureItem, acmeSystemCss, fixturesDocument, iconFaceArrives, loadSpec, mountFixtures, resolveColor, resolveToken, resolveTokenIn, tab, tabTo, withoutIconFont, rootTokens, mountFixtureAsInAll, typeRole, warnings, isRobotoMonoGlyphWarning } from '../../../test/harness.js';
 import { pressHoldAsRun } from '../../../test/harsh.js';
 import { expectOneThumb, readThumb } from '../../../test/thumb.js';
 import { releaseAtRest } from '../../../test/release-at-rest.js';
@@ -635,15 +635,18 @@ test.describe('layout', () => {
     };
     // The same height on every tab of every row: the row less track.padding above and below — 28 without stacked icons
     // (a row at the control height, 36), 56 with them (the default system's numbers, read from its tokens). (A column is
-    // held to TAB-51 and TAB-52 by its own tests.)
+    // held to TAB-51 and TAB-52 by its own tests.) The heights and the inset are read in each fixture's stage: a fixture
+    // drawn at a control height sets it there, and they follow it.
     for (const f of ROWS) {
       const n = selectedOf(f.id);
       const [p, b] = [await pill(page, f.id, n), await bounds(tabAt(page, f.id, n))];
+      const here = page.locator(`[data-fixture="${f.id}"]`);
       // (A small row has its own height: TAB-44.)
-      const rowHeight = f.id === 'primary-icons' ? stacked : f.props.size === 'small' ? await resolveToken(page, T('container-height-small')) : plain;
+      const rowHeight = await resolveTokenIn(here, T(f.id === 'primary-icons' ? 'container-height-with-icon' : f.props.size === 'small' ? 'container-height-small' : 'container-height-medium'));
+      const rowInset = await resolveTokenIn(here, T('track-padding'));
       expect(b.height, f.id).toBeCloseTo(rowHeight, 0);
-      expect(p.height, f.id).toBeCloseTo(rowHeight - 2 * inset, 0);
-      expect(p.y, f.id).toBeCloseTo(b.y + inset, 0);
+      expect(p.height, f.id).toBeCloseTo(rowHeight - 2 * rowInset, 0);
+      expect(p.y, f.id).toBeCloseTo(b.y + rowInset, 0);
       expect(p.width, f.id).toBeGreaterThanOrEqual(p.height - 0.5);
       // Four corners, at most half its height (sys.shape.corner.full in the default system).
       const variant = String(f.props.variant ?? 'primary');
@@ -1531,8 +1534,10 @@ test.describe('concentric at every size', () => {
         // In a right-to-left row the first tab is at the right: the two measured ends change places.
         const [a, b] = [await insets(page, f.id, await seat(page, f.id, 0)), await insets(page, f.id, await seat(page, f.id, last))];
         const [first, end] = f.direction === 'rtl' ? [{ start: a.end }, { end: b.start }] : [a, b];
-        expect(Math.abs(first.start - inset), `${f.id}: the first indicator is ${first.start} from the track's start`).toBeLessThanOrEqual(half);
-        expect(Math.abs(end.end - inset), `${f.id}: the last indicator ends ${end.end} before the track's end`).toBeLessThanOrEqual(half);
+        // The inset where the fixture is drawn: a fixture drawn at a control height sets it on its stage (TAB-44).
+        const here = await resolveTokenIn(page.locator(`[data-fixture="${f.id}"]`), T('track-padding'));
+        expect(Math.abs(first.start - here), `${f.id}: the first indicator is ${first.start} from the track's start`).toBeLessThanOrEqual(half);
+        expect(Math.abs(end.end - here), `${f.id}: the last indicator ends ${end.end} before the track's end`).toBeLessThanOrEqual(half);
       }
       // The tab itself reaches into that inset by half of what it is wider than its circle, and no further than the edge.
       const reach = Math.min(inset, (Math.max(circle, target) - circle) / 2);
@@ -1597,12 +1602,17 @@ test.describe('concentric at every size', () => {
   test('TAB-34: in every fixture the selected indicator lies track.padding from the track’s top, from its bottom and — with the first tab selected, then the last — from the track’s end, within half a device pixel; the track’s corner less track.padding is the indicator’s corner, so the two ends are concentric: rows 40 tall, 64 with stacked icons, rows that fill, circles', async ({ page }) => {
     test.setTimeout(120_000);
     await mountFixtures(page, spec, { icons: true, reducedMotion: true });
-    const inset = await resolveToken(page, T('track-padding'));
     const half = await halfPixel(page);
-    expect(inset).toBe(4);
+    expect(await resolveToken(page, T('track-padding'))).toBe(4);
     const heights = new Set<number>();
+    // The heights each stage's tokens give a row: the document's, and those of a stage drawn at a control height.
+    const given = new Set<number>();
     // (A column's inset is TAB-52's, and its corners TAB-58's: their own tests.)
     for (const f of ROWS) {
+      // The inset where the fixture is drawn: a fixture drawn at a control height sets it on its stage (TAB-44).
+      const here = page.locator(`[data-fixture="${f.id}"]`);
+      const inset = await resolveTokenIn(here, T('track-padding'));
+      for (const height of ['container-height-small', 'container-height-medium', 'container-height-with-icon']) given.add(await resolveTokenIn(here, T(height)));
       const last = f.items!.length - 1;
       for (const [n, side] of [[0, 'start'], [last, 'end']] as const) {
         await choose(page, f.id, n);
@@ -1632,8 +1642,9 @@ test.describe('concentric at every size', () => {
         for (const part of [c, r]) expect([part.x, part.y, part.width, part.height], where).toEqual([expect.closeTo(thumb.x, 1), expect.closeTo(thumb.y, 1), expect.closeTo(thumb.width, 1), expect.closeTo(thumb.height, 1)]);
       }
     }
-    // The row heights were measured: 28 small, 36 medium, and 64 where a primary tab stacks its icon above its label.
-    expect([...heights].sort((a, b) => a - b)).toEqual([...new Set([await resolveToken(page, T('container-height-small')), await resolveToken(page, T('container-height-medium')), await resolveToken(page, T('container-height-with-icon'))])].sort((a, b) => a - b));
+    // The row heights were measured: 28 small, 36 medium, and 64 where a primary tab stacks its icon above its label; at a
+    // control height of 32, 24 small and 32 medium.
+    expect([...heights].sort((a, b) => a - b)).toEqual([...given].sort((a, b) => a - b));
     // The circles: 18 from the end and 18 from the top — the centre of the track's half circle.
     for (const id of ['primary-icon-only', 'primary-single-characters', 'primary-two-icons']) {
       await choose(page, id, 0);
@@ -3959,6 +3970,30 @@ test.describe('variants, the track, sizes and the transition', () => {
     await expect.poll(async () => (await bounds(track(page, 'primary'))).height).toBeCloseTo(small.height, 1);
     expect([await selectedValue(page, 'primary'), await focused(page)]).toEqual(['activity', 'activity']);
     await expect.poll(async () => (await pill(page, 'primary', 1)).height).toBeCloseTo(small.height - 2 * inset, 1);
+  });
+
+  test('TAB-44, TAB-16, TAB-34: at a control height of 32 a small row is as tall as a small Button (24) and a medium one is the control height (32): the track’s inset gives up half of what a small row loses below the control height’s reference (2), so one line of the label still fits the small row', async ({ page }) => {
+    const ids = ['primary-small-control-height-32', 'primary-control-height-32'];
+    await mountFixtures(page, spec, { fixtures: only(...ids) });
+    const here = (id: string) => page.locator(`[data-fixture="${id}"]`);
+    // The stages set the control height of 32 and a minimum target no higher, as a product's layer does.
+    const [buttonSmall, controlHeight, inset] = [
+      await resolveTokenIn(here(ids[0]), '--tanrei-comp-button-container-height-small'),
+      await resolveTokenIn(here(ids[1]), '--tanrei-sys-control-height-medium'),
+      await resolveTokenIn(here(ids[0]), T('track-padding')),
+    ];
+    expect([buttonSmall, controlHeight, inset]).toEqual([24, 32, 2]);
+    for (const [id, height] of [
+      [ids[0], buttonSmall],
+      [ids[1], controlHeight],
+    ] as const) {
+      const [r, p, tabBox, text] = [await bounds(track(page, id)), await pill(page, id, 0), await bounds(tabAt(page, id, 0)), await bounds(label(page, id, 0))];
+      expect([r.height, tabBox.height, p.height], id).toEqual([expect.closeTo(height, 1), expect.closeTo(height, 1), expect.closeTo(height - 2 * inset, 1)]);
+      expect([p.y - r.y, r.y + r.height - (p.y + p.height), p.x - r.x], id).toEqual([expect.closeTo(inset, 1), expect.closeTo(inset, 1), expect.closeTo(inset, 1)]);
+      // One line of the label, whole inside the indicator.
+      expect(text.y, id).toBeGreaterThanOrEqual(p.y - 0.5);
+      expect(text.y + text.height, id).toBeLessThanOrEqual(p.y + p.height + 0.5);
+    }
   });
 
   test('TAB-44: at 200 % text in a stage 320 wide a small row grows taller, keeps every label whole and scrolls its tabs inside itself, and the stage does not scroll sideways', async ({ page }) => {

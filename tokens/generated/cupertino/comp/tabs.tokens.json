@@ -233,7 +233,8 @@
           "padding": {
             "$type": "dimension",
             "$value": "{tanrei.sys.space.space50}",
-            "$description": "The space between the track's edge and what sits on it: above and below every tab's state layer and the active indicator, and between the track's ends and the first and last tab. The indicator is as tall as the row less this above and below."
+            "$description": "The space between the track's edge and what sits on it: above and below every tab's state layer and the active indicator, and between the track's ends and the first and last tab. The indicator is as tall as the row less this above and below. One inset for every size of the row, it gives up half of what a small row loses below the control height's reference, so that one line of the label still fits a small row at a lower control height: 4 in the default system, 2 at a control height of 32, where a small row is 24 tall as a small Button is.",
+            "$extensions": {}
           },
           "shape": {
             "$type": "dimension",

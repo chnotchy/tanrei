@@ -5536,6 +5536,10 @@
               },
               "reason": "This preset keeps the tab it drew, where the default system draws a tab at the control height; whether its original draws them so is a fidelity decision for this preset."
             },
+            "tanrei.comp.tabs.track.padding": {
+              "$value": "{tanrei.sys.space.space50}",
+              "reason": "This preset keeps the inset it drew, 4 at every control height, where the default system's inset gives up half of what a small row loses below the control height's reference and is 6 at this preset's 40; whether its original insets the selection so is a fidelity decision for this preset."
+            },
             "tanrei.comp.tree-view.container.height.medium": {
               "derive": {
                 "fn": "mul",
