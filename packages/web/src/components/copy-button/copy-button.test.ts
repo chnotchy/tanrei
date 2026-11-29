@@ -837,7 +837,7 @@ test.describe('fixtures', () => {
   });
 
   test('every fixture is a Button of its variant and size, at rest, with its glyph drawn as a glyph and its name', async ({ page }) => {
-    expect(spec.fixtures.length).toBe(17);
+    expect(spec.fixtures.length).toBe(20);
     for (const f of spec.fixtures) {
       expect(await drawnBy(page, f.id).getAttribute('variant'), f.id).toBe(String(f.props.variant ?? 'text'));
       expect(await drawnBy(page, f.id).getAttribute('size'), f.id).toBe(String(f.props.size ?? 'medium'));

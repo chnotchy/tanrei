@@ -381,7 +381,7 @@ test.describe('items', () => {
       await toggle.updateComplete;
     }, n);
   const stage = (page: P, id: string) => page.locator(`[data-fixture="${id}"]`);
-  const TOGGLE_FIXTURES = ['floating', 'inline-formatting', 'inline-separation-gap', 'inline-labelled-toggles', 'inline-selection-groups', 'inline-fields'];
+  const TOGGLE_FIXTURES = ['floating', 'inline-formatting', 'inline-separation-gap', 'inline-labelled-toggles', 'inline-selection-groups', 'inline-fields', 'inline-formatting-control-height-32'];
 
   test('TBR-9: the fixtures a toggle item’s change of look is sampled in — every fixture that holds a toggle', () => {
     expect(spec.fixtures.filter((f) => JSON.stringify(f.items).includes('"toggle":true')).map((f) => f.id)).toEqual(TOGGLE_FIXTURES);
