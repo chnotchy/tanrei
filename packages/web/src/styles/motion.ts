@@ -1,10 +1,11 @@
 import { type CSSResult, unsafeCSS } from 'lit';
 
 // The first frame drawn at rest (MOT-3, docs/architecture/motion.md): while an element settles — from the moment it is
-// connected until two frames after its first update (`Settle`, src/primitives/motion.ts) — it carries
-// `data-tanrei-settling`, and nothing in it starts a transition. A state the element writes after its first render (an
-// attribute it reflects in `updated()`, a size it measured in a frame callback or a resize observer) is then drawn as
-// it is, not faded in from the state it never was in.
+// connected until two frames after its first update, and again from the first frame it is drawn in where it was
+// connected undrawn (`Settle`, src/primitives/motion.ts) — it carries `data-tanrei-settling`, and nothing in it starts a
+// transition. A state the element writes after its first render (an attribute it reflects in `updated()`, a size it
+// measured in a frame callback or a resize observer) is then drawn as it is, not faded in from the state it never was
+// in.
 //
 // Transitions are turned off by `transition-property: none`, never by a zero duration and never by the `transition`
 // shorthand. A zero duration still starts a transition that has a delay (a transition runs where its duration plus its
@@ -26,6 +27,11 @@ import { type CSSResult, unsafeCSS } from 'lit';
 
 /** The host's attribute while it settles. */
 export const SETTLING = 'data-tanrei-settling';
+/**
+ * The host's attribute while the page skips it (`content-visibility`), let go before it was drawn: it starts no
+ * transition either, as it is first drawn from what it was given while it settled (`Settle`, src/primitives/motion.ts).
+ */
+export const SKIPPED = 'data-tanrei-skipped';
 /** The attribute of the element an `AppearController` moves: settling never turns its transitions off. */
 export const APPEARING = 'data-tanrei-appear';
 /**
@@ -38,9 +44,12 @@ export const STILL_POINTER = 'data-tanrei-still-pointer';
 const QUIET = 'transition-property: none !important;';
 const withPseudos = (selectors: string[]) => selectors.flatMap((selector) => [selector, `${selector}::before`, `${selector}::after`]).join(',\n');
 
-/** A shadow root in which nothing, the host and its pseudo-elements included, starts a transition while `host` matches. */
-const quietWhile = (host: string): CSSResult =>
-  unsafeCSS(`${withPseudos([`:host(${host}:not([${APPEARING}]))`, `:host(${host}) :not([${APPEARING}])`])} {
+/**
+ * A shadow root in which nothing, the host and its pseudo-elements included, starts a transition while the host matches
+ * one of `hosts`: one rule, its selectors in their order.
+ */
+const quietWhile = (...hosts: string[]): CSSResult =>
+  unsafeCSS(`${withPseudos(hosts.flatMap((host) => [`:host(${host}:not([${APPEARING}]))`, `:host(${host}) :not([${APPEARING}])`]))} {
   ${QUIET}
 }`);
 
@@ -48,7 +57,7 @@ const quietWhile = (host: string): CSSResult =>
  * The shadow root's rule: nothing in it starts a transition while the host settles — except the element that appears.
  * Composed last in every element's styles (`TanreiElement`).
  */
-export const settleStyles: CSSResult = /* @__PURE__ */ (() => quietWhile(`[${SETTLING}]`))();
+export const settleStyles: CSSResult = /* @__PURE__ */ (() => quietWhile(`[${SETTLING}]`, `[${SKIPPED}]`))();
 
 /**
  * The shadow root's rule for a hover under a pointer that has not moved since the surface the host is in opened: nothing
@@ -62,12 +71,14 @@ export const stillPointerStyles: CSSResult = /* @__PURE__ */ (() => quietWhile(`
  * The same rule for an element that draws in the light DOM (its stylesheet is the document's: a tree view, a table of
  * contents): `host` is a selector of the element (its tag or class), and the rule reaches everything inside it.
  */
-export const settleRule = (host: string): string => {
-  const quiet = `:where(${host}):is([${SETTLING}], [${STILL_POINTER}]:hover)`;
-  return `${withPseudos([`${quiet}:not([${APPEARING}])`, `${quiet} :not([${APPEARING}])`])} {
+export const settleRule = (host: string): string =>
+  [`:where(${host}):is([${SETTLING}], [${STILL_POINTER}]:hover)`, `:where(${host})[${SKIPPED}]`]
+    .map(
+      (quiet) => `${withPseudos([`${quiet}:not([${APPEARING}])`, `${quiet} :not([${APPEARING}])`])} {
   ${QUIET}
-}`;
-};
+}`,
+    )
+    .join('\n');
 
 // Reduced motion (MOT-6, docs/architecture/motion.md): motion is reduced where the person asks their system for it
 // (`prefers-reduced-motion: reduce`) or where the product reduces it from inside the app (`data-tanrei-motion="reduce"`
