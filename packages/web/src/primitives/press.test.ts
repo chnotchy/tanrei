@@ -8,7 +8,7 @@
 // same for them; what the browser offers to drag by itself — a link's address — is held by the links' tests (MNU-53,
 // BRC-22). `test/user-select.test.mjs` holds that every rule in the sources writes both names.
 import { expect, test } from '@playwright/test';
-import { loadSpec, mountFixtures, rootTokens } from '../../test/harness.js';
+import { loadSpec, mountFixtures, resolveToken, rootTokens } from '../../test/harness.js';
 import { expectKeyPressOutlastsPointer } from '../../test/key-press-pointer-leaves.js';
 
 /** A component, the fixture that draws it, the element in it that is pressed and kept from selection, and the behaviour id of its pressed state. */
@@ -174,4 +174,43 @@ test('BTN-9: a press answers as sys.behavior.pressed-feedback names now, though 
   expect(seen.unwatched, 'a class nothing watches: the kept answer at once, read nowhere in the task').toEqual({ pressed: 'overlay', reads: 0 });
   expect(seen.drawn, 'and what the cascade says in the press’s first frame').toBe('none');
   expect(seen.held, 'held for the press-hold read in that frame').toBeGreaterThanOrEqual(899);
+});
+
+// The press-hold a scope keeps is what the carrier of the control pressed last said, and a carrier the product can
+// style says what the product's rules make of it (a trail's links under `transition: none`: 0 s). A press answered from
+// that, and released in its own task — a key that opens a menu and takes focus into it — is held for the press-hold of
+// its own carrier, which its first frame reads: the one kept from another control would end it at once.
+test('BTN-8: a press released in its own task is held for its own press-hold, whatever the control pressed before it in the scope held', async ({ page }) => {
+  const spec = loadSpec('button');
+  await mountFixtures(page, spec, { fixtures: spec.fixtures.filter((f) => f.id === 'filled-medium' || f.id === 'outlined-medium') });
+  const hold = await resolveToken(page, '--tanrei-sys-motion-duration-press-hold', 'duration');
+  const seen = await page.evaluate(async () => {
+    const [unheld, button] = ['filled-medium', 'outlined-medium'].map((id) => document.querySelector(`[data-fixture="${id}"] tanrei-button`)!.shadowRoot!);
+    // The first button's carrier made to hold nothing, as a product's rule does to a carrier it reaches.
+    const style = document.createElement('style');
+    style.textContent = '.label > slot { transition-delay: 0s !important; }';
+    unheld!.append(style);
+    const frames = (n: number): Promise<void> => new Promise((done) => (n ? requestAnimationFrame(() => void frames(n - 1).then(done)) : done()));
+    const tap = (root: ShadowRoot) => {
+      const target = root.querySelector('button')!;
+      const at = target.getBoundingClientRect();
+      const init = { bubbles: true, composed: true, button: 0, pointerType: 'mouse', clientX: at.x + 4, clientY: at.y + 4 };
+      target.dispatchEvent(new PointerEvent('pointerdown', init));
+      target.dispatchEvent(new PointerEvent('pointerup', init));
+      return target;
+    };
+    tap(unheld!);
+    // Its press read again in its first frame: what the scope keeps is its carrier's 0 s.
+    await frames(3);
+    const start = performance.now();
+    const pressed = tap(button!);
+    const shown = pressed.dataset.pressed;
+    const held = await new Promise<number>((done) => {
+      const look = () => (pressed.dataset.pressed === undefined ? done(performance.now() - start) : setTimeout(look, 5));
+      look();
+    });
+    return { shown, held };
+  });
+  expect(seen.shown, 'still shown after the release in the task of the press').toBe('overlay');
+  expect(seen.held, 'held for its own press-hold').toBeGreaterThanOrEqual(hold - 1);
 });
