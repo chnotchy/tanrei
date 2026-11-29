@@ -944,18 +944,20 @@ export class TanreiTreeView extends TanreiLightElement {
       this.labelled.delete(row);
       row.removeAttribute('aria-label');
     }
-    if (!DEBUG) return;
-    this.checkChevronless(item);
-    // TRV-6: a label written as the row's own text cannot be cut with an ellipsis: it wraps. Said once a tree.
-    if (!this.labelWrap && !this.bareReported && [...row.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && !!node.nodeValue?.trim())) {
-      this.bareReported = true;
-      report(this, 'TRV-6', 'a row’s label is the row’s own text: it wraps instead of being cut to one line; put the label in its element (a <bdi> or a <span>)');
+    // What only a debug build reads and says: inside the guard, so that a production bundle leaves out all it uses.
+    if (DEBUG) {
+      this.checkChevronless(item);
+      // TRV-6: a label written as the row's own text cannot be cut with an ellipsis: it wraps. Said once a tree.
+      if (!this.labelWrap && !this.bareReported && [...row.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && !!node.nodeValue?.trim())) {
+        this.bareReported = true;
+        report(this, 'TRV-6', 'a row’s label is the row’s own text: it wraps instead of being cut to one line; put the label in its element (a <bdi> or a <span>)');
+      }
+      // TRV-32: an item with no label. TRV-6: a row holds no control.
+      if (!labelOf(item) && !row.getAttribute('aria-label') && !row.hasAttribute('aria-labelledby')) report(item, 'TRV-32', 'the item has no accessible name; give its row a label');
+      let control: Element | null = null;
+      for (const child of row.children) control ??= child.classList.contains('ripple') ? null : findInteractive(child);
+      if (control) report(item, 'TRV-6', `the row holds a control (<${control.localName}>): a row is one item of the tree and holds no control; answer change, or put the action beside the tree`);
     }
-    // TRV-32: an item with no label. TRV-6: a row holds no control.
-    if (!labelOf(item) && !row.getAttribute('aria-label') && !row.hasAttribute('aria-labelledby')) report(item, 'TRV-32', 'the item has no accessible name; give its row a label');
-    let control: Element | null = null;
-    for (const child of row.children) control ??= child.classList.contains('ripple') ? null : findInteractive(child);
-    if (control) report(item, 'TRV-6', `the row holds a control (<${control.localName}>): a row is one item of the tree and holds no control; answer change, or put the action beside the tree`);
   }
 
   /**
@@ -1044,13 +1046,14 @@ export class TanreiTreeView extends TanreiLightElement {
 
   /** What a debug build says about a tree it still draws, once what changed has settled (TRV-13). */
   private check() {
-    if (!DEBUG || this.checking) return;
-    this.checking = true;
-    queueMicrotask(() => {
-      this.checking = false;
-      if (!this.isConnected) return;
-      if (this.querySelector(`li[${LOADING}]`) && this.words.lacks('loadingLabel', this.loadingLabel)) report(this, 'TRV-13', 'an item is loading and the tree has no loading-label: the loading indicator has no name');
-    });
+    if (DEBUG && !this.checking) {
+      this.checking = true;
+      queueMicrotask(() => {
+        this.checking = false;
+        if (!this.isConnected) return;
+        if (this.querySelector(`li[${LOADING}]`) && this.words.lacks('loadingLabel', this.loadingLabel)) report(this, 'TRV-13', 'an item is loading and the tree has no loading-label: the loading indicator has no name');
+      });
+    }
   }
 
   /** The icon of a parent whose chevron is none: a press on it opens and closes the parent (TRV-44). Null otherwise. */
@@ -1096,18 +1099,19 @@ export class TanreiTreeView extends TanreiLightElement {
 
   /** TRV-3: a level whose indent takes more than half of the tree's width is drawn where the deepest one that fits begins; a debug build says the depth, once. Read when the user first acts: it reads the layout. */
   private checkDepth() {
-    if (this.depthChecked || !DEBUG) return;
-    this.depthChecked = true;
-    const step = treeLengths(this).indent;
-    const width = this.clientWidth;
-    if (!(step > 0) || !(width > 0)) return;
-    let deepest = 0;
-    for (const list of this.querySelectorAll('ul[role="group"], ol[role="group"]')) {
-      let depth = 1;
-      for (let above = list.parentElement?.closest('ul, ol'); above && this.contains(above); above = above.parentElement?.closest('ul, ol')) depth += 1;
-      deepest = Math.max(deepest, depth);
+    if (DEBUG && !this.depthChecked) {
+      this.depthChecked = true;
+      const step = treeLengths(this).indent;
+      const width = this.clientWidth;
+      if (!(step > 0) || !(width > 0)) return;
+      let deepest = 0;
+      for (const list of this.querySelectorAll('ul[role="group"], ol[role="group"]')) {
+        let depth = 1;
+        for (let above = list.parentElement?.closest('ul, ol'); above && this.contains(above); above = above.parentElement?.closest('ul, ol')) depth += 1;
+        deepest = Math.max(deepest, depth);
+      }
+      if (deepest * step > width / 2) report(this, 'TRV-3', `the tree is ${deepest + 1} levels deep and ${Math.round(width)} wide: the levels past ${Math.floor(width / 2 / step) + 1} begin where that one does, so that names keep half of the width`);
     }
-    if (deepest * step > width / 2) report(this, 'TRV-3', `the tree is ${deepest + 1} levels deep and ${Math.round(width)} wide: the levels past ${Math.floor(width / 2 / step) + 1} begin where that one does, so that names keep half of the width`);
   }
 
   // ── What the observer saw ─────────────────────────────────────────────────────────────────────────────────────

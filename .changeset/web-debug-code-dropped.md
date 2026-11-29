@@ -9,8 +9,10 @@ calls stayed in every bundle. The build now writes a bundled form beside each gu
 (`dist/**/<name>.bundled.js`), with the constant written as the bare `process.env.NODE_ENV` test that the bundler
 replaces while it reads the module. A browser bundler takes these forms through the package's `browser` field and the
 `browser` condition of `exports` (`./components/*`, `./link`, `./steps`, `./timeline`, `./previous-next-links`).
-Each element's production bundle is smaller by up to 1.7 kB gzip (median 371 bytes; the option, which reports
-nothing, is unchanged), and `@tanrei/web/all` by 4.1 kB.
-Unbundled pages and Node use the modules as before. What broke: `dist/primitives/debug.bundled.js` and
-`dist/primitives/availability-debug(.bundled).js` are gone; a tool that reads the `browser` field or condition must
-define `process.env.NODE_ENV`, as esbuild, webpack, Vite and Parcel do.
+The code block's and the copy button's reports, which were not guarded, are now, and debug-only code that followed an
+`if (!DEBUG) return;` (the page header, the tree view, the drop zone and the reporting helpers) is now inside the guard,
+which esbuild can leave out. Each element's production bundle is smaller by up to 1.8 kB gzip (median 394 bytes; the
+option, which reports nothing, is unchanged), and `@tanrei/web/all` by 5.2 kB. Unbundled pages and Node use the modules
+as before. What broke: `dist/primitives/debug.bundled.js` and `dist/primitives/availability-debug(.bundled).js` are
+gone; a tool that reads the `browser` field or condition must define `process.env.NODE_ENV`, as esbuild, webpack, Vite
+and Parcel do.

@@ -140,6 +140,16 @@ test('each production bundle is the bundle of its modules with DEBUG false: noth
   }
 });
 
+test('every call of report() is guarded: no production bundle has the function', () => {
+  // `report()` checks the constant again, so an unguarded call makes no report in production — but it ships its
+  // message, and keeps the function. With every call guarded nothing uses it, and the bundler leaves it out.
+  assert.ok(/\bfunction report\d*\(/.test(development.text.all), 'the development bundle has report() (the check reads the names esbuild leaves)');
+  const kept = Object.entries(production.text)
+    .filter(([, text]) => /[^\w.]report\d*\(/.test(text))
+    .map(([name]) => name);
+  assert.deepEqual(kept, [], 'report() is in these production bundles: guard each call of it with DEBUG, and write debug-only code inside `if (DEBUG) { … }`, not after `if (!DEBUG) return;`');
+});
+
 test('a development bundle carries every sampled report', () => {
   for (const [text, from] of Object.entries(SAMPLES)) assert.ok(development.text.all.includes(text), `${from}: "${text}" is not in the development bundle`);
 });

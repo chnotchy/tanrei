@@ -305,9 +305,10 @@ export class TanreiDropZone extends TanreiElement {
 
   /** DRZ-13: the first drag over the zone, on a page with no way to choose a file without a pointer, is reported. */
   private checkPicker() {
-    if (this.pickerChecked || !DEBUG) return;
-    this.pickerChecked = true;
-    if (!pickerOnPage()) report(this, 'DRZ-13', 'the page has no file picker, so files can be added only by dragging them, which a keyboard, a screen reader and most touch screens cannot do; add a tanrei-file-picker or a tanrei-file-upload to the screen');
+    if (DEBUG && !this.pickerChecked) {
+      this.pickerChecked = true;
+      if (!pickerOnPage()) report(this, 'DRZ-13', 'the page has no file picker, so files can be added only by dragging them, which a keyboard, a screen reader and most touch screens cannot do; add a tanrei-file-picker or a tanrei-file-upload to the screen');
+    }
   }
 
   // ─── The product's way (DRZ-15) ───────────────────────────────────────────────────────────────────────────────

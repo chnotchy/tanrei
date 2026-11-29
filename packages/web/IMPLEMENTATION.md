@@ -9027,8 +9027,12 @@ call, so that a production bundle leaves out the message with the code that make
   `missingWords()` in every build, the words of the report only in a debug one. A condition that records something
   (`this.words.lacks(…)`) is evaluated in every build, before the guard: `const lacks = … && this.words.lacks(…); if
   (DEBUG && lacks) report(…)`.
-- `report()` and `wordMissing()` check `DEBUG` again, for a call written without the guard; such a call still ships
-  its message.
+- Debug-only code that follows other work in a function is written inside `if (DEBUG) { … }`, never after an
+  `if (!DEBUG) return;`: esbuild counts what follows an early return as used (it learns that the return is taken only
+  after it has read the rest), so the call it makes keeps `report()` and all it uses.
+- `report()` and `wordMissing()` check `DEBUG` again, for a call written without the guard; such a call makes no report
+  in production, but ships its message and keeps `report()`, so every call of `report()` is guarded
+  (`test/debug-code.test.mjs` finds the function in no production bundle).
 
 How the constant reaches each build: `debug.ts` reads `process` in a try (the module a page loads without a bundler,
 and Node's), so there it is a value at run time — true where there is no `process`, so reports stay on, and

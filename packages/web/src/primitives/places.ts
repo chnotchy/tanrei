@@ -122,12 +122,13 @@ const reportedOnPage = (): Set<string> => ((globalThis as { [REPORTED]?: Set<str
  * through `setWords()`.
  */
 export function reportPlaces(host: Element, id: string, prop: string, sentence: string, declared: readonly WordPlace[], effect: string): void {
-  if (!DEBUG) return;
-  const seen = reportedOnPage();
-  for (const fault of placeFaults(sentence, declared).written) {
-    const message = `[tanrei] <${host.localName}>: ${prop} ${fault}; ${effect} (${id})`;
-    if (seen.has(message)) continue;
-    seen.add(message);
-    console.warn(message, host);
+  if (DEBUG) {
+    const seen = reportedOnPage();
+    for (const fault of placeFaults(sentence, declared).written) {
+      const message = `[tanrei] <${host.localName}>: ${prop} ${fault}; ${effect} (${id})`;
+      if (seen.has(message)) continue;
+      seen.add(message);
+      console.warn(message, host);
+    }
   }
 }

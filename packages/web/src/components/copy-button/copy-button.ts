@@ -7,6 +7,7 @@ import type { TanreiTooltip } from '../tooltip/tooltip.js';
 import { AXES as BUTTON_AXES, CORE_SIZES as BUTTON_SIZES } from '../button/button.styles.js';
 import { styles } from './copy-button.styles.js';
 import { focusedAtFirst } from '../../primitives/autofocus.js';
+import { DEBUG } from '../../primitives/debug.js';
 import { TanreiElement } from '../../primitives/element.js';
 
 /** The Button variant it is drawn as: the Button's own values. */
@@ -271,7 +272,7 @@ export class TanreiCopyButton extends TanreiElement {
     const text = this.text;
     // CPY-4: nothing to copy is a failure.
     if (!text) {
-      report(this, 'CPY-4', 'text is empty, so there is nothing to copy', { once: false });
+      if (DEBUG) report(this, 'CPY-4', 'text is empty, so there is nothing to copy', { once: false });
       this.answer('failed', text, new Error('There is nothing to copy.'));
       return;
     }
@@ -300,7 +301,7 @@ export class TanreiCopyButton extends TanreiElement {
     const known = /^[a-z0-9][a-z0-9-]*$/.test(value) && this.isConnected && getComputedStyle(this).getPropertyValue(declared.probe(value)).trim() !== '';
     if (known) return value;
     const fallback = axis === 'variant' ? DEFAULT_VARIANT : DEFAULT_SIZE;
-    report(this, 'CPY-17', `${axis} "${value}" is not a value of the Button in the active design system; it is drawn as "${fallback}"`);
+    if (DEBUG) report(this, 'CPY-17', `${axis} "${value}" is not a value of the Button in the active design system; it is drawn as "${fallback}"`);
     return fallback;
   }
 
@@ -354,9 +355,13 @@ export class TanreiCopyButton extends TanreiElement {
     this.fit(true);
     if (!changed.has('label') && !changed.has('copiedLabel') && !changed.has('failedLabel') && !changed.has('iconOnly')) return;
     // CPY-17: it still renders and copies; a debug build says which words are missing.
-    if (this.words.lacks('copyLabel', this.label) && !(this.iconOnly && namedByProduct(this))) report(this, 'CPY-17', this.iconOnly ? 'label is empty, so the icon-only button has no accessible name; give it a label' : 'label is empty; give the button its text');
-    if (this.words.lacks('copiedLabel', this.copiedLabel)) report(this, 'CPY-17', 'copiedLabel is empty, so a copy is not announced; give it the words');
-    if (this.words.lacks('copyFailedLabel', this.failedLabel)) report(this, 'CPY-17', 'failedLabel is empty, so a failure is not announced; give it the words');
+    // A word that lacks is recorded in every build (`lacks()`), and reported in a debug one.
+    const lacksLabel = this.words.lacks('copyLabel', this.label) && !(this.iconOnly && namedByProduct(this));
+    const lacksCopied = this.words.lacks('copiedLabel', this.copiedLabel);
+    const lacksFailed = this.words.lacks('copyFailedLabel', this.failedLabel);
+    if (DEBUG && lacksLabel) report(this, 'CPY-17', this.iconOnly ? 'label is empty, so the icon-only button has no accessible name; give it a label' : 'label is empty; give the button its text');
+    if (DEBUG && lacksCopied) report(this, 'CPY-17', 'copiedLabel is empty, so a copy is not announced; give it the words');
+    if (DEBUG && lacksFailed) report(this, 'CPY-17', 'failedLabel is empty, so a failure is not announced; give it the words');
   }
 
   protected override render() {
