@@ -164,6 +164,43 @@ test('pad: unscaled, a padding is its of; it needs the unscaled lookup, two toke
   assert.deepEqual(ruleDependencies({ fn: 'pad', of: '{padding}', height: '{height}' }), ['padding', 'height']);
 });
 
+test('pad: max is a ceiling applied last — a padding that gives up room below a height takes none back above it', () => {
+  const lookup = values({ padding: px(6), ceiling: px(4), low: px(24), mid: px(28), at: px(32), tall: px(40), short: px(16), ms: { value: 4, unit: 'ms' } });
+  const unscaled = () => px(32);
+  const pad = (heightId, fields = { max: '{ceiling}' }) => evaluateNumeric({ fn: 'pad', of: '{padding}', height: `{${heightId}}`, ...fields }, lookup, { ...dim, unscaled });
+  // The tabs' track inset: 6 at the reference, capped at 4, and 2 and 4 below it as the plain pad gives.
+  assert.deepEqual(pad('low'), px(2), '24 from 32: 6 − 4, under the ceiling');
+  assert.deepEqual(pad('mid'), px(4), '28 from 32: 6 − 2, at the ceiling');
+  assert.deepEqual(pad('at'), px(4), 'nothing moved: 6, held at 4');
+  assert.deepEqual(pad('tall'), px(4), '40 from 32 would take 4 more: held at 4');
+  assert.deepEqual(pad('short'), px(0), 'never below zero');
+  assert.deepEqual(pad('at', {}), px(6), 'absent: no ceiling');
+  assert.deepEqual(evaluateNumeric({ fn: 'pad', of: '{padding}', height: '{at}', by: 1.5, max: '{ceiling}' }, lookup, { ...dim, unscaled }), px(4), 'after by');
+  // Unscaled, a padding is its of, its ceiling left out as a floor is.
+  assert.deepEqual(evaluateNumeric({ fn: 'pad', of: '{padding}', height: '{at}', max: '{ceiling}' }, lookup, { ...dim, unscaling: true }), px(6));
+  assert.throws(() => pad('at', { max: 4 }), /"pad" max must be a token/);
+  assert.throws(() => pad('at', { max: '{ms}' }), /"pad" max \{ms\} \(ms\) is not in the unit of \{padding\} \(px\)/);
+  assert.deepEqual(ruleDependencies({ fn: 'pad', of: '{padding}', height: '{height}', max: '{ceiling}' }), ['padding', 'ceiling', 'height']);
+});
+
+test('pad with max: through the documents, the checked literal and a control height set by a layer', () => {
+  const sources = {
+    'dial/dial.tokens.json': { tanrei: { dial: { $extensions: voc, size: { unit: { $type: 'dimension', $value: px(4) } }, control: { height: { $type: 'dimension', $value: px(36), $extensions: { 'dev.tanrei.reference': px(40) } } } } } },
+    'sys/space.tokens.json': { tanrei: { sys: { $extensions: voc, $type: 'dimension', space: { space50: { $value: px(4), $extensions: { [DERIVE]: { fn: 'mul', of: '{tanrei.dial.size.unit}', by: 1 } } }, space75: { $value: px(6), $extensions: { [DERIVE]: { fn: 'mul', of: '{tanrei.dial.size.unit}', by: 1.5 } } } } } } },
+    'comp/tabs.tokens.json': { tanrei: { comp: { tabs: { $type: 'dimension', $extensions: voc,
+      small: { $value: px(28), $extensions: { [DERIVE]: { fn: 'add', of: '{tanrei.dial.control.height}', by: '{tanrei.dial.size.unit}', times: -2 } } },
+      inset: { $value: px(4), $extensions: { [DERIVE]: { fn: 'pad', of: '{tanrei.sys.space.space75}', height: '{tanrei.comp.tabs.small}', max: '{tanrei.sys.space.space50}' } } },
+    } } } },
+  };
+  assert.deepEqual(checkSources(Object.values(sources)), [], 'the literal is the rule’s value at the dial defaults');
+  const inset = (controlHeight) => {
+    const layer = mergeLayers([{ id: 'acme', tokens: { 'tanrei.dial.control.height': { $value: px(controlHeight), reason: 'The control height under test.' } } }]);
+    return resolveNumericTokens(sources, layer)['comp/tabs.tokens.json'].tanrei.comp.tabs.inset.$value;
+  };
+  assert.deepEqual([32, 36, 40, 44].map(inset), [px(2), px(4), px(4), px(4)]);
+  assert.throws(() => resolveNumericTokens(sources, mergeLayers([{ id: 'acme', tokens: { 'tanrei.comp.tabs.inset': { scale: 1.5 } } }])), /cannot scale a padding held at a ceiling/);
+});
+
 test('unscaledLookup refuses a cycle', () => {
   const unscaled = unscaledLookup((id) => ({ a: { alias: 'b' }, b: { alias: 'a' } })[id]);
   assert.throws(() => unscaled('a'), /cycle/);

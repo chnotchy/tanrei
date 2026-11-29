@@ -5538,7 +5538,7 @@
             },
             "tanrei.comp.tabs.track.padding": {
               "$value": "{tanrei.sys.space.space50}",
-              "reason": "This preset keeps the inset it drew, 4 at every control height, where the default system's inset gives up half of what a small row loses below the control height's reference and is 6 at this preset's 40; whether its original insets the selection so is a fidelity decision for this preset."
+              "reason": "This preset keeps the inset it drew, 4 at every control height, where the default system's inset gives up half of what a small row loses below the control height's reference, 2 at a control height of 32; whether its original insets the selection so is a fidelity decision for this preset."
             },
             "tanrei.comp.tabs.primary.underline.thickness": {
               "derive": {
