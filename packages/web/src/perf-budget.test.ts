@@ -19,7 +19,8 @@
 //            `getClientRects`, the offset, client and scroll sizes, `getComputedStyle` — at 100 against 10: the reads
 //            the 90 more cost. A read after a write makes the browser lay the page out again before it answers, so a
 //            component whose every instance reads at build forces a layout per instance. 0 is a build that reads
-//            nothing per instance.
+//            nothing per instance; settling reads each element's display once, after the frame's style is up to date,
+//            which forces nothing, so a component counts one read per element it draws.
 //   updates  how many times the elements drew again (Lit's `updated`, every element counted) for one change of one
 //            property: 1 is the change drawn once.
 //   sheets   the stylesheets the instances' shadow roots adopt that are not shared, at 100 against 1: 0 is a component
