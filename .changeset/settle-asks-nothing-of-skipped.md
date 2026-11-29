@@ -15,3 +15,10 @@ still first shown at rest.
 
 The `size-transition` bundle's budget goes from 11 100 to 11 218 bytes (gzip), with the maintainer's approval: the
 118 bytes are the code that tells skipped content from drawn content without asking it.
+
+Eight of the run-time reads budgets go up to what settling now reads, with the maintainer's approval: settling reads
+each element's display once, after the frame's style is up to date, so the read forces no style or layout pass of its
+own, and building 90 more instances costs one such read per element. `button`, `list, items` and `popover, closed` go
+from 0 to 94 (measured 90), `menu, items` from 0 to 189 (180), `dialog, closed` from 94 to 189 (180), `side-sheet,
+closed` from 283 to 756 (720), `text-field, in error` from 283 to 850 (810) and `chat-composer` from 850 to 1 512
+(1 440).
