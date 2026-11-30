@@ -10,4 +10,4 @@ sheets, the modal layer, the image preview, the date-time picker, a menu, a popo
 start, then at their end, with no frame between. A frame drawn longer after its date than its date is after the frame before the task now holds them at
 their start, and the next frame plays them.
 
-The size-transition bundle's budget is raised by 44 bytes, to 11262, for this hold: the element that animates a change of size starts its motion through the same code.
+The hold adds 44 bytes to the size-transition bundle (the element that animates a change of size starts its motion through the same code), within its budget of 11218 bytes now that production bundles leave out the code only debug builds run.
