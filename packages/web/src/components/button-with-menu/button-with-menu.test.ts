@@ -13,6 +13,7 @@ import { holdClock, releaseClock } from '../../../test/page-clock.js';
 import { decodePng, paintedColor } from '../../../test/png.js';
 import { readSeam } from '../../../test/seam.js';
 import { motionEnded } from '../../../test/motions.js';
+import { pointerAway } from '../../../test/pointer-away.js';
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectPulseKeepsFloor, resolveOpacity, samplePulse } from '../../../test/pulse-floor.js';
 import { controlledElements } from '../../../test/controlled-list.js';
@@ -494,6 +495,9 @@ test.describe('behavior', () => {
     // dim: the pressed opacity on the whole half, no layer; only the container color stays with the state under the press.
     await mountFixtures(page, spec, { icons: true, system: 'cupertino' });
     await rootTokens(page, { '--tanrei-comp-button-with-menu-filled-pressed-label-color': 'rgb(0, 0, 255)' });
+    // The pointer still rests where it pressed the trailing half under m3-like, and this page, laid out with
+    // cupertino's lengths, can put the same control under it (Firefox and WebKit hover its trailing half here).
+    await pointerAway(page, host(page, 'filled-medium'));
     const resting = await css(page, 'filled-medium', 'leading', 'background-color');
     await leading(page, 'filled-medium').hover();
     await page.mouse.down();
