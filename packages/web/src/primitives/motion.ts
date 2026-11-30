@@ -361,12 +361,22 @@ function holdFromNextFrame(motions: readonly Animation[], leaving: boolean): (()
       animation.pause();
       animation.currentTime = 0;
     }
-    nextFrame(() => {
-      const due = held.filter((animation) => animation.playState === 'paused' && animation.currentTime === 0);
-      return () => {
-        for (const animation of due) playFromThisFrame(animation);
-      };
-    }, leaving);
+    // Played from the next frame drawn whose date is when it is drawn. A frame so dated is dated further from the frame
+    // before it than it is drawn after its own date. Firefox and Chromium can date the first frame drawn after a long
+    // task from a refresh that fell due early in the task, and the next frame from its own time, the task's length
+    // later: in Firefox, a frame dated 6 ms after the one before the task and drawn 631 ms after it, and the next one
+    // dated 627 ms after it and drawn 6 ms later. A motion played from that first frame stood at its start in it and
+    // was over in the next — a modal drawer was drawn closed, then open, and a collapsible one narrowing to its column
+    // wide, then narrow, with no frame of their motion between (in Chromium a dialog, the sheets, the modal layer and
+    // the picker as well). So a frame drawn longer after its date than its date is after the frame before the task
+    // (`late`, `askFrame`) does not play them: they stay held at their start, which it draws, and the next frame plays
+    // them, dated from its own time, whatever its date — a page whose frames all come late waits one frame, never more.
+    const play = (waited?: 1) =>
+      nextFrame((late) => {
+        const due = held.filter((animation) => animation.playState === 'paused' && animation.currentTime === 0);
+        return () => (late && !waited ? play(1) : due.forEach(playFromThisFrame));
+      }, leaving);
+    play();
   };
 }
 
@@ -464,45 +474,58 @@ async function afterUpdates(roots: readonly Element[]): Promise<void> {
   }
 }
 
-/** A request of `nextFrame()`: its read, and the observer that runs it where a page clock holds frame callbacks. */
+/**
+ * A request of `nextFrame()`: its read, told whether the frame is drawn late (`askFrame`), and the observer that runs it
+ * where a page clock holds frame callbacks.
+ */
 interface FrameRequest {
-  read: PhaseRead;
+  read: (late?: boolean) => ReturnType<PhaseRead>;
   done: boolean;
-  observer: ResizeObserver | null;
+  observer?: ResizeObserver;
 }
 
 /** What has asked for the next frame, in the order it asked. */
-let frameRequests: FrameRequest[] = [];
+const frameRequests: FrameRequest[] = [];
 let frameAsked = false;
 
 /**
  * The frame callback that runs the requests of the next frame (`nextFrame`), asked for once. A hold made with the
  * reads of the turn asks for it when it is asked for, not once it has read: its motions are played in that frame before
  * the callbacks a script asked for after it, as they would be held at once.
+ *
+ * It tells them whether the frame is drawn late: longer after its date than its date is after the frame drawn before
+ * the task that asked for it (`since`: in a task the document's timeline stands at the date of the frame drawn last).
+ * Each length is read on one clock. How long after its date the frame is drawn is read on the page's clock, from the
+ * frame callbacks' time (`date`) to `performance.now()`; how far its date is from the frame before, on the document's
+ * timeline. In a frame the engine draws the two are one clock — the callbacks' time is the timeline's, in Chromium,
+ * Firefox and WebKit, the first frame after a long task included. A page clock (Playwright's `page.clock`, a test's
+ * fake timers) is another: it runs the frame callbacks as timers at its own time, and `performance.now()` with them,
+ * while the timeline keeps the engine's. Read against the timeline, the time of a page clock held ahead of it made
+ * every frame callback it ran late, and a snackbar's entrance stood at its start until a second one.
  */
 function askFrame() {
   if (frameAsked || typeof requestAnimationFrame !== 'function') return;
   frameAsked = true;
-  requestAnimationFrame(() => {
+  const since = document.timeline.currentTime as number;
+  requestAnimationFrame((date) => {
     frameAsked = false;
-    const due = frameRequests;
-    frameRequests = [];
-    runFrame(due);
+    runFrame(frameRequests.splice(0), performance.now() - date > (document.timeline.currentTime as number) - since);
   });
 }
 
 /**
  * The reads of `requests` not made yet, then the writes they returned: asking a held motion its state brings style up
  * to date, and a motion played on changes it, so every read comes before the first write — one style for them all.
+ * `late`: the frame is drawn late (`askFrame`).
  */
-function runFrame(requests: readonly FrameRequest[]) {
+function runFrame(requests: readonly FrameRequest[], late?: boolean) {
   const due = requests.filter((request) => !request.done);
   for (const request of due) {
     request.done = true;
     request.observer?.disconnect();
   }
   // One surface's failure is not another's: every read and write runs, and the first failure is the frame's.
-  readThenWrite(due.map((request) => request.read));
+  readThenWrite(due.map((request) => () => request.read(late)));
 }
 
 /**
@@ -517,8 +540,8 @@ function runFrame(requests: readonly FrameRequest[]) {
  * nothing waits for it (under a held clock it stands at its start). One frame callback serves every request: a
  * request made in it is the next frame's.
  */
-function nextFrame(read: PhaseRead, unheld: boolean) {
-  const request: FrameRequest = { read, done: false, observer: null };
+function nextFrame(read: FrameRequest['read'], unheld: boolean) {
+  const request: FrameRequest = { read, done: false };
   frameRequests.push(request);
   askFrame();
   if (!unheld || typeof ResizeObserver !== 'function' || typeof MessageChannel !== 'function') return;
@@ -526,7 +549,8 @@ function nextFrame(read: PhaseRead, unheld: boolean) {
   soon.port1.onmessage = () => {
     soon.port1.close();
     if (request.done) return;
-    // Reported, every request observed by then is run with it.
+    // Reported, every request observed by then is run with it. The frame callbacks are held, and with them the date
+    // that tells a frame drawn late: it is not taken as late.
     request.observer = new ResizeObserver(() => runFrame(frameRequests.filter((each) => each.observer)));
     request.observer.observe(document.documentElement);
   };

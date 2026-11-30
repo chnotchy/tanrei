@@ -38,6 +38,11 @@
 //   picture complete before it dispatches its `load`, and a component draws or fades in its picture in its `load`
 //   listener, so what the test reads next can be from before that, or a frame of the fade it starts. Wait with
 //   `pictureDrawn()` (test/picture-drawn.ts), which waits for the component's own state.
+// - a value read at rest after a pointer action of the test's (a click, a release, a move to the window's corner), then
+//   hovered: the pointer rests where that action left it, and a key that scrolls, a page mounted again or a system with
+//   other lengths can bring what is read under it, so the resting look read is already the hovered one, or a frame of
+//   the motion towards it, and the hover changes nothing. Take the pointer away with `pointerAway()`
+//   (test/pointer-away.ts) between the action and the read.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -140,6 +145,66 @@ function writtenThenWaited(text, write) {
         break;
       }
     }
+  }
+  return n;
+}
+
+/** A pointer action of Playwright's: the pointer rests where it leaves it. */
+const POINTER = /\.(click|dblclick|hover|tap|check|uncheck|setChecked|dragTo)\(|\bmouse\.(move|down|up|click|dblclick|wheel)\(/;
+/** A move of the mouse to the window's corner (`mouse.move(0, 0)`, `mouse.move(1, 1)`): the pointer put out of the way. */
+const CORNER = /\bmouse\.move\(\s*[01]\s*,\s*[01]\s*[,)]/;
+/** A hover the test makes: Playwright's, or a move of the mouse to a point that is not the window's corner. */
+const HOVERS = (line) => /\.hover\(/.test(line) || (/\bmouse\.move\(/.test(line) && !CORNER.test(line));
+/** A pointer action that leaves the pointer on something on purpose (a hover, a press held down): a read then is a hovered or a pressed one. */
+const ON_PURPOSE = (line) => HOVERS(line) || /\bmouse\.down\(/.test(line);
+/** A read of a token's value, which no pointer changes. */
+const RESOLVES = /^(resolveToken|resolveColor|resolveAs|resolveEasing|resolveOpacity)\(/;
+/** The line without its string literals, so that a name inside one (`'data-pressed'`) is not a use of a variable. */
+const unquoted = (line) => line.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, "''");
+
+/**
+ * Counts each value read at rest after a pointer action of the test's and then hovered, with no `pointerAway()`
+ * between that action and the read: `const <name> = await <read>`, then within twelve lines a hover, and `<name>` in an
+ * assertion within twelve lines of the hover (and not in the hover's own line, which aims with it), where the last
+ * pointer action before the read — in the test, or later in
+ * the body of a loop round the read, which an earlier turn ran — leaves the pointer where a click, a release or a move
+ * to the corner left it (not a hover or a press: a read after one is a hovered or pressed read, by intent). A pointer
+ * action that a function of the file's or another file's makes is not seen.
+ */
+function restReadAfterPointer(text) {
+  const lines = text.split('\n');
+  const TEST = /^\s*test(\.\w+)?\(/;
+  let n = 0;
+  for (const [at, line] of lines.entries()) {
+    const read = /^\s*(?:const|let) (\w+) = await (.+)$/.exec(line);
+    if (!read || COMMENT.test(line) || RESOLVES.test(read[2])) continue;
+    const name = new RegExp(`\\b${read[1]}\\b`);
+    let hover = -1;
+    for (let next = at + 1; next < Math.min(lines.length, at + 13); next++) {
+      if (TEST.test(lines[next])) break;
+      if (COMMENT.test(lines[next]) || !HOVERS(lines[next])) continue;
+      // A value the hover aims with (`mouse.move(box.left + 2, …)`) is where the pointer goes, not a look.
+      if (!name.test(unquoted(lines[next])) && lines.slice(next + 1, next + 13).some((later) => !COMMENT.test(later) && /\b(expect|near)\b/.test(later) && name.test(unquoted(later)))) hover = next;
+      break;
+    }
+    if (hover < 0) continue;
+    let start = at;
+    while (start > 0 && !TEST.test(lines[start])) start--;
+    const acts = (from, to) => lines.slice(from, to).flatMap((l, k) => (!COMMENT.test(l) && POINTER.test(l) ? [from + k] : []));
+    let last = acts(start, at).at(-1);
+    let from = last;
+    if (last === undefined) {
+      // A loop round the read whose body acts after it: the turn before left the pointer there.
+      for (let up = at - 1; up > start; up--) {
+        if (!/^\s*(for\s*\(|for await|while\s*\()/.test(lines[up]) || indent(lines[up]) >= indent(line)) continue;
+        let end = up + 1;
+        while (end < lines.length && (lines[end].trim() === '' || indent(lines[end]) > indent(lines[up]))) end++;
+        if (end > at) [last, from] = [acts(at + 1, end).at(-1), up];
+        break;
+      }
+    }
+    if (last === undefined || ON_PURPOSE(lines[last])) continue;
+    if (!lines.slice(from, at).some((l) => !COMMENT.test(l) && /\bpointerAway\(/.test(l))) n++;
   }
   return n;
 }
@@ -497,6 +562,31 @@ export const RULES = {
       'src/styles/prose.test.ts': 1,
     },
   },
+  'a value read at rest after a pointer action, then hovered, with no pointerAway() between': {
+    count: (text) => restReadAfterPointer(text),
+    // Read where the pointer cannot be over what is read, each seen not hovered at the read in all three engines when
+    // the rule was made. Each moves to pointerAway() when its test is next changed; the list only shrinks.
+    allowed: {
+      // A move to the window's corner, then a page mounted again or nothing that scrolls before the read: the corner
+      // is in a stage's 16 px padding, where no control is (CHK-24, FBM-9, MNU-50, the two MNU-37, TAG-9, TAG-10).
+      'src/components/checkbox/checkbox.test.ts': 1,
+      'src/components/fab-menu/fab-menu.test.ts': 2,
+      'src/components/menu/menu.test.ts': 4,
+      'src/components/tag/tag.test.ts': 2,
+      // A value the hover does not change, which the test holds it to: a box (CHP-32), a circle's radius after the
+      // file's away() (HDL-4), a checkbox's checked state (TBL-57), the opacity of a leaving tooltip that takes no
+      // pointer (TIP-29).
+      'src/components/chip/chip.test.ts': 1,
+      'src/components/handle/handle.test.ts': 1,
+      'src/components/table/table.test.ts': 1,
+      'src/components/tooltip/tooltip.test.ts': 1,
+      // The pointer rests over another fixture, and what is read takes no pointer (FIT-21's disabled body, SKL-19).
+      'src/components/file-item/file-item.test.ts': 1,
+      'src/components/skeleton/skeleton.test.ts': 1,
+      // After the file's hoverless(), the resting look is first asserted exactly at the resting tokens (LKC-16).
+      'src/components/link-card/link-card.test.ts': 1,
+    },
+  },
 };
 
 /** Planted offenders: each rule counts its own once, and its correct twin not at all. */
@@ -563,6 +653,23 @@ const PLANTED = {
   "a picture's complete polled as the wait for it": [
     "await expect.poll(() => media.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);",
     'await pictureDrawn(card(page, id));',
+  ],
+  'a value read at rest after a pointer action, then hovered, with no pointerAway() between': [
+    // A click above, then a key that scrolls what is read under the pointer the click left there.
+    [
+      "test('a', async ({ page }) => {\n  await option(page, 'named', 1).click();\n  await tabTo(page, option(page, 'plain', 0));\n  const rest = await settledCss(ring, 'background-color');\n  await ring.hover();\n  await expect.poll(() => settledCss(ring, 'background-color')).not.toBe(rest);\n});",
+      "test('a', async ({ page }) => {\n  await option(page, 'named', 1).click();\n  await tabTo(page, option(page, 'plain', 0));\n  await pointerAway(page, options(page, 'plain'));\n  const rest = await settledCss(ring, 'background-color');\n  await ring.hover();\n  await expect.poll(() => settledCss(ring, 'background-color')).not.toBe(rest);\n});",
+    ],
+    // A loop: the turn before left the pointer where this turn's page is mounted, and a move to the corner waits for nothing.
+    [
+      "test('a', async ({ page }) => {\n  for (const system of ['m3-like', 'cupertino']) {\n    await mountFixtures(page, spec, { system });\n    await page.mouse.move(0, 0);\n    const rest = await css(box, 'background-color');\n    await box.hover();\n    expect(await css(box, 'background-color')).not.toBe(rest);\n    await page.mouse.up();\n  }\n});",
+      "test('a', async ({ page }) => {\n  for (const system of ['m3-like', 'cupertino']) {\n    await mountFixtures(page, spec, { system });\n    await pointerAway(page, box);\n    const rest = await css(box, 'background-color');\n    await box.hover();\n    expect(await css(box, 'background-color')).not.toBe(rest);\n    await page.mouse.up();\n  }\n});",
+    ],
+    // Read before the test's first pointer action, or with the pointer on another control on purpose: a hovered read.
+    [
+      "test('a', async ({ page }) => {\n  await page.mouse.click(1, 1);\n  const rest = await css(box, 'background-color');\n  await page.mouse.move(at.x, at.y);\n  await expect.poll(() => css(box, 'background-color')).not.toBe(rest);\n});",
+      "test('a', async ({ page }) => {\n  const rest = await css(box, 'background-color');\n  await page.mouse.move(at.x, at.y);\n  await expect.poll(() => css(box, 'background-color')).not.toBe(rest);\n  await other.hover();\n  const hovered = await css(box, 'background-color');\n  await box.hover();\n  expect(await css(box, 'background-color')).not.toBe(hovered);\n});",
+    ],
   ],
   'a colour polled with a plain read, then read exactly at that value with no wait for the motion': [
     "await expect.poll(() => css(c, 'background-color')).toBe(hovered);\nawait page.mouse.down();\nexpect(await css(c, 'background-color')).toBe(hovered);",

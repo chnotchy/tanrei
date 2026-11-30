@@ -7,8 +7,11 @@
 # which is a repository setting, not part of this file.
 #
 # Versions are chosen in the "Version Packages" pull request (version-packages.yml); a release publishes the versions
-# main holds. After the npm packages are published, the npm job tags each of them `<package>@<version>` (the tags
-# `changeset tag` writes), and the github-release job makes one GitHub Release for the version, on one of those tags.
+# main holds. The npm packages are not published by this workflow but staged (npm's staged publishing): each version
+# waits on npmjs.com, not installable, until a maintainer approves it there with 2FA, so a workflow that has been
+# tampered with cannot put a version on the registry by itself. After staging, the npm job tags each package
+# `<package>@<version>` (the tags `changeset tag` writes), and the github-release job drafts one GitHub Release for the
+# version, on one of those tags; the maintainer publishes the draft once the staged versions are approved.
 # A bare semver tag (`1.2.0`) is never pushed from here, and no `v*` tag either: SwiftPM reads a bare semver tag as a
 # release of the Swift package, so only the maintainer pushes one, and the tag ruleset lets only the maintainer
 # create either kind.
@@ -92,14 +95,14 @@ jobs:
     if: inputs.registry == 'npm' && github.ref == 'refs/heads/main'
     needs: [preflight, checks]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20 # install, build and publish the npm packages
+    timeout-minutes: 20 # install, build and stage the npm packages
     environment: npm
     cache-mode: none
     outputs:
-      names: ${{ steps.packages.outputs.names }} # what was published, for the GitHub Release
+      names: ${{ steps.packages.outputs.names }} # what was staged, for the GitHub Release
     permissions:
       contents: write # the release tags
-      id-token: write # npm trusted publishing (OIDC): no token secret, provenance is automatic
+      id-token: write # npm trusted publishing (OIDC), which stages too: no token secret, provenance is automatic
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,15 +111,17 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          # CI's Node. `pnpm publish` (pnpm ≥ 11.0.7, see its release notes) does the OIDC exchange itself, so the npm
-          # bundled with Node is not what publishes here and its version does not matter.
+          # CI's Node. `pnpm stage publish` (pnpm ≥ 11.3.0; pnpm is pinned by package.json's packageManager) packs as
+          # `pnpm publish` does — a `workspace:` range becomes the version — and does the OIDC exchange and the
+          # provenance itself, so the npm bundled with Node is not what stages here and its version does not matter
+          # (`npm stage` would need npm ≥ 11.15.0, and it packs a `workspace:` range as it is).
           node-version: ${{ env.NODE_VERSION }}
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      # Every workspace package whose package.json is not `private`, so a package added later is published without an
+      # Every workspace package whose package.json is not `private`, so a package added later is staged without an
       # edit here — except a paused platform's (packages/tools/paused-platforms.json), which is left out and said so.
-      - name: The packages to publish
+      - name: The packages to stage
         id: packages
         env:
           PAUSED: ${{ needs.checks.outputs.native-paused }}
@@ -129,8 +134,8 @@ jobs:
               *) names+=("$name") ;;
             esac
           done
-          [ "${#names[@]}" -gt 0 ] || { echo "::error::no package to publish"; exit 1; }
-          printf 'publishing %s\n' "${names[@]}"
+          [ "${#names[@]}" -gt 0 ] || { echo "::error::no package to stage"; exit 1; }
+          printf 'staging %s\n' "${names[@]}"
           echo "names=${names[*]}" >> "$GITHUB_OUTPUT"
           echo "filters=$(printf -- '--filter %s ' "${names[@]}")" >> "$GITHUB_OUTPUT"
       # The CLI ships the prebuilt Theme Studio app (`tanrei studio`), which its build copies from packages/studio/dist-app
@@ -144,10 +149,11 @@ jobs:
         run: |
           read -ra filters <<< "$FILTERS"
           pnpm "${filters[@]}" build
-      # A version already on the registry is skipped, so a release that failed half-way can be dispatched again.
       # The dist-tag: while the packages are in changesets pre mode (.changeset/pre.json) every version is a prerelease
       # and goes out under that mode's tag (`next`), never `latest` — an install without a tag then gets nothing. npm
-      # refuses to publish a prerelease without an explicit tag. Out of pre mode the tag is `latest`.
+      # refuses to stage a prerelease without an explicit tag. Out of pre mode the tag is `latest`. The tag is fixed at
+      # staging: approving a version publishes it under this tag, and a wrong tag is mended only by rejecting the
+      # staged version and staging it again.
       - name: The dist-tag
         id: dist-tag
         run: |
@@ -158,18 +164,26 @@ jobs:
             *-*) [ "$tag" != latest ] || { echo "::error::$version is a prerelease and would be published as latest"; exit 1; } ;;
             *) [ "$tag" = latest ] || { echo "::error::$version is not a prerelease but pre mode names the tag $tag"; exit 1; } ;;
           esac
-          echo "publishing $version under the dist-tag $tag"
+          echo "staging $version under the dist-tag $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - env:
+      # Staged, not published: each version waits in npm's staging area, not installable, until a maintainer approves
+      # it with 2FA (npmjs.com, account settings, Staged Packages; or `pnpm stage approve`). The trusted publisher on
+      # npmjs.com allows staging only ("allow direct npm publish" unticked), so the registry would refuse a direct
+      # `pnpm publish` from this workflow. A version already on the registry is skipped, so a release that failed
+      # half-way can be dispatched again — but a version staged and not yet approved is not on the registry, and is
+      # staged a second time.
+      - name: Stage the packages
+        env:
           # The step outputs reach the script through the environment, never spliced into it.
           FILTERS: ${{ steps.packages.outputs.filters }}
           DIST_TAG: ${{ steps.dist-tag.outputs.tag }}
         run: |
           read -ra filters <<< "$FILTERS"
-          pnpm "${filters[@]}" publish --access public --no-git-checks --tag "$DIST_TAG"
-      # One tag per published package, `<package>@<version>` (what `changeset tag` writes for every public package;
-      # only the published ones are pushed). Never a bare semver tag: SwiftPM would read it as a Swift release.
-      - name: Tag the published versions
+          pnpm "${filters[@]}" stage publish --access public --no-git-checks --tag "$DIST_TAG"
+      # One tag per staged package, `<package>@<version>` (what `changeset tag` writes for every public package; only
+      # the staged ones are pushed): the commit the version was staged from, public once the version is approved.
+      # Never a bare semver tag: SwiftPM would read it as a Swift release.
+      - name: Tag the staged versions
         env:
           NAMES: ${{ steps.packages.outputs.names }}
         run: |
@@ -181,12 +195,14 @@ jobs:
             git push origin "refs/tags/$name@$version"
           done
 
-  # One GitHub Release per published version, titled with the bare version (`0.1.0-next.1`, the name SwiftPM's tag
+  # One GitHub Release per staged version, titled with the bare version (`0.1.0-next.1`, the name SwiftPM's tag
   # would have). It is made on the tag the npm job pushed for the web package (`<scope>/web@<version>`), with
   # `--verify-tag`, so it never creates a tag: a bare semver tag would announce a Swift release (only the maintainer
-  # pushes one), and the tag ruleset refuses this token both a bare semver and a `v*` tag. Its notes are each published
-  # package's CHANGELOG.md section for the version. A prerelease version is marked a prerelease. A version that already
-  # has its release is left alone, so a release that failed half-way can be dispatched again.
+  # pushes one), and the tag ruleset refuses this token both a bare semver and a `v*` tag. Its notes are each staged
+  # package's CHANGELOG.md section for the version. A prerelease version is marked a prerelease. It is made a draft:
+  # nothing can be installed until the staged versions are approved, so the maintainer publishes the draft after
+  # approving them. A version that already has its release, draft or not, is left alone, so a release that failed
+  # half-way can be dispatched again.
   # Its own job, so the token that writes the release holds no OIDC identity and no registry environment.
   github-release:
     name: GitHub Release
@@ -230,7 +246,7 @@ jobs:
             if (end < 0) end = lines.length;
             parts.push(`## ${name}\n\n${lines.slice(start + 1, end).join('\n').trim()}\n`);
           }
-          if (parts.length === 0) { console.log(`::error::no published package's changelog has a section for ${version}`); process.exit(1); }
+          if (parts.length === 0) { console.log(`::error::no staged package's changelog has a section for ${version}`); process.exit(1); }
           writeFileSync(process.env.NOTES, parts.join('\n'));
           JS
           echo "file=$NOTES" >> "$GITHUB_OUTPUT"
@@ -243,7 +259,7 @@ jobs:
           scope=$(node -p "require('./tanrei.config.json').packages.npmScope")
           tag="$scope/web@$version"
           if gh release view "$tag" > /dev/null 2>&1; then echo "the release on $tag exists already"; exit 0; fi
-          flags=()
+          flags=(--draft) # published by the maintainer once the staged versions are approved on npm
           case "$version" in *-*) flags+=(--prerelease) ;; esac
           gh release create "$tag" --verify-tag --title "$version" --notes-file "$NOTES" "${flags[@]}"
 

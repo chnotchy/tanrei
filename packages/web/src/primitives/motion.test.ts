@@ -1187,4 +1187,39 @@ test.describe('startFromNextFrame', () => {
       expect(later, `${how}: it moves in the frames after it`).toMatch(/^(finished|started, moved)$/);
     }
   });
+
+  test('under a page clock held at a time ahead of the document’s timeline, a motion held from the next frame plays in the first frame callback the clock runs, not one callback later', async ({ page }) => {
+    // A page clock runs the frame callbacks as timers at its own time, and `performance.now()` with them, while the
+    // document's timeline keeps the engine's time. A frame is held back as drawn late when it is drawn longer after
+    // its date than its date is after the frame before the task; read against the timeline, `performance.now()` of a
+    // clock held ahead made every callback it ran late, and the motion stood at its start until a second one — a
+    // snackbar measured at rest after one callback was measured at the start of its entrance. Here the clock is held a
+    // minute ahead of the timeline, and the motion is held and the one callback run with no frame drawn between.
+    await open(page, '<div id="stage"><div id="m" class="item"></div></div>', {
+      head: '<style>.item { block-size: 20px; background: rgb(255, 0, 0); transition: background-color var(--tanrei-sys-motion-role-state-default) linear; } .item[data-on] { background: rgb(0, 128, 0); }</style>',
+    });
+    await painted(page);
+    await holdClock(page);
+    await page.clock.runFor(60_000);
+    const state = () => page.evaluate(() => {
+      const motion = (window as unknown as { motion: Animation }).motion;
+      return `${motion.playState} at ${Math.round(Number(motion.currentTime))} ms`;
+    });
+    const ahead = await page.evaluate(async () => {
+      const { startFromNextFrame } = (await import('/motion.js' as string)) as { startFromNextFrame(motions: readonly Animation[]): void };
+      const item = document.querySelector('#m')!;
+      item.toggleAttribute('data-on');
+      const [motion] = item.getAnimations();
+      if (!motion) throw new Error('the change began no motion');
+      (window as unknown as { motion: Animation }).motion = motion;
+      startFromNextFrame([motion]);
+      return performance.now() - Number(document.timeline.currentTime);
+    });
+    expect(ahead, 'the page clock stands ahead of the timeline').toBeGreaterThan(30_000);
+    expect(await state(), 'held at its start until a frame callback').toBe('paused at 0 ms');
+    // The clock's next frame callback is due within 16 ms, and the one after it 16 ms after that: this runs one.
+    await page.clock.runFor(16);
+    expect(await state(), 'played from the first frame callback the clock runs').toMatch(/^running at \d+ ms$/);
+    await expect.poll(async () => (await state()) !== 'running at 0 ms', 'it moves on the timeline from there').toBe(true);
+  });
 });
