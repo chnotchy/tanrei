@@ -110,7 +110,8 @@ const notShown = new Intl.ListFormat(lang, { type: 'conjunction' }).formatToPart
       for (const cell of table.querySelectorAll<HTMLElement>('[data-docs-hold]')) {
         const element = cell.querySelector(tag);
         if (!(element instanceof HTMLElement)) continue;
-        hold(element, wordsOf(cell.dataset.docsHold ?? '', getComputedStyle(element).getPropertyValue(property).trim()));
+        // What the element stands in inside its cell is held with it; nothing outside the cell is.
+        hold(element, wordsOf(cell.dataset.docsHold ?? '', getComputedStyle(element).getPropertyValue(property).trim()), { within: cell });
       }
     };
     whenDrawn(frame, () => {

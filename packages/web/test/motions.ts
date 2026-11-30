@@ -325,6 +325,18 @@ export interface HeldTask {
   begun: string[];
   /** The same motions in the first frame drawn after the task: `<motion> at <current time> ms`, or `<motion> finished` once over (`idle` once cancelled). */
   at: string[];
+  /**
+   * The motions among them cancelled in the next two frames, as their frame callbacks read them — what the frames after
+   * the task cut short (an element held as it is first drawn, which turned off a transition its focus had begun).
+   */
+  cut: string[];
+  /**
+   * The motions among them that the second frame drawn after the task shows moved on by the time the task held the page,
+   * not by the time between the two frames: `<motion> <how far it moved on> ms in <the time between the frames> ms`. A
+   * motion played from a first frame dated before its task ended (Firefox can date that frame from a refresh that fell
+   * due early in the task) stands at its start there and jumps, or is over, in the next.
+   */
+  jumped: string[];
 }
 
 /**
@@ -361,16 +373,51 @@ export const heldTaskFrame = (host: Locator, act: string): Promise<HeldTask> =>
         return `${owner} ${target.localName}${target.classList.length ? `.${target.classList[0]}` : ''}${effect.pseudoElement ?? ''} ${property}`;
       };
       const begun = all(document).filter((animation) => !before.has(animation) && animation.playState !== 'finished' && Number(animation.effect?.getComputedTiming().endTime) !== Number.POSITIVE_INFINITY);
-      const end = performance.now() + Math.max(300, ...begun.map((animation) => Number(animation.effect!.getComputedTiming().endTime))) + 200;
+      // Named in the task that began them: an element that the frames after it take away (a collapsible navigation
+      // drawer's dialog, which its column replaces once its motion has ended) is in no shadow root by then.
+      const names = new Map(begun.map((animation) => [animation, name(animation)]));
+      const named = (animation: Animation) => names.get(animation) ?? name(animation);
+      const busy = Math.max(300, ...begun.map((animation) => Number(animation.effect!.getComputedTiming().endTime))) + 200;
+      const end = performance.now() + busy;
       while (performance.now() < end);
-      return new Promise<{ begun: string[]; at: string[] }>((resolve) =>
-        requestAnimationFrame(() =>
-          resolve({
-            begun: begun.map(name).sort(),
-            at: begun.map((animation) => `${name(animation)} ${animation.playState === 'finished' || animation.playState === 'idle' ? animation.playState : `at ${Math.round(Number(animation.currentTime))} ms`}`).sort(),
-          }),
-        ),
+      const timeOf = (animation: Animation) => (animation.currentTime === null ? null : Number(animation.currentTime));
+      let first: { clock: number; times: (number | null)[] } = { clock: 0, times: [] };
+      const at = await new Promise<string[]>((resolve) =>
+        requestAnimationFrame(() => {
+          first = { clock: performance.now(), times: begun.map(timeOf) };
+          resolve(begun.map((animation) => `${named(animation)} ${animation.playState === 'finished' || animation.playState === 'idle' ? animation.playState : `at ${Math.round(Number(animation.currentTime))} ms`}`).sort());
+        }),
       );
+      // The two frames after it: their resize observers and their styles run between these callbacks. In the first of
+      // them each motion has moved on by about the time between the two frames' callbacks — each runs within a frame or
+      // so of its frame's time — and never by the time the task held the page (`busy`, half of which is the margin).
+      const jumped = await new Promise<string[]>((resolve) =>
+        requestAnimationFrame(() => {
+          const between = performance.now() - first.clock;
+          const moved = (animation: Animation, from: number) => {
+            const endTime = Number(animation.effect!.getComputedTiming().endTime);
+            return Math.min(animation.playState === 'finished' ? endTime : (timeOf(animation) ?? endTime), endTime) - from;
+          };
+          resolve(
+            begun
+              .flatMap((animation, n) => {
+                const from = first.times[n];
+                if (from === null || from === undefined || animation.playState === 'idle') return [];
+                const by = moved(animation, from);
+                return by > between + busy / 2 ? [`${named(animation)} ${Math.round(by)} ms in ${Math.round(between)} ms`] : [];
+              })
+              .sort(),
+          );
+        }),
+      );
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      // Cancelled with nothing in its place: a transition its property's next change replaced goes on as the new one.
+      const now = all(document);
+      const replaced = (animation: Animation) => {
+        const { target, pseudoElement } = animation.effect as KeyframeEffect;
+        return now.some((other) => other !== animation && (other.effect as KeyframeEffect | null)?.target === target && (other.effect as KeyframeEffect).pseudoElement === pseudoElement && name(other) === named(animation));
+      };
+      return { begun: begun.map(named).sort(), at, cut: begun.filter((animation) => animation.playState === 'idle' && !replaced(animation)).map(named).sort(), jumped };
     },
     [EVERY_ANIMATION, act] as const,
   );
@@ -378,11 +425,19 @@ export const heldTaskFrame = (host: Locator, act: string): Promise<HeldTask> =>
 /**
  * `heldTaskFrame()`, with what it saw held to the rule: the change began each of `expected` (and maybe more), and every
  * motion it began stands at its start in the first frame drawn after its task — none of it over, or under way, before a
- * frame draws it. `what` names the change in the messages.
+ * frame draws it — and moves on from there by the time between the frames, not by the time the task took (`jumped`).
+ * `what` names the change in the messages.
+ *
+ * `firstShowing`: the change shows, for the first time, what the page did not draw before (a surface's first opening),
+ * and none of the motions it began is cut short in the two frames after — the frames in which what it shows is first
+ * drawn, and settles (MOT-3). What the opening moves there, the colors of the element it focuses and the states it gives
+ * its controls, moves as on every later opening (MOT-1, MBR-49).
  */
-export async function expectFromNextFrame(host: Locator, act: string, expected: readonly string[], what: string): Promise<HeldTask> {
+export async function expectFromNextFrame(host: Locator, act: string, expected: readonly string[], what: string, { firstShowing = false }: { firstShowing?: boolean } = {}): Promise<HeldTask> {
   const seen = await heldTaskFrame(host, act);
   expect(seen.begun, `${what}: the motions it begins`).toEqual(expect.arrayContaining([...expected]));
   expect(seen.at, `${what}: every motion it began stands at its start in the first frame drawn after the task`).toEqual(seen.begun.map((motion) => `${motion} at 0 ms`));
+  expect(seen.jumped, `${what}: every motion it began moves on from its start by the time between the frames drawn after the task, not by the time the task took`).toEqual([]);
+  if (firstShowing) expect(seen.cut, `${what}: no motion it began is cut short in the two frames after, where what it shows is first drawn`).toEqual([]);
   return seen;
 }

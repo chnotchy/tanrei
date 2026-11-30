@@ -118,7 +118,10 @@ studioTest('the menu of language and theme: dark is two clicks away; ja translat
   assert.deepEqual(await page.locator('#lang tanrei-menu-radio-item').evaluateAll((items) => items.map((item) => [item.getAttribute('value'), item.getAttribute('label'), item.lang])), [['en', 'English', 'en'], ['ja', '日本語', 'ja'], ['zh-CN', '简体中文', 'zh-CN'], ['hi', 'हिन्दी', 'hi'], ['es', 'Español', 'es'], ['ar', 'العربية', 'ar']]);
   assert.equal(await page.locator('#lang').evaluate((group) => group.value), 'en');
   await openMenu();
-  await page.locator('#lang tanrei-menu-radio-item[value="ja"]').click();
+  // What follows reads the page the reload drew, once it has read the file: until the host answers, the Studio draws
+  // a blank layer and says it is loading (the rail's press is the blank layer's overlay, not this layer's dim).
+  await Promise.all([page.waitForEvent('load'), page.locator('#lang tanrei-menu-radio-item[value="ja"]').click()]);
+  await page.waitForSelector('[data-save-state="saved"]');
   await page.waitForSelector('[data-panel="typefaces"]');
   await until(async () => (await page.locator('#session').textContent())?.includes('acme.system.json'), 'the session after the language switch');
   assert.equal(await page.locator('html').getAttribute('lang'), 'ja');

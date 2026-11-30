@@ -1,6 +1,6 @@
 {
   "name": "@tanrei/web",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "description": "Tanrei design system — CSS tokens and Web Components.",
   "keywords": [
     "design-system",
@@ -160,7 +160,8 @@
   },
   "customElements": "custom-elements.json",
   "browser": {
-    "./dist/primitives/debug.js": "./dist/primitives/debug.bundled.js"
+    "./dist/primitives/debug.js": "./dist/primitives/debug.bundled.js",
+    "./dist/primitives/availability-debug.js": "./dist/primitives/availability-debug.bundled.js"
   },
   "bin": {
     "tanrei-links": "./dist/links/node/cli.js"
