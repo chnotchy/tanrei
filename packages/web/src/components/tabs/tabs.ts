@@ -16,6 +16,7 @@ import {
   SHEET_FLING_VELOCITY,
   type SharedChoice,
   SheetDrag,
+  answersByWhatItIs,
   answersPress,
   choiceAttribute,
   compChoice,
@@ -2649,6 +2650,10 @@ export class TanreiTabs extends TanreiElement {
     const path = event.composedPath();
     const pressed = path[0];
     if (!(pressed instanceof Element) || path.some((node) => node instanceof TanreiTab)) return;
+    // A press on a control is its own, wherever it lies: that is asked before any row reads its box, which would have
+    // the browser lay the page out in the task of the click, after whatever the click has just changed (a theme chosen
+    // in a list: 4 to 6 ms on a docs page in CI's WebKit).
+    if (answersByWhatItIs(path)) return;
     let asked = false;
     for (const row of TanreiTabs.rows) {
       const tab = row.tabBeside(event);

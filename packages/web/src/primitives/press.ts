@@ -1,5 +1,7 @@
 import { type CSSResult, type ReactiveController, type ReactiveControllerHost, unsafeCSS } from 'lit';
-import { type PressedFeedback, pressedFeedback } from './behavior.js';
+import type { PressedFeedback } from './behavior.js';
+import { keptAnswer, readAnswer } from './press-answer.js';
+import { cancelPhaseRead, readInPhase } from './read-phase.js';
 import { type Point, fadeRipple, startRipple } from './ripple.js';
 
 /** The keys that press a button. */
@@ -55,8 +57,9 @@ export interface PressOptions {
  * The pressed state (BTN-8 / BTN-9 and every control after them), as a Lit controller. It sets
  * `data-pressed="<feedback>"` on the container on pointer down and on the control's keys, without delay, and keeps it
  * for at least `sys.motion.duration.press-hold`, even when the press ends within a frame (a key press or a tap). The
- * feedback is `sys.behavior.pressed-feedback`, read from the cascade at the moment of the press; under `ripple` it adds
- * the layer (`startRipple`) and fades it once the press and the hold are over.
+ * feedback is `sys.behavior.pressed-feedback`, as the cascade gives it to the press (src/primitives/press-answer.ts: read
+ * at the press, or kept from the last press of its scope and read again before the press's first frame is painted);
+ * under `ripple` it adds the layer (`startRipple`) and fades it once the press and the hold are over.
  *
  * Bind its handlers on the container — they are arrow functions, so Lit's `this` (the host) does not matter:
  * `@pointerdown=${p.onPointerDown} @pointerup=${p.release} @pointercancel=${p.release} @pointerleave=${p.release}
@@ -70,6 +73,11 @@ export class PressController implements ReactiveController {
   private pressedAt = 0;
   /** Press-hold as the press found it, in ms. */
   private hold = 0;
+  /**
+   * The press was answered from what the scope kept, and its read phase has not read this control's carrier yet: until
+   * it has, a release ends nothing, and the phase ends the press it released (`press()`).
+   */
+  private unread = false;
   /**
    * What is holding the press down: a pointer, a key, or both at once. A pointer's press ends with the pointer, a key's
    * with the key or with focus, and the press ends when nothing holds it any more.
@@ -96,15 +104,39 @@ export class PressController implements ReactiveController {
     // nothing.
     container.addEventListener('dragstart', this.onDragStart);
     clearTimeout(this.holdTimer);
-    const named = pressedFeedback(this.host);
-    const feedback = this.options.feedback ? this.options.feedback(named) : named;
-    // Press-hold is read with the feedback, from the style that read brought up to date, before the press writes
-    // anything: read at the release instead, it had the page styled once more in the pointerup's task, after the
-    // press's own changes and the focus it moved (WebKit styles the whole document to answer either read).
-    // The carrier holds press-hold as a transition-delay, which computes to seconds (see pressHold()).
+    // Press-hold is read with the feedback, before the press writes anything: read at the release instead, it had the
+    // page styled once more in the pointerup's task, after the press's own changes and the focus it moved (WebKit styles
+    // the whole document to answer either read). An answer kept from the last press of the scope is read nowhere in the
+    // task of the press, and read again in the next frame's read phase, where reading costs nothing: what the cascade
+    // says then is what that frame draws, and what the hold lasts.
+    //
+    // The hold the scope kept is what another control's carrier said, and a carrier the product can style says what the
+    // product's rules make of it (a link of a trail under `transition: none` holds 0 s). So a press released before its
+    // phase — in its own task, where the key's press opens a menu and takes focus into it — is ended by the phase, held
+    // for what its own carrier says: never by the kept hold.
     const carrier = this.options.holdCarrier();
-    this.hold = carrier ? Number.parseFloat(getComputedStyle(carrier).transitionDelay) * 1000 : 0;
+    const kept = keptAnswer(this.host);
+    const { feedback, hold } = kept ?? readAnswer(this.host, carrier);
+    this.hold = carrier ? hold : 0;
     this.pressedAt = performance.now();
+    this.answer(container, feedback, at);
+    this.unread = !!kept;
+    if (!kept) return;
+    readInPhase(this, () => {
+      const read = readAnswer(this.host, this.options.holdCarrier());
+      this.hold = read.hold;
+      this.unread = false;
+      return () => {
+        if (container.dataset.pressed === undefined) return;
+        if (read.feedback !== feedback) this.answer(container, read.feedback, at);
+        if (!this.heldBy.size) this.release();
+      };
+    });
+  }
+
+  /** The container shows the feedback the system names, as this control draws it (`feedback`), from `at`. */
+  private answer(container: HTMLElement, named: PressedFeedback, at: Point | null) {
+    const feedback = this.options.feedback ? this.options.feedback(named) : named;
     container.dataset.pressed = feedback;
     this.removeRipple();
     if (feedback === 'ripple') this.ripple = startRipple(this.options.rippleHost?.() ?? container, at && this.options.origin ? this.options.origin(at) : at);
@@ -126,10 +158,12 @@ export class PressController implements ReactiveController {
     else this.heldBy.clear();
     if (this.heldBy.size > 0) return;
     clearTimeout(this.holdTimer);
-    const hold = this.hold;
-    // A timer may fire a little early, so the clock decides, not the timer.
+    // Answered from what the scope kept and not read since: the press's read phase ends it (`press()`).
+    if (this.unread) return;
+    // A timer may fire a little early, so the clock decides, not the timer — and press-hold as it is when it fires: a
+    // kept answer read again in the read phase may have changed it.
     const wait = () => {
-      const remaining = (Number.isFinite(hold) ? hold : 0) - (performance.now() - this.pressedAt);
+      const remaining = (Number.isFinite(this.hold) ? this.hold : 0) - (performance.now() - this.pressedAt);
       if (remaining > 0) this.holdTimer = setTimeout(wait, remaining);
       else this.endPress();
     };
@@ -183,6 +217,7 @@ export class PressController implements ReactiveController {
 
   hostDisconnected() {
     clearTimeout(this.holdTimer);
+    cancelPhaseRead(this);
     this.heldBy.clear();
     this.removeRipple();
     const container = this.options.container();

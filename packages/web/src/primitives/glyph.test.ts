@@ -11,7 +11,9 @@
 //     marks taken off in the first frame painted (the family is compared in the read phase, src/primitives/glyph.ts),
 //     and leaves the others drawn;
 //   - a face of a family no glyph is drawn in (a text face) reads no glyph when it arrives. WebKit fires no
-//     `loadingdone` for a face added this way, so there it holds whatever the controller does with the event.
+//     `loadingdone` for a face added this way, so there it holds whatever the controller does with the event;
+//   - a change of state of hosts whose glyphs are not laid out reads no layout, and the glyphs are decided by the
+//     observer once they are laid out again.
 // That a change of family, and the arrival of the icon face, are still decided at once is held by the components'
 // own tests (CHK-19, SWT-17).
 import fs from 'node:fs';
@@ -160,5 +162,31 @@ test.describe('GlyphDrawnController', () => {
       { family, faces },
     );
     expect(reads).toBe(0);
+  });
+
+  test('a change of state of hosts whose glyphs are not laid out (a closed panel) reads no layout, and their glyphs are decided once they are laid out', async ({ page }) => {
+    const before = await drawn(page);
+    expect(before.every((marks) => marks > 0), 'the glyphs are drawable before the page is hidden').toBe(true);
+    const reads = await page.evaluate(async (tags) => {
+      const seen = (window as unknown as { seen: { reads: number } }).seen;
+      const hosts = tags.flatMap((tag) => [...document.querySelectorAll(tag)]) as unknown as { checked: boolean; updateComplete: Promise<unknown> }[];
+      const frames = (n: number) => new Promise<void>((done) => { const step = () => (n-- > 0 ? requestAnimationFrame(step) : done()); step(); });
+      // Out of the layout: the observer reports every glyph's box empty.
+      document.body.style.display = 'none';
+      await frames(2);
+      const counts: number[] = [];
+      for (let i = 0; i < 2; i++) {
+        const from = seen.reads;
+        for (const host of hosts) host.checked = !host.checked;
+        await Promise.all(hosts.map((host) => host.updateComplete));
+        await new Promise((done) => setTimeout(done, 0));
+        counts.push(seen.reads - from);
+      }
+      document.body.style.display = '';
+      await frames(2);
+      return counts;
+    }, HOSTS.map((host) => host.tag));
+    expect(reads, 'two changes of state while the glyphs are not laid out').toEqual([0, 0]);
+    expect(await drawn(page), 'every glyph decided again once laid out, as it was').toEqual(before);
   });
 });
