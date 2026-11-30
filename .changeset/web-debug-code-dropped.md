@@ -13,6 +13,7 @@ The code block's and the copy button's reports, which were not guarded, are now,
 `if (!DEBUG) return;` (the page header, the tree view, the drop zone and the reporting helpers) is now inside the guard,
 which esbuild can leave out. Each element's production bundle is smaller by up to 1.8 kB gzip (median 394 bytes; the
 option, which reports nothing, is unchanged), and `@tanrei/web/all` by 5.2 kB. Unbundled pages and Node use the modules
-as before. What broke: `dist/primitives/debug.bundled.js` and `dist/primitives/availability-debug(.bundled).js` are
+as before. The size-transition bundle's budget goes back to 11218 bytes (it measures 11151): the 44 bytes it was
+raised by for holding a motion at its start through a frame drawn late now fit within it. What broke: `dist/primitives/debug.bundled.js` and `dist/primitives/availability-debug(.bundled).js` are
 gone; a tool that reads the `browser` field or condition must define `process.env.NODE_ENV`, as esbuild, webpack, Vite
 and Parcel do.
