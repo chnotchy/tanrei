@@ -9,3 +9,5 @@ so a modal or held navigation drawer (and a collapsible one narrowing to its col
 sheets, the modal layer, the image preview, the date-time picker, a menu, a popover and the FAB menu were drawn at their
 start, then at their end, with no frame between. A frame drawn longer after its date than its date is after the frame before the task now holds them at
 their start, and the next frame plays them.
+
+The size-transition bundle's budget is raised by 44 bytes, to 11262, for this hold: the element that animates a change of size starts its motion through the same code.
