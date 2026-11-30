@@ -361,12 +361,26 @@ function holdFromNextFrame(motions: readonly Animation[], leaving: boolean): (()
       animation.pause();
       animation.currentTime = 0;
     }
-    nextFrame(() => {
-      const due = held.filter((animation) => animation.playState === 'paused' && animation.currentTime === 0);
-      return () => {
-        for (const animation of due) playFromThisFrame(animation);
-      };
-    }, leaving);
+    // Played from the next frame drawn whose date is when it is drawn. A frame so dated is dated further from the frame
+    // before it than it is drawn after its own date. Firefox and Chromium can date the first frame drawn after a long
+    // task from a refresh that fell due early in the task, and the next frame from its own time, the task's length
+    // later: in Firefox, a frame dated 6 ms after the one before the task and drawn 631 ms after it, and the next one
+    // dated 627 ms after it and drawn 6 ms later. A motion played from that first frame stood at its start in it and
+    // was over in the next — a modal drawer was drawn closed, then open, and a collapsible one narrowing to its column
+    // wide, then narrow, with no frame of their motion between (in Chromium a dialog, the sheets, the modal layer and
+    // the picker as well). So a frame drawn longer after its date than its date is after the frame before the task
+    // (`since`: in a task the document's timeline stands at the time of the frame drawn before it) does not play them:
+    // they stay held at their start, which it draws, and the next frame plays them, dated from its own time, whatever
+    // its date — a page whose frames all come late waits one frame, never more.
+    // (Drawn `now - frame` after its date and dated `frame - since` after that frame: late when the first is longer.)
+    const since = document.timeline.currentTime as number;
+    const play = (waited?: 1) =>
+      nextFrame(() => {
+        const due = held.filter((animation) => animation.playState === 'paused' && animation.currentTime === 0);
+        const frame = document.timeline.currentTime as number;
+        return () => (waited || performance.now() + since <= 2 * frame ? due.forEach(playFromThisFrame) : play(1));
+      }, leaving);
+    play();
   };
 }
 
