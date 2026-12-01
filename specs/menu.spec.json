@@ -2582,6 +2582,121 @@
           ]
         }
       ]
+    },
+    {
+      "id": "size-small-control-height-32",
+      "props": {
+        "open": true,
+        "size": "small"
+      },
+      "items": [
+        {
+          "kind": "item",
+          "props": {
+            "label": "Cut",
+            "leadingIcon": "content_cut",
+            "shortcut": [
+              "mod+x"
+            ]
+          }
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "Copy",
+            "leadingIcon": "content_copy",
+            "shortcut": [
+              "mod+c"
+            ]
+          }
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "Paste",
+            "leadingIcon": "content_paste",
+            "shortcut": [
+              "mod+v"
+            ]
+          }
+        },
+        {
+          "kind": "group",
+          "props": {
+            "title": "View"
+          },
+          "items": [
+            {
+              "kind": "checkbox-item",
+              "props": {
+                "label": "Show grid",
+                "checked": true
+              }
+            },
+            {
+              "kind": "checkbox-item",
+              "props": {
+                "label": "Show rulers"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "props": {},
+          "items": [
+            {
+              "kind": "submenu",
+              "props": {
+                "label": "Share",
+                "leadingIcon": "share"
+              },
+              "items": [
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "Copy link"
+                  }
+                },
+                {
+                  "kind": "item",
+                  "props": {
+                    "label": "Email"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "actions-control-height-32",
+      "props": {
+        "open": true
+      },
+      "items": [
+        {
+          "kind": "item",
+          "props": {
+            "label": "Cut"
+          }
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "Copy"
+          }
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "Paste"
+          }
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

@@ -2,11 +2,12 @@
 title: Tamaño y densidad
 description: Una escala de cinco alturas para los tamaños de los controles, el tamaño mínimo al que se dibuja todo lo que se pulsa y un tamaño que un contenedor pasa a lo que contiene.
 translationOf: foundations/size-and-density.mdx
-sourceHash: 0c15202bde8b986e755b2cf5d0a67cc68cf59d97
+sourceHash: f57fddb89189efd1af51ad625c405997052a67fa
 ---
 
 import DialHeights from '../../../../components/tokens/DialHeights.astro';
 import SystemValues from '../../../../components/tokens/SystemValues.astro';
+import ControlHeightExample from '../../../../components/visuals/ControlHeightExample.astro';
 
 La altura de un control o de una fila sale de tres valores. La **altura de control** y el **objetivo mínimo** son de todo el sistema de diseño: un producto fija cada uno una sola vez, en su capa. El **tamaño** es de un componente o de un grupo de ellos: un botón es small, medium o large allí donde está.
 
@@ -44,6 +45,55 @@ Ambos son tokens que una capa fija con un motivo:
 ```
 
 En la web, las alturas son expresiones CSS de los diales, así que fijar `--tanrei-dial-control-height` en el elemento raíz mueve a la vez todas las alturas que la siguen, sin compilar de nuevo. En [Theme Studio](/es/foundations/theme-studio/), la fila Tamaño reúne la altura de control, la unidad de tamaño y el objetivo mínimo.
+
+## Una interfaz densa
+
+Con la altura de control en 32, y el objetivo mínimo con ella, todo lo que lee el escalón medium de la escala se dibuja con 32 de alto: un botón y las acciones con icono de una barra de herramientas, la caja de un campo de texto, un select, un interruptor, las pestañas, los elementos de un menú y de un panel de navegación, las filas de una lista. El ejemplo de abajo se dibuja con esos dos valores. Elige 36, el del sistema predeterminado, para comparar: el texto, los colores y las esquinas no cambian; solo cambian las alturas y el espacio que queda dentro de ellas.
+
+<ControlHeightExample label="Una aplicación de correo con una sola altura de control" choice="Altura de control">
+  <div class="docs-dense">
+    <tanrei-navigation-drawer open value="inbox" label="Correo">
+      <tanrei-navigation-drawer-section headline="Buzones">
+        <tanrei-navigation-drawer-item value="inbox" label="Recibidos" icon="inbox" trailing-text="12"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="drafts" label="Borradores" icon="draft"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="sent" label="Enviados" icon="send"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="archive" label="Archivar" icon="archive"></tanrei-navigation-drawer-item>
+      </tanrei-navigation-drawer-section>
+    </tanrei-navigation-drawer>
+    <div class="docs-dense-main">
+      <div class="docs-dense-row">
+        <tanrei-toolbar label="Acciones del mensaje">
+          <tanrei-button variant="text" label="Archivar"><span slot="icon">archive</span></tanrei-button>
+          <tanrei-button variant="text" label="Eliminar"><span slot="icon">delete</span></tanrei-button>
+          <tanrei-button variant="text" label="Marcar como no leído"><span slot="icon">mark_email_unread</span></tanrei-button>
+        </tanrei-toolbar>
+        <tanrei-tabs variant="tonal" value="all" label="Mostrar">
+          <tanrei-tab value="all" label="Todos"></tanrei-tab>
+          <tanrei-tab value="unread" label="No leídos"></tanrei-tab>
+          <tanrei-tab value="flagged" label="Destacados"></tanrei-tab>
+        </tanrei-tabs>
+      </div>
+      <div class="docs-dense-row">
+        <tanrei-text-field label="Buscar en el correo" label-hidden placeholder="Buscar en el correo"></tanrei-text-field>
+        <tanrei-select label="Ordenar" label-hidden value="newest">
+          <tanrei-option label="Más recientes" value="newest"></tanrei-option>
+          <tanrei-option label="Más antiguos" value="oldest"></tanrei-option>
+        </tanrei-select>
+        <tanrei-switch label="Solo no leídos"></tanrei-switch>
+        <tanrei-button variant="filled">Aplicar</tanrei-button>
+      </div>
+      <tanrei-menu inline open label="Mensaje">
+        <tanrei-menu-item label="Responder" leading-icon="reply"></tanrei-menu-item>
+        <tanrei-menu-item label="Reenviar" leading-icon="forward"></tanrei-menu-item>
+        <tanrei-menu-item label="Mover a una carpeta" leading-icon="drive_file_move"></tanrei-menu-item>
+        <tanrei-menu-item label="Eliminar" leading-icon="delete" destructive></tanrei-menu-item>
+      </tanrei-menu>
+    </div>
+  </div>
+  <Fragment slot="caption">El ejemplo fija `--tanrei-dial-control-height` y `--tanrei-sys-target-minimum` en su propio escenario; en un producto, tu capa los fija para todo el producto.</Fragment>
+</ControlHeightExample>
+
+Algunas cosas conservan a propósito una altura propia: un tag y un atajo de teclado, cuyo tamaño depende de su texto; un chip pequeño, una marca que se dibuja más pequeña que el objetivo; y las barras que enmarcan una página, la barra de la aplicación y una barra de herramientas fija o flotante, cuya altura es la de la barra y no la de un control.
 
 ## Un tamaño fijado en un contenedor
 

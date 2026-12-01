@@ -2649,7 +2649,7 @@ test.describe('accessibility', () => {
 test.describe('fixtures', () => {
   test('every fixture is mounted and visible, with the name, the floating label, the number in its locale’s form, the affixes and the steppers the spec gives it', async ({ page }) => {
     await mountFixtures(page, spec, { icons: true });
-    expect(spec.fixtures).toHaveLength(42);
+    expect(spec.fixtures).toHaveLength(45);
     const TEXTS: Record<string, string> = { 'stacked-prefix': '120.00', 'stacked-locale-de': '1,5', 'stacked-locale-ar': '١٢', 'stacked-prefix-rtl': '120.00', 'stacked-suffix-direction-mark-rtl': '120.00', 'stacked-locale-ar-percent': '٤٠' };
     for (const f of spec.fixtures) {
       await expect(host(page, f.id), f.id).toBeVisible();

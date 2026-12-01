@@ -1355,6 +1355,32 @@
         "destructive": true
       },
       "content": "Delete"
+    },
+    {
+      "id": "filled-small-control-height-32",
+      "props": {
+        "variant": "filled",
+        "size": "small"
+      },
+      "content": "Deploy",
+      "controlHeight": 32
+    },
+    {
+      "id": "filled-medium-control-height-32",
+      "props": {
+        "variant": "filled"
+      },
+      "content": "Deploy",
+      "controlHeight": 32
+    },
+    {
+      "id": "filled-large-control-height-32",
+      "props": {
+        "variant": "filled",
+        "size": "large"
+      },
+      "content": "Deploy",
+      "controlHeight": 32
     }
   ],
   "platforms": {

@@ -1269,6 +1269,60 @@
           "content": "Allow"
         }
       ]
+    },
+    {
+      "id": "small-control-height-32",
+      "props": {
+        "variant": "standard",
+        "size": "small"
+      },
+      "items": [
+        {
+          "kind": "button",
+          "props": {
+            "variant": "outlined"
+          },
+          "content": "Cancel"
+        },
+        {
+          "kind": "button",
+          "props": {
+            "variant": "filled"
+          },
+          "content": "Publish"
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "standard-control-height-32",
+      "props": {
+        "variant": "standard"
+      },
+      "items": [
+        {
+          "kind": "button",
+          "props": {
+            "variant": "outlined"
+          },
+          "content": "Cancel"
+        },
+        {
+          "kind": "button",
+          "props": {
+            "variant": "tonal"
+          },
+          "content": "Save draft"
+        },
+        {
+          "kind": "button",
+          "props": {
+            "variant": "filled"
+          },
+          "content": "Publish"
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

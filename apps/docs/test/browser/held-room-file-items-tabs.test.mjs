@@ -27,7 +27,7 @@ import { heldRoomTests, PHONE, WIDE } from './held-room.mjs';
 const CASES = [
   { url: '/components/file-item/', viewport: PHONE, look: '#docs-figure-2-stage' },
   { url: '/components/file-item/', viewport: WIDE, system: 'cupertino' },
-  { url: '/components/tabs/', viewport: WIDE, look: '#docs-figure-94-stage' },
+  { url: '/components/tabs/', viewport: WIDE, look: { title: 'Vertical tabs beside their panels' } },
   { url: '/components/tab-view/', viewport: PHONE, look: '#docs-figure-2-stage' },
 ];
 

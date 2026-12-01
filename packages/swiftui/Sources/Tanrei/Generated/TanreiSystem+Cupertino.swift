@@ -6586,7 +6586,7 @@ private let cupertinoNavigationDrawerTokens = TanreiNavigationDrawerTokens(
       collapsedContainerWidth: 72,
       collapsedItemContainerWidth: 48,
       collapsedItemContainerPaddingBlock: 12,
-      headingHeight: 36
+      headingHeight: 40
     ),
     small: TanreiNavigationDrawerSizeTokens(
       containerGap: 2,
@@ -6602,7 +6602,7 @@ private let cupertinoNavigationDrawerTokens = TanreiNavigationDrawerTokens(
       collapsedContainerWidth: 56,
       collapsedItemContainerWidth: 32,
       collapsedItemContainerPaddingBlock: 8,
-      headingHeight: 28
+      headingHeight: 32
     )
   ),
   hovered: TanreiNavigationDrawerStateTokens(

@@ -169,6 +169,22 @@ async function nearDefined(bound) {
 }
 
 /**
+ * Runs in the page: puts the view on the stage a reader looks at (`look`) and says how many stages answered it — `{
+ * title }`, the stage of the one figure whose title reads so, or a selector. A figure's id is its position on the page
+ * (lib/figure-id.ts), which moves whenever a figure is added above it; its title is what it shows.
+ */
+function lookAt(look) {
+  const stages = typeof look === 'string'
+    ? [...document.querySelectorAll(look)]
+    : [...document.querySelectorAll('[data-example]')]
+        .filter((figure) => figure.querySelector('[data-part="title"]')?.textContent.trim() === look.title)
+        .map((figure) => figure.querySelector('[data-example-stage]'))
+        .filter(Boolean);
+  if (stages.length === 1) stages[0].scrollIntoView({ block: 'start' });
+  return stages.length;
+}
+
+/**
  * Opens `url` with every element's module held back until `release()` is called. Resolves once the page has been
  * parsed and drawn without them and its faces are in.
  */
@@ -200,7 +216,8 @@ async function openHeld(context, url, system) {
 /**
  * Defines the tests: each of `cases` in each engine.
  * - `cases`: the pages, each `{ url, viewport, look?, system?, lists? }` — at `viewport`, in the design system a reader
- *   may choose (`system`), the figure a reader looks at when its modules arrive (`look`, read in Chromium) and the
+ *   may choose (`system`), the figure a reader looks at when its modules arrive (`look`, read in Chromium: `{ title }`, the
+ *   figure whose title reads so, or its stage's selector) and the
  *   lists of status tags it must read (`lists`: GRID, LEGEND).
  * - `known`: what is known to change its height once its elements are defined, and why, each `{ url?, width?, box,
  *   why }`: each is still read and reported, as a TODO rather than a failure, once every other assertion of its test
@@ -271,11 +288,12 @@ export function heldRoomTests({ cases, known: knownChanges = [] }) {
         });
 
         if (engine !== 'chromium' || !look) continue;
-        test(`${name}: a reader looking at ${look} when its modules arrive sees the page move by no more than ${BUDGET}`, LIMIT, async (t) => {
+        const looked = typeof look === 'string' ? look : `the figure «${look.title}»`;
+        test(`${name}: a reader looking at ${looked} when its modules arrive sees the page move by no more than ${BUDGET}`, LIMIT, async (t) => {
           const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone });
           try {
             const { page, release } = await openHeld(context, host.origin + url, system);
-            await page.evaluate((selector) => document.querySelector(selector).scrollIntoView({ block: 'start' }), look);
+            assert.equal(await page.evaluate(lookAt, look), 1, `${name}: not one stage is ${looked}, and this test would look at nothing`);
             await settlePage(page, { fonts: false });
             await page.evaluate(() => (window.__docsLayoutShifts.length = 0));
             release();
@@ -286,7 +304,7 @@ export function heldRoomTests({ cases, known: knownChanges = [] }) {
             const total = shifts.reduce((sum, { value }) => sum + value, 0);
             t.diagnostic(`layout shift ${total.toFixed(4)} in ${shifts.length} entr${shifts.length === 1 ? 'y' : 'ies'}`);
             const moved = shifts.map(({ value, sources }) => `${value.toFixed(4)}:\n      ${sources.join('\n      ') || '(no source named)'}`);
-            assert.ok(total <= BUDGET, `${name}, looking at ${look}: the page moves by ${total.toFixed(4)} when its modules arrive (at most ${BUDGET}):\n  ${moved.join('\n  ')}`);
+            assert.ok(total <= BUDGET, `${name}, looking at ${looked}: the page moves by ${total.toFixed(4)} when its modules arrive (at most ${BUDGET}):\n  ${moved.join('\n  ')}`);
           } finally {
             await context.close();
           }

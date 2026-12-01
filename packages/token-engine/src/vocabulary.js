@@ -142,6 +142,8 @@ function scaleNode(node, factor, id, type) {
     node.$value = null; // computed by resolveNumericTokens
   } else if (ext[DERIVE]?.fn === 'mul') ext[DERIVE] = { ...ext[DERIVE], by: ext[DERIVE].by * factor };
   // A padding that follows its box's height: the padding scales, and still gives up or takes half of what its box does.
+  // One held at a ceiling would stay at it, so the scale would move nothing.
+  else if (ext[DERIVE]?.fn === 'pad' && ext[DERIVE].max !== undefined) throw new SystemError(`${id}: cannot scale a padding held at a ceiling (${ext[DERIVE].max}) — give this member a value under "tokens"`);
   else if (ext[DERIVE]?.fn === 'pad') ext[DERIVE] = { ...ext[DERIVE], by: (ext[DERIVE].by ?? 1) * factor };
   else throw new SystemError(`${id}: cannot scale a fixed value — give this member a value under "tokens"`);
 }

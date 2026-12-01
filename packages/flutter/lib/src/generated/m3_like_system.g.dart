@@ -6757,7 +6757,7 @@ const TanreiSystem m3LikeSystem = TanreiSystem(
         collapsedContainerWidth: 80.0,
         collapsedItemContainerWidth: 56.0,
         collapsedItemContainerPaddingBlock: 0.0,
-        headingHeight: 36.0,
+        headingHeight: 40.0,
       ),
       small: TanreiNavigationDrawerSizeTokens(
         containerGap: 2.0,
@@ -6773,7 +6773,7 @@ const TanreiSystem m3LikeSystem = TanreiSystem(
         collapsedContainerWidth: 56.0,
         collapsedItemContainerWidth: 32.0,
         collapsedItemContainerPaddingBlock: 8.0,
-        headingHeight: 28.0,
+        headingHeight: 32.0,
       ),
     ),
     hovered: TanreiNavigationDrawerStateTokens(

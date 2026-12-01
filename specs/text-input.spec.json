@@ -1777,6 +1777,34 @@
         "value": "تقرير",
         "suffixText": ".pdf"
       }
+    },
+    {
+      "id": "stacked-small-control-height-32",
+      "props": {
+        "variant": "stacked",
+        "size": "small",
+        "label": "Search",
+        "value": "tokens"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "stacked-empty-control-height-32",
+      "props": {
+        "variant": "stacked",
+        "label": "Email"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "stacked-large-control-height-32",
+      "props": {
+        "variant": "stacked",
+        "size": "large",
+        "label": "Email",
+        "value": "ada@example.com"
+      },
+      "controlHeight": 32
     }
   ],
   "platforms": {

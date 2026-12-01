@@ -30,7 +30,7 @@ import { fixtureDocument, stageMarkup } from './fixture-documents';
 import { areaOf } from './stage-area';
 import type { Spec, SpecProp } from './repo';
 
-type Fixture = Spec['fixtures'][number] & { slots?: Record<string, string | string[]>; direction?: 'ltr' | 'rtl' };
+type Fixture = Spec['fixtures'][number] & { slots?: Record<string, string | string[]>; direction?: 'ltr' | 'rtl'; controlHeight?: number };
 type Value = string | boolean | number | null | undefined;
 
 export interface Size {
@@ -181,13 +181,14 @@ const shown = (value: unknown) => {
   return text.length > LONGEST ? `${text.slice(0, LONGEST).trimEnd()}…` : text;
 };
 
-/** The props of a fixture in the spec's order of props, and any the spec does not list after them. */
+/** The props of a fixture in the spec's order of props, and any the spec does not list after them; then its stage's direction and control height. */
 function factsOf(spec: Spec, fixture: Fixture): string[] {
   const order = spec.props.map((p) => p.name);
   return Object.entries(fixture.props)
     .sort(([a], [b]) => (order.indexOf(a) + 1 || order.length + 1) - (order.indexOf(b) + 1 || order.length + 1))
     .map(([name, value]) => `${name}: ${shown(value)}`)
-    .concat(fixture.direction ? [`direction: ${fixture.direction}`] : []);
+    .concat(fixture.direction ? [`direction: ${fixture.direction}`] : [])
+    .concat(fixture.controlHeight ? [`controlHeight: ${fixture.controlHeight}`] : []);
 }
 
 /** Props whose value is what the spec calls presenting the component. */

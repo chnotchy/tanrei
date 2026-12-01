@@ -4306,7 +4306,7 @@ test.describe('fixtures', () => {
     ['of several values', true],
   ] as const) {
     test(`every fixture ${which} is mounted and visible, with the floating label where its look has one, the text, the glyphs, the chosen values and — where it is open — the list, the rows and the status row the spec gives it, and with no row of a frame`, async ({ page }) => {
-      expect(spec.fixtures).toHaveLength(60);
+      expect(spec.fixtures).toHaveLength(63);
       const fixtures = spec.fixtures.filter((f) => (f.props.selection === 'multiple') === several);
       await mountFixtures(page, spec, { icons: true, fixtures });
       const flat = (items: FixtureItem[] = []): FixtureItem[] => items.flatMap((item) => (item.kind === 'option' ? [item] : flat(item.items)));
