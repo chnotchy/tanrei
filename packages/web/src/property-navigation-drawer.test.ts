@@ -31,6 +31,7 @@
 // The generator and its seeds are test/property-navigation-drawer/sequence.ts: a failure prints the seed, the page and
 // the steps taken, and `TANREI_PROPERTY_REPLAY` runs those steps again (take steps out of the list to shrink it).
 import { type Page, expect, test } from '@playwright/test';
+import { atRest } from '../test/at-rest.js';
 import { askForFrame, rewrite } from '../test/frame-asked.js';
 import { loadSpec, mountFixtures, resolveToken, tab } from '../test/harness.js';
 import { motionEnded } from '../test/motions.js';
@@ -701,8 +702,9 @@ async function act(page: Page, action: Action): Promise<boolean> {
       if (!point) return false;
       await page.mouse.move(point.x, point.y);
       await page.mouse.wheel(0, action.delta);
-      await askForFrame(page);
-      await askForFrame(page);
+      // Until the scroll the wheel set off stands still: WebKit on Linux takes one turn of the wheel over some frames, and
+      // the next step aims a press where a control stands now — a press aimed mid-scroll lands beside the control.
+      await atRest(page);
       await park(page);
       return true;
     }
@@ -719,8 +721,10 @@ async function act(page: Page, action: Action): Promise<boolean> {
       if (!point) return false;
       await page.mouse.move(point.x, point.y);
       await page.mouse.wheel(0, action.delta);
-      await askForFrame(page);
-      await askForFrame(page);
+      // Until the items, and the page they must not scroll (NVD-61), stand still, as after a wheel over the page.
+      // The drawer's own space (its part `content`), not a group's list of the same class.
+      await atRest(page.locator('#s').locator('.items[part~="content"]'));
+      await atRest(page);
       await park(page);
       return true;
     }
