@@ -12,6 +12,7 @@
 //   combobox          CMB-22: the same
 //   tooltip           TIP-9: it closes (toggle false; a tooltip's toggle carries no reason)
 import { type Page, expect, test } from '@playwright/test';
+import { askForFrame, rewrite } from '../test/frame-asked.js';
 import { loadSpec, mountFixtures } from '../test/harness.js';
 
 const OPTIONS = '<tanrei-option value="a">Alpha</tanrei-option><tanrei-option value="b">Beta</tanrei-option>';
@@ -86,6 +87,102 @@ for (const subject of SUBJECTS) {
       await openIt(page);
       await page.addStyleTag({ content: `#w { inline-size: 200px; }` });
       await expectClosed(page, subject.heard);
+    });
+  });
+}
+
+// An anchor that has not been drawn yet has not gone (POP-5, SEL-24, CMB-22): a surface written open inside a dialog the
+// page's markup writes open stands against an anchor with no box until the dialog is shown, and waits for it — then it
+// is placed beside it, above the dialog in the top layer. An anchor that goes once it has been drawn closes it as above.
+/** More options than the list shows at once, the chosen one last: the list scrolls it into view (SEL-25, CMB-23). */
+const MANY = Array.from({ length: 30 }, (_, n) => `<tanrei-option value="o${n}">Option ${n}</tanrei-option>`).join('');
+const UNDRAWN = [
+  { name: 'popover', ids: 'POP-5, POP-21', anchor: '#a', heard: 'close:anchor-hidden', chosen: null, markup: `<button id="a" type="button">Storage</button><tanrei-popover id="s" anchor="a" label="Storage" open><p>Used</p></tanrei-popover>` },
+  { name: 'select', ids: 'SEL-24, SEL-25, SEL-27', anchor: '#s', heard: 'toggle:anchor-hidden', chosen: 'Option 29', markup: `<tanrei-select id="s" label="Letter" value="o29" open>${MANY}</tanrei-select>` },
+  { name: 'combobox', ids: 'CMB-22, CMB-23', anchor: '#s', heard: 'toggle:anchor-hidden', chosen: 'Option 29', markup: `<tanrei-combobox id="s" label="Letter" value="o29" open>${MANY}</tanrei-combobox>` },
+] as const;
+
+/** The dialog the page's markup writes open, holding the subject: a document of its own, as a product's page writes it. */
+async function mountInDialog(page: Page, content: string) {
+  await page.setViewportSize({ width: 800, height: 600 });
+  await mountFixtures(page, loadSpec('dialog'), { icons: true, fixtures: [{ id: 'd', props: { open: true, headline: 'Letters' }, content }], reducedMotion: true });
+}
+
+/** The log of what the component says, from now on; a `close` is granted, as a product does. */
+const listen = (page: Page) =>
+  page.evaluate(() => {
+    const log: string[] = [];
+    (window as unknown as { log: string[] }).log = log;
+    const overlay = document.getElementById('s') as Overlay;
+    for (const type of ['close', 'toggle']) {
+      overlay.addEventListener(type, (event) => {
+        const detail = ((event as CustomEvent).detail ?? {}) as { reason?: string; open?: boolean };
+        log.push(`${type}:${detail.reason ?? detail.open}`);
+        if (type === 'close') overlay.open = false;
+      });
+    }
+  });
+
+const setOpen = (page: Page, selector: string, open: boolean) =>
+  rewrite(page.locator(selector), (el, value) => {
+    (el as Overlay).open = value;
+  }, open);
+
+/**
+ * The surface stands beside its anchor and is the topmost thing drawn there: what the window shows at the middle of its
+ * box is the component (its shadow root's surface), not the dialog it is in.
+ */
+async function expectBeside(page: Page, anchor: string, chosen: string | null) {
+  await expect.poll(() => shown(page)).toBe(true);
+  const placed = () =>
+    page.evaluate((selector) => {
+      const host = document.getElementById('s')!;
+      const surface = [...host.shadowRoot!.querySelectorAll<HTMLElement>('[popover]')].find((element) => element.matches(':popover-open'));
+      if (!surface) return null;
+      const [s, a] = [surface.getBoundingClientRect(), document.querySelector(selector)!.getBoundingClientRect()];
+      const hit = document.elementFromPoint(s.x + s.width / 2, s.y + s.height / 2);
+      // The component, or what it slots into its surface (a popover's content).
+      // On the side it took — below, or above where a long list has more room there — and off the anchor's edge.
+      const beside = surface.dataset.side === 'bottom' ? s.top >= a.bottom - 0.5 : surface.dataset.side === 'top' && s.bottom <= a.top + 0.5;
+      return { beside, topmost: !!hit && host.contains(hit) };
+    }, anchor);
+  await expect.poll(placed).toEqual({ beside: true, topmost: true });
+  if (!chosen) return;
+  // The whole of the chosen option is in view in the list's box that scrolls.
+  const revealed = () =>
+    page.evaluate((label) => {
+      const root = document.getElementById('s')!.shadowRoot!;
+      const scroll = root.querySelector('.scroll')!.getBoundingClientRect();
+      const row = [...root.querySelectorAll('.scroll .row')].find((each) => each.querySelector('.option-label')?.textContent?.trim() === label);
+      if (!row) return null;
+      const box = row.getBoundingClientRect();
+      return box.top >= scroll.top - 0.5 && box.bottom <= scroll.bottom + 0.5;
+    }, chosen);
+  await expect.poll(revealed).toBe(true);
+}
+
+for (const subject of UNDRAWN) {
+  test.describe(`${subject.name} in a dialog not shown yet`, () => {
+    test(`${subject.ids}: an anchor not drawn yet has not gone — written open in a dialog the page's markup writes open, the surface waits for the dialog and is then shown beside its anchor, above the dialog, a list with its chosen option in view; opened by the product while the dialog is closed, it waits again; once drawn, the anchor hidden with the dialog closes it once`, async ({ page }) => {
+      await mountInDialog(page, subject.markup);
+      await expect.poll(() => isOpen(page), 'still open: an anchor not drawn yet is not one that went').toBe(true);
+      await expectBeside(page, subject.anchor, subject.chosen);
+      await listen(page);
+      // Drawn, then hidden with its dialog: gone, once.
+      await setOpen(page, 'tanrei-dialog', false);
+      await expectClosed(page, subject.heard);
+      // Opened by the product while its anchor is not drawn: it waits, out of the top layer, and says nothing.
+      await page.evaluate(() => ((window as unknown as { log: string[] }).log.length = 0));
+      await setOpen(page, '#s', true);
+      // A second frame: a placement asked for by the opening has been made by then.
+      await askForFrame(page);
+      expect(await shown(page), 'waits out of the top layer').toBe(false);
+      expect(await log(page)).toEqual([]);
+      expect(await isOpen(page)).toBe(true);
+      // Its anchor drawn: placed and shown, and nothing said.
+      await setOpen(page, 'tanrei-dialog', true);
+      await expectBeside(page, subject.anchor, subject.chosen);
+      expect(await log(page)).toEqual([]);
     });
   });
 }

@@ -20,7 +20,8 @@ import { readTogether } from './read-phase.js';
 //                or moved back over the anchor where the room is less than the surface's least size; in the window's
 //                pixels, which an ancestor's CSS zoom makes smaller than the surface's own (`cssZoom()`)
 //   following    FollowController: placed again when the anchor moves, by events, frame by frame only while it moves
-//   the anchor   gone (removed, hidden, scrolled out of sight): the component is told, once
+//   the anchor   gone (removed, hidden, scrolled out of sight): the component is told, once; not drawn since the surface
+//                was shown (in a dialog not shown yet): it has not gone, and the surface waits for it out of the top layer
 //   the arrow    where it points, and the elevation drawn round the surface and its arrow as one shape
 //   motion       the one appearance (src/primitives/motion.ts, role anchored): from `sys.motion.appear.*`, grown from
 //                the middle of the edge that faces the anchor (from its own centre where `appear.origin` says so, or
@@ -83,6 +84,13 @@ export interface AnchoredSurfaceOptions {
   shade?: () => Element | null;
   /** The anchor has gone out of sight while the surface is shown: called once each time it goes. */
   gone: () => void;
+  /**
+   * POP-5: the surface, shown while its anchor has not been drawn since, waits for it out of the top layer (`true`), and
+   * is placed and shown beside it once the anchor is drawn and in sight (`false`). Nothing of it is drawn while it waits,
+   * so nothing a person does then is done to it — Escape, a press outside, focus leaving (a dialog that opens moves focus
+   * into itself) — and the component hears those from `false` on (`waiting` says which, for a surface shown now).
+   */
+  waiting?: (waiting: boolean) => void;
   /**
    * Whatever the component lays out by script for the width it has (a row of actions that stacks), in two halves: this
    * reads what it needs that the surface's limits do not change (the cascade), with the placement's other reads, and
@@ -186,10 +194,22 @@ function positionedIn(surface: HTMLElement, seen: HTMLElement): HTMLElement {
 type Read = () => Write | void;
 type Write = () => Read | void;
 /**
- * What a placement ends with, told whether it placed the surface: called in its last read (placed) or in the write that
- * found it could not place (not placed), and returning what it then writes.
+ * What a placement ends with, told whether it placed the surface: called in its last read (placed), in the write that
+ * found it could not place (not placed), or in the write that found its anchor not drawn since it was shown (`waiting`:
+ * POP-5, the surface waits for it), and returning what it then writes.
  */
-type Then = (placed: boolean) => (() => void) | void;
+type Then = (placed: boolean | 'waiting') => (() => void) | void;
+
+/**
+ * Whether an anchor in the page is drawn: it has a box (`display: none` on it or an ancestor — a dialog or a sheet not
+ * shown yet — leaves it none) and is not hidden (`visibility: hidden`, a closed `<details>`). Only an empty box is asked
+ * whether it is drawn at all: an anchor of some size reads nothing more for its box.
+ */
+function anchorDrawn(element: Element, box: DOMRect): boolean {
+  if (!element.isConnected) return false;
+  if (box.width === 0 && box.height === 0 && element.getClientRects().length === 0) return false;
+  return typeof element.checkVisibility !== 'function' || element.checkVisibility({ visibilityProperty: true });
+}
 
 /** What the first steps of a placement read and wrote, for the ones that measure the surface and place it. */
 interface Measuring {
@@ -251,6 +271,12 @@ export class AnchoredSurfaceController implements ReactiveController {
   private placedFor = '';
   private lastLayout = '';
   private wasGone = false;
+  /** Whether its anchor has been drawn since it was shown: until then it has not gone, and the surface waits for it (POP-5). */
+  private sighted = false;
+  /** Shown, and out of the top layer until its anchor is drawn (and in sight): it has been neither placed nor entered. */
+  private awaiting = false;
+  /** The entrance of the showing that waits, made with its first placement once it no longer does. */
+  private entrance: (() => void) | null = null;
   private cover = 0;
   /** The width it was last arranged for. */
   private arranged = Number.NaN;
@@ -276,6 +302,11 @@ export class AnchoredSurfaceController implements ReactiveController {
 
   hostDisconnected() {
     this.hide(false);
+  }
+
+  /** Whether the surface shown now waits for its anchor to be drawn (POP-5, `AnchoredSurfaceOptions.waiting`). */
+  get waiting(): boolean {
+    return this.awaiting;
   }
 
   private get inline(): boolean {
@@ -348,7 +379,13 @@ export class AnchoredSurfaceController implements ReactiveController {
    * Whether what the placement depends on changed since it was placed: reads alone, which FollowController makes in the
    * frame's read phase, after the frame's own style and layout (src/primitives/follow.ts says why).
    */
-  private readonly changed = (): boolean => this.shown && this.layout() !== this.lastLayout;
+  private readonly changed = (): boolean => this.shown && (this.awaiting && !this.sighted ? this.arrived() : this.layout() !== this.lastLayout);
+
+  /** While it waits for an anchor not drawn since it was shown (POP-5): whether the anchor is drawn now, or has left the page. */
+  private arrived(): boolean {
+    const anchor = this.options.anchor();
+    return !anchor?.isConnected || anchorDrawn(anchor, anchor.getBoundingClientRect());
+  }
 
   /** Something no event tells of changed what the placement depends on (the content, a prop): looked at in the next frame. */
   request() {
@@ -365,12 +402,15 @@ export class AnchoredSurfaceController implements ReactiveController {
     return this.appear.keep(during);
   }
 
-  /** Places the surface against its anchor now. Returns whether it could (it is shown, and there is an anchor in the page). */
+  /**
+   * Places the surface against its anchor now. Returns whether it could (it is shown, and there is an anchor in the page
+   * that has been drawn since: one that has not is waited for, POP-5).
+   */
   place(): boolean {
     let placed = false;
     stepNow(
       this.steps((done) => {
-        placed = done;
+        placed = done === true;
       }),
     );
     return placed;
@@ -406,8 +446,13 @@ export class AnchoredSurfaceController implements ReactiveController {
       // against it says nothing of the room beside it once it is drawn, and is not kept (`measured()`). Only an empty box
       // is asked whether it is drawn at all: an anchor of some size reads nothing more.
       const drawn = !!element && !!box && (box.width > 0 || box.height > 0 || element.getClientRects().length > 0);
+      // POP-5: an anchor in the page that has not been drawn since the surface was shown — in a dialog or a sheet not
+      // shown yet, under `display: none` — has not gone out of sight: the surface waits for it out of the top layer, and
+      // is placed and shown once it is drawn. Only from then on is it one that can go. (In place, nothing waits.)
+      const looking = !inline && !this.sighted && !!element && !!box && element.isConnected;
+      const unseen = looking && !anchorDrawn(element, box);
       // POP-5: the anchor removed, hidden or out of sight — told once each time it goes. (In place there is no window to leave.)
-      const gone = !element || !box || (!inline && anchorGone(element, box, { width: root.clientWidth, height: root.clientHeight }));
+      const gone = !unseen && (!element || !box || (!inline && anchorGone(element, box, { width: root.clientWidth, height: root.clientHeight })));
       // Placed in the window's pixels. Under an ancestor's zoom, which reaches the top layer, the surface's own pixels
       // are larger (`cssZoom()`): what is read from its style and its layout is turned into the window's (times
       // `zoom`), and what is written on it back into its own (`own()`), so that it stands at its anchor with every
@@ -424,6 +469,26 @@ export class AnchoredSurfaceController implements ReactiveController {
       const arranging = width === this.arranged ? undefined : this.options.arrange?.();
       const limit = (name: 'inline' | 'block', value: number) => surface.style.setProperty(`--_anchored-max-${name}`, own(Math.max(0, value)));
       return () => {
+        if (unseen && this.shown) {
+          // Waiting: out of the top layer (a surface put there before its dialog would stand below it), told of nothing.
+          if (surface.matches(':popover-open')) {
+            void this.appear.exit(true);
+            surface.hidePopover();
+          }
+          if (!this.awaiting) {
+            this.awaiting = true;
+            this.options.waiting?.(true);
+          }
+          then?.('waiting')?.();
+          return;
+        }
+        if (looking) this.sighted = true;
+        if (this.awaiting && this.shown && !gone) {
+          // Its anchor drawn at last, and in sight: into the top layer now — the newest there, above the dialog it is
+          // drawn in — to be measured and placed, and its entrance made with the placement's last write (`entrance`).
+          this.awaiting = false;
+          if (!inline && !surface.matches(':popover-open')) surface.showPopover();
+        }
         if (gone && !this.wasGone) {
           this.wasGone = true;
           this.options.gone();
@@ -548,9 +613,16 @@ export class AnchoredSurfaceController implements ReactiveController {
           return () => {
             const layout = this.layout();
             const after = then?.(true);
+            // The entrance of a showing that waited for its anchor, made with its first placement in the top layer — after
+            // the component hears that it is shown (what it scrolls into view in it is not put back by the placement).
+            const entrance = this.awaiting ? null : this.entrance;
+            if (entrance) this.entrance = null;
             return () => {
               this.lastLayout = layout;
               after?.();
+              if (!entrance || !this.shown) return;
+              this.options.waiting?.(false);
+              entrance();
             };
           };
         };
@@ -586,10 +658,15 @@ export class AnchoredSurfaceController implements ReactiveController {
     }
     this.shown = true;
     this.wasGone = false;
+    this.sighted = false;
+    this.awaiting = false;
+    this.entrance = null;
     this.arranged = Number.NaN;
     if (!leaving) this.side = null;
     const showing = ++this.showings;
     let shown = true;
+    // Whether it waited for its anchor (POP-5): taken out of the top layer then, it no longer goes on from an exit.
+    let waited = false;
     const steps = this.steps((placed) => {
       if (showing !== this.showings || !this.shown) return;
       if (!placed) {
@@ -597,18 +674,24 @@ export class AnchoredSurfaceController implements ReactiveController {
         shown = false;
         return () => this.hide(false);
       }
-      // With the last reads: it reads where what it follows is.
+      // With the last reads: it reads where what it follows is — and, waiting, hears its anchor drawn.
       this.following.start();
-      return () => {
+      const enter = () => {
         if (showing !== this.showings || !this.shown) return;
         // Drawn in place, or asked to be, it is whole at once.
         const whole = inline || instant;
         // Placed, it starts from the side it was placed on (its style was read for its size before it had one); a
         // surface still closing goes on from where it is. One drawn whole at once is drawn so by its entrance.
-        if (!leaving && !whole) this.appear.drawAtOnce();
+        if ((!leaving || waited) && !whole) this.appear.drawAtOnce();
         surface.classList.add('open');
         this.appear.enter(whole);
       };
+      if (placed === 'waiting') {
+        waited = true;
+        this.entrance = enter;
+        return;
+      }
+      return enter;
     });
     if (!together) {
       stepNow(steps);
@@ -631,6 +714,8 @@ export class AnchoredSurfaceController implements ReactiveController {
     this.following.stop();
     this.lastLayout = '';
     this.wasGone = false;
+    this.awaiting = false;
+    this.entrance = null;
     if (!surface || !motion) {
       this.shown = false;
       return;
