@@ -1,5 +1,5 @@
-// Scans of the hand-written sources: names the project retired (docs/governance/retired-terms.json), and work markers
-// that point somewhere instead of saying what is missing.
+// Scans of the hand-written sources: names the project retired (docs/governance/retired-terms.json), work markers
+// that point somewhere instead of saying what is missing, and the marks of backward-compatibility code.
 //
 // A scan reads what the repository publishes: the files git lists — tracked, or untracked and not ignored — less those
 // marked `export-ignore` (in .gitattributes or a checkout's own .git/info/attributes), which `git archive` leaves out
@@ -120,6 +120,59 @@ export function checkRetiredTerms(root = REPO_ROOT) {
       if (!t.pattern.test(text)) continue;
       const line = text.split('\n').findIndex((l) => t.pattern.test(l)) + 1;
       problems.push(`${rel}:${line}: "${t.term}" was retired on ${t.since} (${t.reason}) — now: ${t.replacedBy}`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * The marks of backward-compatibility code. During the 0.x prereleases nothing is kept for an old name or shape: no
+ * deprecated alias, shim or fallback (AGENTS.md); what is renamed or removed goes everywhere at once and the changeset
+ * says what broke. What is not a mark: a bare "legacy", which is the platforms' own word for what they still support
+ * (React Native's shadow props for the old architecture, CSS's legacy color syntax, axe's legacy mode); a bare "alias
+ * for", which is the token system's own word; "old name", which the tests use to prove an old name is gone; "for
+ * compatibility", which Unicode uses (compatibility decomposition).
+ */
+export const COMPAT_MARKS = [
+  { pattern: /@deprecated\b/i, what: 'a deprecation annotation' },
+  { pattern: /@available\([^)]*\bdeprecated\b/, what: 'a Swift deprecation' },
+  { pattern: /\bbackwards?[- ]compat/i, what: '"backward compatibility"' },
+  { pattern: /\b(kept|left|retained) (for|as) (a )?compat/i, what: '"kept for compatibility"' },
+  { pattern: /\b(alias|fallback|shim) for (the |an? )?(old|former|previous|renamed|retired|removed|deprecated)\b/i, what: 'an alias, fallback or shim for an old name' },
+];
+
+/**
+ * Lines that name the rule rather than break it, each with why. Only a line that matches `line` in that file is
+ * spared: compatibility code added beside it is still refused.
+ */
+export const COMPAT_ALLOWED = [
+  { file: 'packages/tools/src/readme.js', line: /no backward compatibility|backward compatibility is not kept/, reason: "writes the packages' prerelease note, which states that 0.x keeps no backward compatibility" },
+  { file: 'packages/tools/test/readme.test.js', line: /backward compatibility/, reason: 'tests that prerelease note' },
+  { file: 'packages/tools/src/scans.js', line: /./, reason: 'this check' },
+  { file: 'packages/tools/test/scans.test.js', line: /./, reason: "this check's tests" },
+];
+
+const COMPAT_SCOPE = (rel) => (rel.startsWith('packages/') && (CODE.test(rel) || rel.endsWith('.json'))) || (rel.startsWith('specs/') && rel.endsWith('.json'));
+
+/** Backward-compatibility code in the packages' code and the specs: one problem per marked line. */
+export function checkCompatCode(root = REPO_ROOT) {
+  const problems = [];
+  const src = sources(root, ['deprecated', 'compat', 'alias for', 'fallback for', 'shim for']);
+  for (const rel of src.files) {
+    if (!COMPAT_SCOPE(rel)) continue;
+    const spared = COMPAT_ALLOWED.filter((a) => a.file === rel);
+    src.text(rel).split('\n').forEach((line, i) => {
+      const mark = COMPAT_MARKS.find((m) => m.pattern.test(line));
+      if (!mark || spared.some((a) => a.line.test(line))) return;
+      problems.push(`${rel}:${i + 1}: ${mark.what} — during 0.x nothing is kept for an old name or shape: remove it, change every reader at once, and say in the changeset what broke`);
+    });
+  }
+  // An exception that spares nothing any more is removed: the list holds only what is still true.
+  if (root === REPO_ROOT && !STAGED) {
+    for (const a of COMPAT_ALLOWED) {
+      const file = path.join(root, a.file);
+      const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n') : [];
+      if (!lines.some((l) => a.line.test(l) && COMPAT_MARKS.some((m) => m.pattern.test(l)))) problems.push(`scans.js COMPAT_ALLOWED: ${a.file} spares no marked line any more — remove the entry`);
     }
   }
   return problems;
