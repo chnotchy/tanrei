@@ -859,6 +859,35 @@
       "slots": {
         "icon": "save"
       }
+    },
+    {
+      "id": "filled-small-control-height-32",
+      "props": {
+        "variant": "filled",
+        "size": "small",
+        "label": "Save",
+        "menuLabel": "More save options"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "filled-medium-control-height-32",
+      "props": {
+        "variant": "filled",
+        "label": "Save",
+        "menuLabel": "More save options"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "filled-large-control-height-32",
+      "props": {
+        "variant": "filled",
+        "size": "large",
+        "label": "Save",
+        "menuLabel": "More save options"
+      },
+      "controlHeight": 32
     }
   ],
   "platforms": {

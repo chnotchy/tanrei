@@ -418,6 +418,38 @@
         "failedLabel": "تعذر النسخ"
       },
       "direction": "rtl"
+    },
+    {
+      "id": "icon-small-control-height-32",
+      "props": {
+        "size": "small",
+        "text": "npm install @tanrei/web",
+        "label": "Copy",
+        "copiedLabel": "Copied",
+        "failedLabel": "Could not copy"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "icon-control-height-32",
+      "props": {
+        "text": "npm install @tanrei/web",
+        "label": "Copy",
+        "copiedLabel": "Copied",
+        "failedLabel": "Could not copy"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "icon-large-control-height-32",
+      "props": {
+        "size": "large",
+        "text": "npm install @tanrei/web",
+        "label": "Copy",
+        "copiedLabel": "Copied",
+        "failedLabel": "Could not copy"
+      },
+      "controlHeight": 32
     }
   ],
   "platforms": {

@@ -692,6 +692,104 @@
           }
         }
       ]
+    },
+    {
+      "id": "small-control-height-32",
+      "props": {
+        "selection": "single",
+        "value": "week",
+        "size": "small",
+        "label": "Range"
+      },
+      "items": [
+        {
+          "kind": "segment",
+          "props": {
+            "value": "day",
+            "label": "Day"
+          }
+        },
+        {
+          "kind": "segment",
+          "props": {
+            "value": "week",
+            "label": "Week"
+          }
+        },
+        {
+          "kind": "segment",
+          "props": {
+            "value": "month",
+            "label": "Month"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "single-control-height-32",
+      "props": {
+        "selection": "single",
+        "value": "week",
+        "label": "Range"
+      },
+      "items": [
+        {
+          "kind": "segment",
+          "props": {
+            "value": "day",
+            "label": "Day"
+          }
+        },
+        {
+          "kind": "segment",
+          "props": {
+            "value": "week",
+            "label": "Week"
+          }
+        },
+        {
+          "kind": "segment",
+          "props": {
+            "value": "month",
+            "label": "Month"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "large-control-height-32",
+      "props": {
+        "selection": "single",
+        "value": "week",
+        "size": "large",
+        "label": "Range"
+      },
+      "items": [
+        {
+          "kind": "segment",
+          "props": {
+            "value": "day",
+            "label": "Day"
+          }
+        },
+        {
+          "kind": "segment",
+          "props": {
+            "value": "week",
+            "label": "Week"
+          }
+        },
+        {
+          "kind": "segment",
+          "props": {
+            "value": "month",
+            "label": "Month"
+          }
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

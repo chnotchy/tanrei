@@ -6556,6 +6556,192 @@
           }
         }
       ]
+    },
+    {
+      "id": "standard-control-height-32",
+      "props": {
+        "open": true,
+        "value": "inbox",
+        "label": "Mail"
+      },
+      "items": [
+        {
+          "kind": "section",
+          "props": {
+            "title": "Mail"
+          },
+          "items": [
+            {
+              "kind": "destination",
+              "props": {
+                "value": "inbox",
+                "label": "Inbox",
+                "icon": "inbox",
+                "trailingText": "24"
+              }
+            },
+            {
+              "kind": "destination",
+              "props": {
+                "value": "sent",
+                "label": "Sent",
+                "icon": "send"
+              }
+            },
+            {
+              "kind": "destination",
+              "props": {
+                "value": "drafts",
+                "label": "Drafts",
+                "icon": "draft"
+              }
+            },
+            {
+              "kind": "destination",
+              "props": {
+                "value": "trash",
+                "label": "Trash",
+                "icon": "delete"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "section",
+          "props": {
+            "title": "Labels",
+            "divider": true
+          },
+          "items": [
+            {
+              "kind": "destination",
+              "props": {
+                "value": "family",
+                "label": "Family",
+                "icon": "label"
+              }
+            },
+            {
+              "kind": "destination",
+              "props": {
+                "value": "work",
+                "label": "Work",
+                "icon": "label",
+                "trailingText": "New"
+              }
+            }
+          ]
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "compact-control-height-32",
+      "props": {
+        "open": true,
+        "size": "small",
+        "value": "tree-view",
+        "label": "Workspace",
+        "chevron": "end"
+      },
+      "items": [
+        {
+          "kind": "destination",
+          "props": {
+            "value": "home",
+            "label": "Home",
+            "icon": "home"
+          }
+        },
+        {
+          "kind": "section",
+          "props": {
+            "title": "Projects"
+          },
+          "items": [
+            {
+              "kind": "group",
+              "props": {
+                "label": "Tanrei",
+                "icon": "folder",
+                "open": true
+              },
+              "items": [
+                {
+                  "kind": "destination",
+                  "props": {
+                    "value": "tokens",
+                    "label": "Tokens",
+                    "icon": "palette",
+                    "trailingText": "412"
+                  }
+                },
+                {
+                  "kind": "group",
+                  "props": {
+                    "label": "Components",
+                    "icon": "widgets",
+                    "open": true
+                  },
+                  "items": [
+                    {
+                      "kind": "destination",
+                      "props": {
+                        "value": "button",
+                        "label": "Button",
+                        "icon": "smart_button"
+                      }
+                    },
+                    {
+                      "kind": "destination",
+                      "props": {
+                        "value": "tree-view",
+                        "label": "Tree view",
+                        "icon": "account_tree"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "destination",
+                  "props": {
+                    "value": "archive",
+                    "label": "Archive",
+                    "icon": "inventory_2",
+                    "disabled": true
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "group",
+              "props": {
+                "label": "Website",
+                "icon": "language"
+              },
+              "items": [
+                {
+                  "kind": "destination",
+                  "props": {
+                    "value": "pages",
+                    "label": "Pages",
+                    "icon": "description"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "destination",
+          "props": {
+            "value": "settings",
+            "label": "Settings",
+            "icon": "settings"
+          }
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

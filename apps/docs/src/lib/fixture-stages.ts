@@ -8,6 +8,7 @@
 // actions — the code, its copy, the direction — are the frame's (lib/example.ts).
 import { RESIZE_EVENT, resizeHandle } from './resize-handle';
 import { CONTRAST_ATTR, LOOK_SHEET_EVENT, LOOK_SHEET_ID, THEME_ATTR } from './appearance';
+import { followPageContrast, pageContrast } from './control-height-scope';
 import { whenNear } from './example';
 import { SUBJECT_ATTR } from './omitted-elements';
 import { LEAST } from './stage-least';
@@ -499,6 +500,9 @@ function drawScheme(stage: StageScheme) {
   const contrast = document.documentElement.dataset.tanreiContrast;
   if (contrast) root.dataset.tanreiContrast = contrast;
   else delete root.dataset.tanreiContrast;
+  // A fixture drawn at a control height of its own declares the tokens again on its stage (lib/control-height-scope.ts):
+  // in the window's contrast, which is the page's.
+  for (const scoped of root.querySelectorAll<HTMLElement>('.stage[data-control-height]')) scoped.dataset.tanreiContrast = pageContrast(root);
 }
 
 /** A stage's scheme is held from the start, before its actions are drawn: a window's document is written in it. */
@@ -700,7 +704,11 @@ export function drawFixture(figure: HTMLElement) {
     const scale = Math.min(1, room(canvas) / Math.max(LEAST, area));
     canvas.style.setProperty(SCALE, scale < 1 ? String(scale) : '');
   }
-  canvas.prepend(document.importNode(template.content, true));
+  const drawn = document.importNode(template.content, true);
+  // A fixture drawn at a control height of its own is drawn in the page's contrast (lib/control-height-scope.ts).
+  const scoped = drawn.querySelector<HTMLElement>('.stage[data-control-height]');
+  if (scoped) followPageContrast(scoped);
+  canvas.prepend(drawn);
   canvas.removeAttribute('data-pending');
   const stage = canvas.querySelector<HTMLElement>(':scope > .stage');
   const handle = canvas.querySelector<HTMLElement>(':scope > [data-resize-handle]');

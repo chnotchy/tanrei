@@ -2134,7 +2134,7 @@ test.describe('accessibility', () => {
 test.describe('fixtures', () => {
   test('every fixture is mounted and visible, with its name, the value as text and as the swatch’s color, the floating label where its look floats one, and the picker button the spec gives it; it is as wide as its column and as tall as its box', async ({ page }) => {
     await mountFixtures(page, spec, { icons: true });
-    expect(spec.fixtures).toHaveLength(26);
+    expect(spec.fixtures).toHaveLength(29);
     for (const f of spec.fixtures) {
       await expect(host(page, f.id), f.id).toBeVisible();
       await expect(container(page, f.id), f.id).toBeVisible();

@@ -2,11 +2,12 @@
 title: الحجم والكثافة
 description: سلّم من خمسة ارتفاعات لأحجام عناصر التحكم، وأصغر حجم يُرسم به كل ما يُضغط، وحجم تمرّره الحاوية إلى ما تحمله.
 translationOf: foundations/size-and-density.mdx
-sourceHash: 0c15202bde8b986e755b2cf5d0a67cc68cf59d97
+sourceHash: f57fddb89189efd1af51ad625c405997052a67fa
 ---
 
 import DialHeights from '../../../../components/tokens/DialHeights.astro';
 import SystemValues from '../../../../components/tokens/SystemValues.astro';
+import ControlHeightExample from '../../../../components/visuals/ControlHeightExample.astro';
 
 ارتفاع عنصر التحكم أو الصف تحدّده ثلاث قيم. **ارتفاع عناصر التحكم** و**الحد الأدنى للهدف** يخصّان نظام التصميم كله: يضبط المنتج كلًّا منهما مرة واحدة، في طبقته. أما **الحجم** فيخصّ مكوّنًا واحدًا أو مجموعة منها: يكون الزر بالحجم small أو medium أو large حيث يوضع.
 
@@ -44,6 +45,55 @@ import SystemValues from '../../../../components/tokens/SystemValues.astro';
 ```
 
 على الويب، الارتفاعات تعابير CSS مبنية على أقراص الضبط، فضبط `--tanrei-dial-control-height` على العنصر الجذر يحرّك معًا كل الارتفاعات التي تتبعه، من دون بناء جديد. وفي أداة [Theme Studio](/ar/foundations/theme-studio/) يضم صف «الحجم» ارتفاع عناصر التحكم ووحدة الحجم والحد الأدنى للهدف.
+
+## واجهة كثيفة
+
+حين يُضبط ارتفاع عناصر التحكم على 32، ومعه الحد الأدنى للهدف، يُرسم بارتفاع 32 كل ما يقرأ درجة medium من السلّم: الزر وإجراءات الأيقونات في شريط الأدوات، ومربع حقل النص، وعنصر الاختيار، ومفتاح التبديل، وعلامات التبويب، وعناصر قائمة الخيارات ودرج التنقل، وصفوف القائمة. المثال أدناه مرسوم بهاتين القيمتين. اختر 36، قيمة النظام الافتراضي، للمقارنة: يبقى النص والألوان والزوايا كما هي، ولا يتغير إلا الارتفاعات والمساحة داخلها.
+
+<ControlHeightExample label="تطبيق بريد مرسوم بارتفاع واحد لعناصر التحكم" choice="ارتفاع عناصر التحكم">
+  <div class="docs-dense">
+    <tanrei-navigation-drawer open value="inbox" label="البريد">
+      <tanrei-navigation-drawer-section headline="صناديق البريد">
+        <tanrei-navigation-drawer-item value="inbox" label="الوارد" icon="inbox" trailing-text="12"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="drafts" label="المسودات" icon="draft"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="sent" label="المرسل" icon="send"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="archive" label="أرشفة" icon="archive"></tanrei-navigation-drawer-item>
+      </tanrei-navigation-drawer-section>
+    </tanrei-navigation-drawer>
+    <div class="docs-dense-main">
+      <div class="docs-dense-row">
+        <tanrei-toolbar label="إجراءات الرسالة">
+          <tanrei-button variant="text" label="أرشفة"><span slot="icon">archive</span></tanrei-button>
+          <tanrei-button variant="text" label="حذف"><span slot="icon">delete</span></tanrei-button>
+          <tanrei-button variant="text" label="تعليم كغير مقروءة"><span slot="icon">mark_email_unread</span></tanrei-button>
+        </tanrei-toolbar>
+        <tanrei-tabs variant="tonal" value="all" label="عرض">
+          <tanrei-tab value="all" label="الكل"></tanrei-tab>
+          <tanrei-tab value="unread" label="غير المقروءة"></tanrei-tab>
+          <tanrei-tab value="flagged" label="المميّزة بعلامة"></tanrei-tab>
+        </tanrei-tabs>
+      </div>
+      <div class="docs-dense-row">
+        <tanrei-text-field label="البحث في البريد" label-hidden placeholder="البحث في البريد"></tanrei-text-field>
+        <tanrei-select label="الترتيب" label-hidden value="newest">
+          <tanrei-option label="الأحدث أولًا" value="newest"></tanrei-option>
+          <tanrei-option label="الأقدم أولًا" value="oldest"></tanrei-option>
+        </tanrei-select>
+        <tanrei-switch label="غير المقروءة فقط"></tanrei-switch>
+        <tanrei-button variant="filled">تطبيق</tanrei-button>
+      </div>
+      <tanrei-menu inline open label="الرسالة">
+        <tanrei-menu-item label="رد" leading-icon="reply"></tanrei-menu-item>
+        <tanrei-menu-item label="إعادة توجيه" leading-icon="forward"></tanrei-menu-item>
+        <tanrei-menu-item label="نقل إلى مجلد" leading-icon="drive_file_move"></tanrei-menu-item>
+        <tanrei-menu-item label="حذف" leading-icon="delete" destructive></tanrei-menu-item>
+      </tanrei-menu>
+    </div>
+  </div>
+  <Fragment slot="caption">يضبط المثال `--tanrei-dial-control-height` و`--tanrei-sys-target-minimum` على مسرحه هو؛ أما في المنتج فتضبطهما طبقتك للمنتج كله.</Fragment>
+</ControlHeightExample>
+
+بعض العناصر تحتفظ عمدًا بارتفاع خاص بها: الوسم واختصار لوحة المفاتيح، إذ يتحدد حجمهما بنصهما؛ والرقاقة الصغيرة، وهي علامة تُرسم أصغر من الهدف؛ والأشرطة التي تؤطّر الصفحة، أي شريط التطبيق وشريط الأدوات المثبّت أو العائم، فارتفاعها ارتفاع الشريط لا ارتفاع عنصر تحكم.
 
 ## حجم يُضبط على حاوية
 

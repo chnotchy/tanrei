@@ -79,6 +79,14 @@ test('pad: by multiplies of on the 0.25px step, before what the box gave up or t
   assert.throws(() => pad('{x}'), /"pad" by must be a number of zero or more/);
 });
 
+test('a scaled size whose pad member has a ceiling is refused: the ceiling would keep the padding where it is', () => {
+  const capped = sources();
+  const block = capped['comp/button.tokens.json'].tanrei.comp.button.container['padding-block'].large;
+  block.$extensions[DERIVE] = { ...block.$extensions[DERIVE], max: '{tanrei.sys.space.space75}' };
+  assert.equal(tokenOf(resolveNumericTokens(capped, system()), 'tanrei.comp.button.container.padding-block.huge').$extensions[DERIVE].max, '{tanrei.sys.space.space75}', 'cloned unscaled, the ceiling goes with it');
+  assert.throws(() => resolveNumericTokens(capped, system({ scale: 1.5 })), /cannot scale a padding held at a ceiling/);
+});
+
 test('a layer that scales a pad token multiplies its by', () => {
   const tokens = { 'tanrei.comp.button.container.padding-block.large': { scale: 2 } };
   const docs = resolveNumericTokens(sources(), mergeLayers([{ id: 'acme', tokens }]));

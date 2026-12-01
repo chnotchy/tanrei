@@ -3742,6 +3742,145 @@
           }
         }
       ]
+    },
+    {
+      "id": "stacked-small-control-height-32",
+      "props": {
+        "variant": "stacked",
+        "size": "small",
+        "label": "City",
+        "value": "tokyo"
+      },
+      "items": [
+        {
+          "kind": "option",
+          "props": {
+            "label": "Kyoto",
+            "value": "kyoto"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Lisbon",
+            "value": "lisbon"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Nairobi",
+            "value": "nairobi"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Tokyo",
+            "value": "tokyo"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Toronto",
+            "value": "toronto"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "stacked-empty-control-height-32",
+      "props": {
+        "variant": "stacked",
+        "label": "City"
+      },
+      "items": [
+        {
+          "kind": "option",
+          "props": {
+            "label": "Kyoto",
+            "value": "kyoto"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Lisbon",
+            "value": "lisbon"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Nairobi",
+            "value": "nairobi"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Tokyo",
+            "value": "tokyo"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Toronto",
+            "value": "toronto"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "stacked-large-control-height-32",
+      "props": {
+        "variant": "stacked",
+        "size": "large",
+        "label": "City",
+        "value": "tokyo"
+      },
+      "items": [
+        {
+          "kind": "option",
+          "props": {
+            "label": "Kyoto",
+            "value": "kyoto"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Lisbon",
+            "value": "lisbon"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Nairobi",
+            "value": "nairobi"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Tokyo",
+            "value": "tokyo"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Toronto",
+            "value": "toronto"
+          }
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

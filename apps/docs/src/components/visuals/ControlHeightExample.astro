@@ -1,0 +1,100 @@
+---
+// A live example drawn at a control height the reader chooses (the Size and density page): the page's markup in the
+// one frame, its stage set to 32 or 36 by a row of tabs under it, as a product's layer sets `tanrei.dial.control.height`
+// and `tanrei.sys.target.minimum` for its whole system. On the web both are custom properties the heights are
+// expressions of; the stage sets them on itself and declares the token set again there (`data-tanrei-contrast`, in the
+// page's contrast: lib/control-height-scope.ts), so everything it holds is drawn from them, and nothing outside it is.
+// The stage starts at the first height, written in its markup, so it is drawn at it from the first frame.
+import Example from './Example.astro';
+
+interface Props {
+  /** The frame's title: words of the page's language. */
+  label: string;
+  /** The name of the row of tabs that chooses the height (a radio group): words of the page's language. */
+  choice: string;
+  /** The heights offered, in px, the first drawn at the start. */
+  heights?: number[];
+}
+const { label, choice, heights = [32, 36] } = Astro.props;
+const [start] = heights;
+const declared = (height: number) => `--tanrei-dial-control-height: ${height}px; --tanrei-sys-target-minimum: ${height}px`;
+---
+
+<Example
+  label={label}
+  data-control-height-example
+  stageClass="docs-control-height-stage"
+  stageAttributes={{ 'data-control-height': String(start), 'data-tanrei-contrast': '', style: declared(start) }}
+>
+  <slot />
+  <div slot="controls" data-part="attachment" class="docs-control-height-controls" data-example-controls data-example-pending data-pagefind-ignore>
+    {/* Tabs without panels: one choice, a radio group named by `choice`, each tab a radio named by its height; tonal,
+        without the track and small, as a playground's choices are. */}
+    <tanrei-tabs label={choice} variant="tonal" track="false" size="small" value={String(start)} data-control-height-choice>
+      {heights.map((height) => <tanrei-tab value={String(height)} label={`${height} px`} lang="en" translate="no" />)}
+    </tanrei-tabs>
+  </div>
+  {Astro.slots.has('caption') && <Fragment slot="caption"><slot name="caption" /></Fragment>}
+</Example>
+
+<script>
+  import '../../lib/control-height-example';
+</script>
+
+<style is:global>
+  /* The arrangement inside the stage, the docs' own: what a product lays out around its components. */
+  .docs-control-height-stage {
+    flex-direction: column;
+    align-items: stretch;
+    container-type: inline-size;
+  }
+  .docs-control-height-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tanrei-sys-space-space100);
+    padding: var(--tanrei-sys-space-space200);
+    /* The room of the row of tabs before it is defined: a small row's height, or the target it is pressed in. */
+    min-block-size: max(var(--tanrei-comp-tabs-container-height-small), var(--tanrei-sys-target-minimum));
+  }
+  .docs-control-height-controls :not(:defined) {
+    visibility: hidden;
+  }
+  .docs-dense {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--tanrei-sys-space-space200);
+    inline-size: 100%;
+  }
+  /* A standard drawer is as tall as its place: as tall as its items in a column, and as the column beside it in a row. */
+  .docs-dense > tanrei-navigation-drawer {
+    block-size: 14rem;
+  }
+  @container (min-inline-size: 40rem) {
+    .docs-dense {
+      grid-template-columns: 15rem minmax(0, 1fr);
+    }
+    .docs-dense > tanrei-navigation-drawer {
+      block-size: 18rem;
+    }
+  }
+  .docs-dense-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tanrei-sys-space-space200);
+    min-inline-size: 0;
+  }
+  .docs-dense-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tanrei-sys-space-space100);
+  }
+  .docs-dense-row > :is(tanrei-text-field, tanrei-select) {
+    flex: 1 1 10rem;
+    min-inline-size: 0;
+  }
+  .docs-dense-main > tanrei-menu {
+    align-self: start;
+  }
+</style>

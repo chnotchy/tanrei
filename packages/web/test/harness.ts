@@ -44,6 +44,11 @@ export interface Fixture {
   direction?: 'ltr' | 'rtl';
   /** The color role its stage is painted in (`surface-container-highest` for a filled card); left out, the stage's own surface. */
   surface?: string;
+  /**
+   * The control height its stage is drawn at, in px: the control height and the minimum target set to it on its stage
+   * (`stageMarkup`); left out, the system's own.
+   */
+  controlHeight?: number;
   /** The fixture of a member that is the same thing made by hand, one level down: `"<member>.<fixture id>"`. */
   twin?: string;
 }
@@ -2812,8 +2817,18 @@ export function stageMarkup(spec: Spec, f: Fixture, mark: string): string {
   const own = staging.tag?.(f) ?? spec.platforms.web.name;
   const element = staging.element ? staging.element(f, attrs) : `<${own} ${attrs}>${children}${slotsMarkup(spec, f.slots)}${content}</${own}>`;
   // The stage's color, where the fixture names a surface role for it: an ancestor of the component, as its direction is.
-  const surface = f.surface ? ` data-surface style="background: var(--tanrei-sys-color-${f.surface})"` : '';
-  return `<div class="stage" ${mark}${f.direction ? ` dir="${f.direction}"` : ''}${surface}>${staging.wrap ? staging.wrap(element, f) : element}</div>`;
+  // The stage's control height, where the fixture names one: the control height and the minimum target set on it, as a
+  // product's layer sets them. Custom properties that read them are resolved where they are declared, so the stage
+  // carries `data-tanrei-contrast` too, which declares the whole token set again on it (`:root, [data-tanrei-contrast]`,
+  // and a preset's scope the same way): every height, padding and floor inside it is resolved from its own values. With
+  // no value it is the standard contrast, the document's; a page of another contrast gives it the page's.
+  const style = [
+    f.surface ? `background: var(--tanrei-sys-color-${f.surface})` : '',
+    f.controlHeight ? `--tanrei-dial-control-height: ${f.controlHeight}px; --tanrei-sys-target-minimum: ${f.controlHeight}px` : '',
+  ].filter(Boolean);
+  const surface = f.surface ? ' data-surface' : '';
+  const height = f.controlHeight ? ` data-tanrei-contrast data-control-height="${f.controlHeight}"` : '';
+  return `<div class="stage" ${mark}${f.direction ? ` dir="${f.direction}"` : ''}${surface}${height}${style.length ? ` style="${style.join('; ')}"` : ''}>${staging.wrap ? staging.wrap(element, f) : element}</div>`;
 }
 
 /**
@@ -3456,6 +3471,26 @@ export async function resolveToken(page: Page, name: string, kind: 'length' | 'd
       const probe = document.createElement('div');
       probe.style.cssText = k === 'length' ? `position:absolute;visibility:hidden;width:var(${n})` : `transition-duration:var(${n})`;
       document.body.appendChild(probe);
+      const computed = getComputedStyle(probe);
+      const value = k === 'length' ? Number.parseFloat(computed.width) : Number.parseFloat(computed.transitionDuration) * 1000;
+      probe.remove();
+      return value;
+    },
+    [name, kind] as const,
+  );
+}
+
+/**
+ * A length or duration token's value where `within` is drawn, as `resolveToken` reads it on the root. A fixture drawn at
+ * a control height (`controlHeight`) sets the control height and the minimum target on its stage, and the tokens that
+ * read them resolve again there: read them in the stage, not on the root.
+ */
+export async function resolveTokenIn(within: Locator, name: string, kind: 'length' | 'duration' = 'length'): Promise<number> {
+  return within.evaluate(
+    (el, [n, k]) => {
+      const probe = document.createElement('div');
+      probe.style.cssText = k === 'length' ? `position:absolute;visibility:hidden;width:var(${n})` : `transition-duration:var(${n})`;
+      el.appendChild(probe);
       const computed = getComputedStyle(probe);
       const value = k === 'length' ? Number.parseFloat(computed.width) : Number.parseFloat(computed.transitionDuration) * 1000;
       probe.remove();

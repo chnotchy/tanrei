@@ -1454,6 +1454,52 @@
           }
         }
       ]
+    },
+    {
+      "id": "size-small-control-height-32",
+      "props": {
+        "label": "Search mail",
+        "placeholder": "Search mail",
+        "value": "inv",
+        "expanded": true,
+        "clearLabel": "Clear search",
+        "size": "small"
+      },
+      "items": [
+        {
+          "kind": "suggestion",
+          "props": {
+            "value": "invoices",
+            "headline": "invoices",
+            "leadingIcon": "history"
+          }
+        },
+        {
+          "kind": "suggestion",
+          "props": {
+            "value": "invoice template",
+            "headline": "invoice template",
+            "leadingIcon": "history"
+          }
+        },
+        {
+          "kind": "suggestion",
+          "props": {
+            "value": "folder:invoices",
+            "headline": "Invoices",
+            "supportingText": "Folder · 24 messages"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "bar-control-height-32",
+      "props": {
+        "label": "Search mail",
+        "placeholder": "Search mail"
+      },
+      "controlHeight": 32
     }
   ],
   "platforms": {

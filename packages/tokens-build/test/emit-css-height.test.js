@@ -26,6 +26,9 @@ const sources = {
       gap: { $value: px(6), $extensions: derive({ fn: 'mul', of: '{tanrei.sys.space.space75}', by: 1, round: '{tanrei.sys.space.space25}' }) },
       'fixed-padding': { $value: px(6), $extensions: derive({ fn: 'pad', of: '{tanrei.sys.space.space75}', height: '{tanrei.sys.target.minimum}' }) },
       'scaled-padding': { $value: px(9), $extensions: derive({ fn: 'pad', of: '{tanrei.sys.space.space75}', height: '{tanrei.comp.button.large-height}', by: 1.5 }) },
+      // Before the padding that reads it: the comparison below takes each token the first time it is read.
+      ceiling: { $value: px(8), $extensions: derive({ fn: 'mul', of: UNIT, by: 2 }) },
+      'capped-padding': { $value: px(8), $extensions: derive({ fn: 'pad', of: '{tanrei.sys.space.space75}', height: '{tanrei.comp.button.row-height}', max: '{tanrei.comp.button.ceiling}' }) },
     } } },
   },
 };
@@ -72,6 +75,11 @@ test('pad: written over the height and the height’s own expression unscaled, t
     'max(0px, round(nearest, calc(round(nearest, calc(var(--tanrei-sys-space-space75) * 1.5), 0.25px) + (var(--tanrei-comp-button-large-height) - round(nearest, calc(var(--tanrei-dial-size-unit) * 14), var(--tanrei-dial-size-unit))) / 2), 0.25px))',
     'a padding a layer scaled: of × by on the 0.25px step, then what its box gave up or took',
   );
+  assert.equal(
+    written('tanrei.comp.button.capped-padding'),
+    'min(var(--tanrei-comp-button-ceiling), max(0px, round(nearest, calc(var(--tanrei-sys-space-space75) + (var(--tanrei-comp-button-row-height) - var(--tanrei-sys-control-height-small)) / 2), 0.25px)))',
+    'a padding with a ceiling: the ceiling applied last, as the engine applies it',
+  );
 });
 
 /**
@@ -84,6 +92,7 @@ function evaluateCss(expression, read) {
     .replace(/round\(nearest, /g, 'R(')
     .replace(/calc\(/g, '(')
     .replace(/max\(/g, 'Math.max(')
+    .replace(/min\(/g, 'Math.min(')
     .replace(/pow\(/g, 'Math.pow(')
     .replace(/(\d+(?:\.\d+)?)px/g, '$1');
   // eslint-disable-next-line no-new-func
@@ -110,5 +119,5 @@ test('the written CSS gives the engine’s values, across floors and size units'
       }
     }
   }
-  assert.equal(compared, 5 * 5 * 9, 'nine derived tokens in each of 25 settings');
+  assert.equal(compared, 5 * 5 * 11, 'eleven derived tokens in each of 25 settings');
 });
