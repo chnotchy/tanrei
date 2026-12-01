@@ -10,12 +10,13 @@ const reported = new WeakMap<Element, Set<string>>();
  * guards the call with `DEBUG` (`if (DEBUG) report(…)`), so that a production bundle leaves out its message as well.
  */
 export function report(host: Element, id: string, message: string, { once = true, level = 'warn' }: { once?: boolean; level?: 'warn' | 'error' } = {}) {
-  if (!DEBUG) return;
-  const seen = reported.get(host) ?? new Set<string>();
-  // `once: false` is for a condition that can come back (a menu slot that becomes empty again): the caller reports
-  // each time it begins, never on every render.
-  if (once && seen.has(message)) return;
-  seen.add(message);
-  reported.set(host, seen);
-  console[level](`[tanrei] <${host.localName}>: ${message} (${id})`, host);
+  if (DEBUG) {
+    const seen = reported.get(host) ?? new Set<string>();
+    // `once: false` is for a condition that can come back (a menu slot that becomes empty again): the caller reports
+    // each time it begins, never on every render.
+    if (once && seen.has(message)) return;
+    seen.add(message);
+    reported.set(host, seen);
+    console[level](`[tanrei] <${host.localName}>: ${message} (${id})`, host);
+  }
 }

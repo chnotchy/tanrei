@@ -516,10 +516,12 @@ export class TanreiSkeleton extends TanreiLightElement {
       if (inSheet && !before) continue;
       this.linesWritten.set(placeholder, writeValues(placeholder, before ?? [], inSheet ? [] : linesValues(drawn)));
     }
-    if (!DEBUG) return;
-    // A skeleton that is still being parsed is read again when it is whole.
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => this.read(), { once: true });
-    else this.check(placeholders);
+    // What only a debug build reads and says: inside the guard, so that a production bundle leaves out all it uses.
+    if (DEBUG) {
+      // A skeleton that is still being parsed is read again when it is whole.
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => this.read(), { once: true });
+      else this.check(placeholders);
+    }
   }
 
   /** What a debug build says about a skeleton it still draws (SKL-25, SKL-26). */

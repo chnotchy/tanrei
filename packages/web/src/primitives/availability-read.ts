@@ -4,8 +4,8 @@ import { DEBUG } from './debug.js';
 
 // What AvailabilityController (availability.ts) reads in a debug build: the lists the active system's stylesheet
 // declares, the record of uses and the reports. A production build reads none of it, and a bundler leaves it out: the
-// controller reaches it only through `availabilityRead` (availability-debug.ts), which a browser bundler takes from
-// availability-debug.bundled.ts, where the constant that decides it is replaced and nothing here is used.
+// controller reads only under `DEBUG`, which a browser bundler replaces in the module's bundled form
+// (scripts/bundled-forms.js), so nothing here is used.
 
 /** What the active system does not ship: `component` or `component:variant`, space-separated, in one string. */
 export const UNAVAILABLE = '--tanrei-unavailable';

@@ -279,17 +279,19 @@ export class TanreiPageHeader extends TanreiLightElement {
     }
     // What was written here is not a change of the page's: the observer is not told.
     this.mutations?.takeRecords();
-    if (!DEBUG) return;
-    // A head that is still being parsed is read again when it is whole.
-    if (document.readyState === 'loading') {
-      if (!this.awaitingParse) document.addEventListener('DOMContentLoaded', () => ((this.awaitingParse = false), this.read()), { once: true });
-      this.awaitingParse = true;
-      return;
+    // What only a debug build reads and says: inside the guard, so that a production bundle leaves out all it uses.
+    if (DEBUG) {
+      // A head that is still being parsed is read again when it is whole.
+      if (document.readyState === 'loading') {
+        if (!this.awaitingParse) document.addEventListener('DOMContentLoaded', () => ((this.awaitingParse = false), this.read()), { once: true });
+        this.awaitingParse = true;
+        return;
+      }
+      if (!this.firstElementChild) return;
+      const title = this.querySelector(TITLE);
+      if (!title || !title.textContent?.trim()) report(this, 'PGH-24', 'the page header has no title: a head without a title names nothing; write the page’s heading (an h1) among its children');
+      else if (!title.matches(`${HEADINGS}, [role="heading"]`)) report(this, 'PGH-24', 'the title is not a heading: it is drawn as the title, and nothing exposes it as one; write it as the page’s heading element (h1 to h6)');
     }
-    if (!this.firstElementChild) return;
-    const title = this.querySelector(TITLE);
-    if (!title || !title.textContent?.trim()) report(this, 'PGH-24', 'the page header has no title: a head without a title names nothing; write the page’s heading (an h1) among its children');
-    else if (!title.matches(`${HEADINGS}, [role="heading"]`)) report(this, 'PGH-24', 'the title is not a heading: it is drawn as the title, and nothing exposes it as one; write it as the page’s heading element (h1 to h6)');
   }
 }
 

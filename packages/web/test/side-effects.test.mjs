@@ -16,6 +16,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { sourceSideEffectsPlugin } from '../scripts/source-side-effects.js';
+import { moduleOf } from '../scripts/bundled-forms.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DEFINE = /customElements\.define\(/g;
@@ -69,7 +70,10 @@ test('the list names built modules only, each with its source, and none that is 
   for (const entry of written) assert.ok(list.includes(entry), `${entry} is listed`);
   // What a product gets: the files under dist/, and style sheets wherever they are. The sources are not published.
   assert.deepEqual(list.filter((entry) => !entry.startsWith('./dist/') && entry !== '**/*.css'), [], 'name the built module, "./dist/<path>.js"');
-  const gone = list.filter((entry) => entry.startsWith('./dist/') && !written.has(entry) && !entry.includes('*')).filter((entry) => !fs.existsSync(path.join(root, 'src', `${entry.slice('./dist/'.length).replace(/\.js$/, '')}.ts`)));
+  // A bundled form's source is its module's (scripts/bundled-forms.js), and the build writes it.
+  const gone = list
+    .filter((entry) => entry.startsWith('./dist/') && !written.has(entry) && !entry.includes('*'))
+    .filter((entry) => !fs.existsSync(path.join(root, 'src', `${moduleOf(entry).slice('./dist/'.length).replace(/\.js$/, '')}.ts`)) || !fs.existsSync(path.join(root, entry)));
   assert.deepEqual(gone, []);
 });
 
