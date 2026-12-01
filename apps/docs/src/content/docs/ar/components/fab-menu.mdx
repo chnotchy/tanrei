@@ -59,7 +59,7 @@ import Example from '../../../../components/visuals/Example.astro';
 
     <script type="module">
       // تعيش قائمة FAB في طبقة m3-like: يسجّلها مدخل نظام من أنظمة m3-like مع سائر المكوّنات.
-      import '@tanrei/web/m3-like';
+      import '@tanrei/web-showcase/m3-like';
       const fabMenu = document.querySelector('tanrei-fab-menu');
       // زر التبديل يطلب الفتح أو الإغلاق؛ وأنت تضبط open.
       fabMenu.addEventListener('toggle', (e) => (fabMenu.open = e.detail.open));
@@ -73,7 +73,7 @@ import Example from '../../../../components/visuals/Example.astro';
   <TabItem label="React">
     ```tsx
     // تعيش قائمة FAB في طبقة m3-like: تجدها في مدخل m3-like، وفي /all.
-    import { FabMenu, FabMenuItem } from '@tanrei/react/m3-like';
+    import { FabMenu, FabMenuItem } from '@tanrei/react-showcase/m3-like';
 
     <FabMenu
       className="primary-action"

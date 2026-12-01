@@ -13,7 +13,7 @@ type Json = Record<string, any>;
 // One opt-in stylesheet per preset, each scoped to [data-tanrei-system="<id>"] (products import the one they use), and
 // the default system's under its own scope (lib/look-sheets.mjs): each figure is drawn in its system whatever the
 // page's look. Not the root's (core.css): the gallery does not show the root.
-import.meta.glob(['../../../../packages/web/src/generated/systems/*.css', '!../../../../packages/web/src/generated/systems/core.css'], { eager: true });
+import.meta.glob(['../../../../packages/web-showcase/src/generated/systems/*.css', '!../../../../packages/web-showcase/src/generated/systems/core.css'], { eager: true });
 import 'virtual:tanrei-docs/default-scope.css';
 const layers = import.meta.glob<Json>('../../../../tokens/systems/*.system.json', { eager: true, import: 'default' });
 const reports = import.meta.glob<Json>('../../../../tokens/generated/*/a11y-report.json', { eager: true, import: 'default' });

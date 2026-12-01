@@ -18,7 +18,7 @@ Tanrei 内置默认系统 `tanrei` 和两个预设：`m3-like` 和 `cupertino`�
 
    ```js
    import '@tanrei/web/tokens.css';
-   import '@tanrei/web/systems/m3-like.css';
+   import '@tanrei/web-showcase/systems/m3-like.css';
    ```
 
 2. 在 `<html>` 或页面的任意部分上设置属性：一个页面上可以同时存在多个系统。
@@ -30,14 +30,14 @@ Tanrei 内置默认系统 `tanrei` 和两个预设：`m3-like` 和 `cupertino`�
 3. 用预设的入口代替 `@tanrei/web` 来注册组件。它只注册该预设包含的组件。
 
    ```js
-   import '@tanrei/web/m3-like';
+   import '@tanrei/web-showcase/m3-like';
    ```
 
 4. 按照令牌使用的字体族名称加载它的字体，见下文。Tanrei 不附带字体文件：参见[字体](/zh-cn/getting-started/web/#字体)。
 
 </Steps>
 
-预设包含的内容列在它的组件清单 `@tanrei/web/systems/<id>.components.json` 中，编辑器和编码代理会读取它。在本站，在[组件列表](/zh-cn/components/)旁边或侧边栏顶部选择一个设计系统，列表就只显示该系统包含的组件。
+预设包含的内容列在它的组件清单 `@tanrei/web-showcase/systems/<id>.components.json` 中，编辑器和编码代理会读取它。在本站，在[组件列表](/zh-cn/components/)旁边或侧边栏顶部选择一个设计系统，列表就只显示该系统包含的组件。
 
 ## 预设一览
 

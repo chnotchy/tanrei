@@ -2,7 +2,7 @@
 //
 // `@tanrei/web` registers only the default system's components: a component another system ships — a layer left it
 // out of the default system, or it lives in a layer the default system does not descend from — comes only from that
-// system's entry (`@tanrei/web/<id>`), from `@tanrei/web/all`, or from its own module for a product that includes it in
+// system's entry (`@tanrei/web-showcase/<id>`), from `@tanrei/web/all`, or from its own module for a product that includes it in
 // its own layer. The site's pages define what they draw from the package's modules (lib/define-on-demand.ts), so
 // without this rule they would reach every component, as `@tanrei/web/all` does. They define one of those components
 // only where they show a system that has it on purpose:

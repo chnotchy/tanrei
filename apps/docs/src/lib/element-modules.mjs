@@ -9,8 +9,9 @@
 //
 // Beside the table it serves `outside`: each tag of a component the default system does not have, with that component,
 // the shipped systems that have it and what the default system uses instead — read from the components manifests the
-// package's entries are built from (`@tanrei/web/systems/<id>.components.json`). `@tanrei/web` registers no such
-// component, so the site defines one only where it shows a system that has it (lib/omitted-elements.ts).
+// entries are built from (`@tanrei/web/systems/<id>.components.json` for the default system,
+// `@tanrei/web-showcase/systems/<id>.components.json` for the others). `@tanrei/web` registers no such component, so
+// the site defines one only where it shows a system that has it (lib/omitted-elements.ts).
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -89,11 +90,17 @@ export function elementModulesSource(rows, outside = {}, system = DEFAULT_SYSTEM
   return [...lines, 'export const loaders = {', ...entries, '};', `export const modules = ${rows.length};`, `export const outside = ${JSON.stringify(outside)};`, `export const system = ${JSON.stringify(system)};`, ''].join('\n');
 }
 
-/** Each shipped system's components manifest, by id, as the installed `@tanrei/web` holds them (`systems/<id>.components.json`). */
+/**
+ * Each shipped system's components manifest, by id, as the installed packages hold them (`systems/<id>.components.json`):
+ * `@tanrei/web` the default system's, `@tanrei/web-showcase` every other's. The shipped systems are those the
+ * repository generates a manifest for (tokens/generated/<id>/components.json); `files` is where each was read.
+ */
 export function systemManifests(require = createRequire(import.meta.url)) {
-  const dir = path.dirname(require.resolve(`@tanrei/web/systems/${DEFAULT_SYSTEM}.components.json`));
-  const files = fs.readdirSync(dir).filter((file) => file.endsWith('.components.json')).sort();
-  return { dir, manifests: new Map(files.map((file) => [file.slice(0, -'.components.json'.length), JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'))])) };
+  const { packages } = JSON.parse(fs.readFileSync(CONFIG, 'utf8'));
+  const generated = new URL('../../../../tokens/generated/', import.meta.url);
+  const ids = fs.readdirSync(generated).filter((id) => fs.existsSync(new URL(`${id}/components.json`, generated))).sort();
+  const files = new Map(ids.map((id) => [id, require.resolve(`${packages.npmScope}/${id === DEFAULT_SYSTEM ? 'web' : 'web-showcase'}/systems/${id}.components.json`)]));
+  return { files, manifests: new Map([...files].map(([id, file]) => [id, JSON.parse(fs.readFileSync(file, 'utf8'))])) };
 }
 
 /**
@@ -149,8 +156,8 @@ export function elementModulesPlugin() {
       if (id === RESOLVED) {
         this.addWatchFile(manifest);
         const rows = elementModules(JSON.parse(fs.readFileSync(manifest, 'utf8')));
-        const { dir, manifests } = systemManifests();
-        for (const id of manifests.keys()) this.addWatchFile(path.join(dir, `${id}.components.json`));
+        const { files, manifests } = systemManifests();
+        for (const file of files.values()) this.addWatchFile(file);
         return elementModulesSource(rows, outsideTags(rows, manifests, DEFAULT_SYSTEM));
       }
       if (id === RESOLVED_NAMES) {

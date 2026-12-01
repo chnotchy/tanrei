@@ -63,7 +63,7 @@ A segmented button holds its segments the way each platform holds repeated child
   <TabItem label="React">
     ```tsx
     // The default system leaves the segmented button out: it is in the entries of m3-like and cupertino, and in /all.
-    import { Segment, SegmentedButton } from '@tanrei/react/m3-like';
+    import { Segment, SegmentedButton } from '@tanrei/react-showcase/m3-like';
 
     // detail is { value } for a single choice and { values } for several.
     <SegmentedButton label="Range" value={range} onChange={(e) => 'value' in e.detail && setRange(e.detail.value)}>
