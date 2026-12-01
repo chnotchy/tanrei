@@ -2,8 +2,8 @@
 // tokens" — with no preset-specific code. Expected values are READ FROM THE SYSTEM INSTANCE; a literal appears only
 // where a preset's value is pinned on purpose.
 import { act, fireEvent, render } from '@testing-library/react-native';
-import { cupertino } from '../../generated/systems/cupertino';
-import { m3Like } from '../../generated/systems/m3-like';
+import { cupertino } from '@tanrei/react-native-showcase/systems/cupertino';
+import { m3Like } from '@tanrei/react-native-showcase/systems/m3-like';
 import { tanrei } from '../../generated/systems/tanrei';
 import type { TanreiColorRole, TanreiPaint, TanreiSystem } from '../../generated/vocabulary';
 import { SHIPPED_SYSTEMS, byTestID, describeFixtureBaselines, describeSharedVocabulary, settleMotion, viewStyle } from '../../testing/harness';

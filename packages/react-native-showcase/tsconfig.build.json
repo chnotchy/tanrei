@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    // The build declares what a product resolves: the core package as installed (its built `lib/`), not its sources,
+    // which lie outside this package. The build runs after the core's (turbo's `^build`).
+    "paths": {}
+  },
+  "exclude": ["lib"]
+}
