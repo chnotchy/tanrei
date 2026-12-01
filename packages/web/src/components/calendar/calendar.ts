@@ -54,6 +54,7 @@ import {
   weekdayOf,
   WordsController,
 } from '../../primitives/index.js';
+import { ResizeWatch } from '../../primitives/resize-watch.js';
 import '../button/button.js';
 import { PROGRESS, styles } from './calendar.styles.js';
 import { TanreiElement } from '../../primitives/element.js';
@@ -391,6 +392,9 @@ export class TanreiCalendar extends TanreiElement {
   /** CAL-19: whether the focus the calendar is giving a cell now is keyboard focus; null where the platform says. */
   private nextRing: boolean | null = null;
   private scrollYearsAfter = false;
+  /** CAL-7: the year list was not laid out when it was to open scrolled, and is watched until it has a size. */
+  private yearsUnsized = false;
+  private readonly yearsSizes = new ResizeWatch(() => this.yearsSized());
   /**
    * The year list holds its years: while the year view is shown, and until it has faded out after it (CAL-6's
    * cross-fade). A calendar in its day view holds none of them — two hundred and one buttons, most of what a calendar
@@ -416,11 +420,15 @@ export class TanreiCalendar extends TanreiElement {
   override connectedCallback() {
     super.connectedCallback();
     this.scheduleMidnight();
+    // CAL-7: a year list that had no size when it was to open scrolled is watched again, as it was until disconnected.
+    const years = this.yearsUnsized && this.renderRoot?.querySelector('.years');
+    if (years) this.yearsSizes.watch(years);
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     clearTimeout(this.midnight);
+    this.yearsSizes.stop();
     // A scroll, a drag or a change in progress has nothing left to move: the days are at the displayed month's view.
     this.forgetScroll();
     this.dropDrag();
@@ -1451,13 +1459,35 @@ export class TanreiCalendar extends TanreiElement {
     if (button) this.chooseYear(Number(button.dataset.year), event.detail === 0);
   };
 
-  /** CAL-7: the displayed year's row is the third in view, or as near to it as the list's ends allow. */
+  /**
+   * CAL-7: the displayed year's row is the third in view, or as near to it as the list's ends allow. A list that is not
+   * laid out — the calendar drawn in a surface not shown yet: a modal picker that opens in the page's first frame, a
+   * closed dialog — has rows of no height to scroll by: it is scrolled once it has a size (`yearsSized`), before that
+   * frame is painted, and not left at its top for focus to scroll the year into view wherever it falls.
+   */
   private scrollYears() {
     const list = this.renderRoot.querySelector<HTMLElement>('.years');
     const first = list?.querySelector<HTMLElement>('.year');
     if (!list || !first) return;
+    const height = first.offsetHeight;
+    this.yearsUnsized = !height;
+    if (!height) {
+      this.yearsSizes.watch(list);
+      return;
+    }
+    this.yearsSizes.stop();
     const row = Math.floor((this.month.year - this.years[0]) / 3);
-    list.scrollTop = Math.max(0, (row - 2) * first.offsetHeight);
+    list.scrollTop = Math.max(0, (row - 2) * height);
+  }
+
+  /** CAL-7: the year list that was not laid out when the year view was shown has a size: it opens scrolled now. */
+  private yearsSized() {
+    if (!this.yearsUnsized) return;
+    if (this.view === 'year') this.scrollYears();
+    else {
+      this.yearsUnsized = false;
+      this.yearsSizes.stop();
+    }
   }
 
   /** The year list has faded out (its `visibility` is the last to change): the day view holds no year. */

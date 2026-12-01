@@ -474,6 +474,34 @@ test.describe('layout and drawing', () => {
     await toggle(page, 'b').click();
     await expect.poll(() => shown(page, 'b')).toBe('May 2027');
   });
+
+  test('CAL-7: a year view first drawn where it is not laid out — in a dialog not open yet — opens scrolled with the displayed year third in view once the dialog is shown, in the first frame drawn, and focus given to it there scrolls it no further', async ({ page }) => {
+    await mount(page, [f('y', { startView: 'year', value: '2026-09-17' })]);
+    // The same calendar, drawn in a closed dialog: its year list has no layout when the year view is shown.
+    const drawn = await page.evaluate(async () => {
+      const dialog = document.createElement('dialog');
+      const calendar = Object.assign(document.createElement('tanrei-calendar') as any, { startView: 'year', value: '2026-09-17', today: '2026-09-24', locale: 'en-US', yearViewLabel: 'Choose a year', previousMonthLabel: 'Previous month', nextMonthLabel: 'Next month', todayLabel: 'Today' });
+      dialog.append(calendar);
+      document.body.append(dialog);
+      await calendar.updateComplete;
+      const list = calendar.shadowRoot.querySelector('.years') as HTMLElement;
+      const row = (year: number) => {
+        const [cell, room] = [calendar.shadowRoot.querySelector(`.year[data-year="${year}"]`).getBoundingClientRect(), list.getBoundingClientRect()];
+        return Math.round((cell.top - room.top) / cell.height);
+      };
+      // Opened in a frame callback, focus given there as a modal picker gives it: what the frame paints is read in a
+      // callback of the frame after.
+      return new Promise<number>((resolve) =>
+        requestAnimationFrame(() => {
+          dialog.showModal();
+          calendar.focus();
+          requestAnimationFrame(() => resolve(row(2026)));
+        }),
+      );
+    });
+    expect(drawn, 'the displayed year’s row, counted from the first in view').toBe(2);
+    await expect.poll(() => focused(page)).toBe('year:2026');
+  });
 });
 
 test.describe('choosing', () => {
