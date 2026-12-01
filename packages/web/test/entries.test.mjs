@@ -1,6 +1,7 @@
 // Which entry registers which component. `@tanrei/web` registers the default system's components and no other, so a
-// product on it reaches only what its system ships; `@tanrei/web/<id>` registers what system <id> ships;
-// `@tanrei/web/all` every component; a component's own module, `@tanrei/web/components/<name>`, the component alone.
+// product on it reaches only what its system ships; `@tanrei/web/all` every component; a component's own module,
+// `@tanrei/web/components/<name>`, the component alone. Every other system's entry is the showcase package's
+// (`@tanrei/web-showcase/<id>`, packages/web-showcase/test/entries.test.mjs), and none is this package's.
 // The default system ships neither the FAB menu (it lives in the m3-like layer) nor the segmented button (it leaves it
 // out), so the main entry registers neither. esbuild is the judge: each entry is bundled as a product would import it,
 // and the bundle holds the modules it reaches and no other — an element is registered by the module that declares it
@@ -19,7 +20,7 @@ const config = JSON.parse(fs.readFileSync(path.join(root, '../../tanrei.config.j
 const DEFAULT_SYSTEM = config.namespace;
 const tag = (name) => `${config.web.tagPrefix}-${name}`;
 
-/** The file an export of the package names (`./all`, `./components/button`, `./m3-like`), or undefined. */
+/** The file an export of the package names (`./all`, `./components/button`), or undefined. */
 function exported(entry) {
   const pick = (value, star) => {
     const file = typeof value === 'string' ? value : value?.default;
@@ -38,7 +39,7 @@ function exported(entry) {
   return matches[0] && pick(matches[0].value, matches[0].star);
 }
 
-/** The export of this package a module specifier names: `@tanrei/web/m3-like` → `./m3-like`. */
+/** The export of this package a module specifier names: `@tanrei/web/all` → `./all`. */
 const exportOf = (specifier) => `.${specifier.slice(pkg.name.length)}`;
 
 /** A bundle of an entry, imported alone as a product imports it. */
@@ -99,22 +100,16 @@ test('`@tanrei/web` registers exactly the default system’s components: neither
   assert.ok(tags.has(tag('button')) && tags.has(tag('main-action-button')), 'the premise: it defines the default system’s components');
 });
 
-test('`@tanrei/web/<id>` registers exactly what system <id> ships, for every shipped system but the default, whose entry is `@tanrei/web`', async () => {
+test('no other system is this package’s: its entry, its tokens, its manifests and its theme colors are the showcase’s', () => {
   assert.equal(pkg.exports[`./${DEFAULT_SYSTEM}`], undefined, 'the default system’s entry is the main one');
   for (const id of systems.filter((each) => each !== DEFAULT_SYSTEM)) {
-    const entry = `./${id}`;
-    const file = exported(entry);
-    assert.equal(file, `./dist/${id}.js`, `${entry} is an export of the package`);
-    assert.equal(pkg.exports[entry].types, `./dist/${id}.d.ts`);
-    assert.ok(fs.existsSync(path.join(root, file)) && fs.existsSync(path.join(root, `dist/${id}.d.ts`)), `the build writes ${file} and its declarations`);
-    assert.ok(pkg.sideEffects.includes(`./dist/${id}.js`), `${file} is in sideEffects, so a bundler keeps what it registers`);
-    const { tags } = await reach(entry);
-    assert.deepEqual([...tags].sort(), [...shippedTags(manifestOf(id))].sort(), id);
+    assert.equal(exported(`./${id}`), undefined, `./${id} is not an export of the package`);
+    for (const file of [`${id}.js`, `${id}.d.ts`, `systems/${id}.css`, `systems/${id}.components.json`, `systems/${id}.theme-color.json`, `custom-elements/${id}.json`]) {
+      assert.ok(!fs.existsSync(path.join(root, 'dist', file)), `dist/${file} is not in the package`);
+    }
   }
-  const m3 = (await reach('./m3-like')).tags;
-  assert.ok(m3.has(tag('fab-menu')) && m3.has(tag('fab-menu-item')) && m3.has(tag('segmented-button')) && m3.has(tag('segment')));
-  const cupertino = (await reach('./cupertino')).tags;
-  assert.ok(cupertino.has(tag('segmented-button')) && !cupertino.has(tag('fab-menu')));
+  assert.ok(!Object.keys(pkg.exports).some((key) => key.startsWith('./systems/') && key.endsWith('.css')), 'no system’s stylesheet is exported');
+  assert.ok(!pkg.sideEffects.some((file) => systems.some((id) => id !== DEFAULT_SYSTEM && file === `./dist/${id}.js`)));
 });
 
 test('`@tanrei/web/all` registers every element of the package, and a component’s own module the component alone', async () => {
@@ -130,8 +125,8 @@ test('`@tanrei/web/all` registers every element of the package, and a component�
 // `themeColorMeta()` takes a system's theme colors: the surface of each scheme, as the design tools' resolved DTCG
 // (design/tokens/) has it. The resolved values themselves are not in the package (every web install would carry them):
 // design/tokens and `tanrei build`'s tokens output hold them.
-test('each system’s theme colors are in dist/systems/ and exported, each scheme’s surface; the resolved values are not shipped', () => {
-  for (const id of systems) {
+test('the default system’s theme colors are in dist/systems/ and exported, each scheme’s surface; the resolved values are not shipped', () => {
+  for (const id of [DEFAULT_SYSTEM]) {
     const file = exported(`./systems/${id}.theme-color.json`);
     assert.equal(file, `./dist/systems/${id}.theme-color.json`);
     const themeColor = JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
@@ -150,8 +145,8 @@ test('each system’s theme colors are in dist/systems/ and exported, each schem
 
 // What the manifest names is what a product can import: the module it names for an element is the one
 // custom-elements.json says declares it (and defines it when it is evaluated), and the entry it names reaches that module.
-test('each system’s components manifest is in dist/systems/, and the entries and modules it names register what it lists', async () => {
-  for (const id of systems) {
+test('the default system’s components manifest is in dist/systems/, and the entries and modules it names register what it lists', async () => {
+  for (const id of [DEFAULT_SYSTEM]) {
     const file = path.join(root, 'dist/systems', `${id}.components.json`);
     assert.ok(fs.existsSync(file), `the build copies ${id}'s manifest to dist/systems/`);
     assert.equal(exported(`./systems/${id}.components.json`), `./dist/systems/${id}.components.json`, 'and the package exports it');
@@ -163,7 +158,7 @@ test('each system’s components manifest is in dist/systems/, and the entries a
       const built = exported(entry);
       assert.ok(built && fs.existsSync(path.join(root, built)), `${id}: ${name}'s ${web.import} is an export of the package, built`);
       if (!web.tag) continue; // a class: its stylesheet is the export
-      assert.equal(web.import, id === DEFAULT_SYSTEM ? pkg.name : `${pkg.name}/${id}`, `${id}: ${name} is registered by the system’s entry`);
+      assert.equal(web.import, pkg.name, `${id}: ${name} is registered by the system’s entry`);
       const own = path.normalize(exported(exportOf(web.module)));
       assert.equal(own, path.join('dist', declaredIn.get(web.tag).replace(/^src\//, '').replace(/\.ts$/, '.js')), `${id}: ${web.module} is the module that declares <${web.tag}>`);
       assert.ok((await reach(entry)).modules.has(own), `${id}: ${web.import} reaches ${own}, which defines <${web.tag}>`);
@@ -171,7 +166,7 @@ test('each system’s components manifest is in dist/systems/, and the entries a
   }
 });
 
-test('a system’s components have one entry, `@tanrei/web/<id>`, and `all` is in sideEffects', () => {
+test('no entry under systems/ registers a system’s components, and `all` is in sideEffects', () => {
   assert.ok(!Object.keys(pkg.exports).some((key) => /^\.\/systems\/.*\.js$/.test(key)), 'no other entry registers a system’s components');
   assert.ok(pkg.sideEffects.includes('./dist/all.js'));
 });

@@ -672,7 +672,7 @@ test.describe('press, feedback, corners and focus style', () => {
 
   test('BTN-9 / BTN-10: the choices follow data-tanrei-system at runtime, and two systems on one page do not leak', async ({ page }) => {
     await mountFixtures(page, spec, { system: 'm3-like' });
-    await page.addStyleTag({ content: (await import('node:fs')).readFileSync(new URL('../../../dist/systems/cupertino.css', import.meta.url), 'utf8') });
+    await page.addStyleTag({ content: (await import('node:fs')).readFileSync(new URL('../../../../web-showcase/dist/systems/cupertino.css', import.meta.url), 'utf8') });
     await page.addStyleTag({ content: await acmeSystemCss() });
     const press = async (id: string) => {
       await page.locator(button(id)).hover();

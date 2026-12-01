@@ -368,7 +368,7 @@ test.describe('behavior: the box, and what it takes from the Field that frames i
   });
 
   test('CMB-2, CMB-63: the combobox holds no token of the box under its own name — its own family is what it alone draws, in the default system and in each preset', async () => {
-    const sheets = [fs.readFileSync(path.join(pkg, 'dist/tokens.css'), 'utf8'), ...SYSTEMS.filter((system): system is Exclude<(typeof SYSTEMS)[number], undefined> => system !== undefined).map((system) => fs.readFileSync(path.join(pkg, `dist/systems/${system}.css`), 'utf8'))];
+    const sheets = [fs.readFileSync(path.join(pkg, 'dist/tokens.css'), 'utf8'), ...SYSTEMS.filter((system): system is Exclude<(typeof SYSTEMS)[number], undefined> => system !== undefined).map((system) => fs.readFileSync(path.join(pkg, `../web-showcase/dist/systems/${system}.css`), 'utf8'))];
     // No copy to hold equal: what the combobox reads of the box is the one set every input box is drawn from.
     expect(inputBoxCopies(sheets, 'combobox')).toEqual([]);
     const mine = declared(sheets[0]!, 'combobox').map((name) => name.replace('--tanrei-comp-combobox-', ''));

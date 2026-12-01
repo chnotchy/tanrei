@@ -15,6 +15,8 @@ const NOTE = '<!-- Written by `pnpm generate` (packages/tools/src/readme.js) fro
 export const READMES = {
   'README.md': { kind: 'repository' },
   'packages/web/README.md': { kind: 'platform', platform: 'web' },
+  'packages/web-showcase/README.md': { kind: 'package' },
+  'packages/react-showcase/README.md': { kind: 'package' },
   'packages/cli/README.md': { kind: 'package' },
   'packages/mcp/README.md': { kind: 'package' },
   'packages/token-engine/README.md': { kind: 'package' },

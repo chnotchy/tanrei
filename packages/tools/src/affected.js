@@ -186,8 +186,14 @@ export function affected(changed, root = REPO) {
       canary = true;
       continue;
     }
-    if (file.startsWith('packages/react/')) {
+    if (file.startsWith('packages/react/') || file.startsWith('packages/react-showcase/')) {
       canary = true; // the React bindings' tests run on the first chromium shard, whatever it selects
+      continue;
+    }
+    // The presets' stylesheets and entries: the web's tests draw components under them (test/harness.ts), and which
+    // test reads which preset is not traced.
+    if (file.startsWith('packages/web-showcase/')) {
+      everything(file, 'the presets the web tests draw under, whose reach is not traced');
       continue;
     }
     let m = file.match(/^specs\/([a-z0-9-]+)\.spec\.json$/);

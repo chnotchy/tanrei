@@ -1,0 +1,62 @@
+{
+  "name": "@tanrei/web-showcase",
+  "version": "0.1.0-next.1",
+  "description": "Tanrei design system — the presets other than the default system, on the web: their stylesheets, components manifests and entries.",
+  "keywords": [
+    "design-system",
+    "design-tokens",
+    "web-components",
+    "custom-elements",
+    "css-custom-properties",
+    "theming",
+    "presets",
+    "tanrei"
+  ],
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chnotchy/tanrei.git",
+    "directory": "packages/web-showcase"
+  },
+  "homepage": "https://tanrei.chnotchy.com/getting-started/presets/",
+  "bugs": {
+    "url": "https://github.com/chnotchy/tanrei/issues"
+  },
+  "sideEffects": [
+    "./dist/*.js",
+    "**/*.css"
+  ],
+  "exports": {
+    "./cupertino": {
+      "types": "./dist/cupertino.d.ts",
+      "default": "./dist/cupertino.js"
+    },
+    "./m3-like": {
+      "types": "./dist/m3-like.d.ts",
+      "default": "./dist/m3-like.js"
+    },
+    "./systems/*.css": "./dist/systems/*.css",
+    "./systems/*.components.json": "./dist/systems/*.components.json",
+    "./systems/*.theme-color.json": "./dist/systems/*.theme-color.json",
+    "./custom-elements/*.json": "./dist/custom-elements/*.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "NOTICE"
+  ],
+  "scripts": {
+    "clean": "node ../tools/src/clean.js dist",
+    "build": "node ../tools/src/clean.js dist && node scripts/build.js",
+    "test": "node ../tools/src/run-node-tests.js \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@tanrei/web": "workspace:*"
+  },
+  "devDependencies": {
+    "@tanrei/tokens-build": "workspace:*",
+    "@tanrei/tools": "workspace:*",
+    "esbuild": "^0.28.2"
+  }
+}

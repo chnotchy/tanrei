@@ -26,7 +26,7 @@ import '@tanrei/web/shape.css';    // optional: corner smoothing on your own box
 Those specifiers are the package's `exports`, resolved by a bundler. A browser does not resolve a bare specifier in
 `<link href>` or `<script src>`: without a bundler, serve `node_modules/@tanrei/web/dist/` and reference the files
 by path — `dist/tokens.css`, `dist/icons.css`, `dist/text.css`, `dist/prose.css`, `dist/link.css`, `dist/table.css`, `dist/app-shell.css`, `dist/page-header.css`, `dist/shape.css`, `dist/callout.css`, `dist/empty-state.css`, `dist/menu.css`, `dist/menubar.css`, `dist/skeleton.css`, `dist/avatar.css`, `dist/keyboard-shortcut.css`, `dist/app-bar.css`, `dist/cloak.css`,
-`dist/systems/<id>.css`, and `dist/tanrei.bundle.js`, a self-contained ES module (Lit included) that registers every
+and `dist/tanrei.bundle.js`, a self-contained ES module (Lit included) that registers every
 element:
 
 ```html
@@ -34,19 +34,21 @@ element:
 <script type="module" src="/node_modules/@tanrei/web/dist/tanrei.bundle.js"></script>
 ```
 
-A preset (or a product's own layer, built with `tanrei build`) is one more stylesheet, scoped to
+A preset (in `@tanrei/web-showcase`, which depends on this package at the same version) or a product's own layer,
+built with `tanrei build`, is one more stylesheet, scoped to
 `[data-tanrei-system="<id>"]`. Put the attribute on `<html>` or on any subtree; several systems can live on one page.
 `data-tanrei-theme="light|dark"` and `data-tanrei-contrast="medium|high"` work the same way.
 
 ```js
-import '@tanrei/web/systems/m3-like.css';
+import '@tanrei/web-showcase/systems/m3-like.css';
 ```
 
 ```html
 <section data-tanrei-system="m3-like">…</section>
 ```
 
-What each shipped system ships is listed in `@tanrei/web/systems/<id>.components.json` (`tanrei` for the default): its
+What each shipped system ships is listed in its components manifest (`@tanrei/web/systems/tanrei.components.json` for
+the default, `@tanrei/web-showcase/systems/<id>.components.json` for a preset): its
 components, each with its element or class and the module that registers it, and those it does not have, with what to
 use instead. A tool that suggests a component reads that list.
 
@@ -155,7 +157,7 @@ Every use is recorded (`unavailableUses()`, below), and `setAvailabilityMode('er
 
 A component that lives in a layer is another matter: `<tanrei-fab-menu>` lives in the m3-like layer, and a system that
 does not descend from it (the default, cupertino) has none of its tokens. `@tanrei/web` does not register it; the
-entries of the m3-like systems do (`@tanrei/web/m3-like`). Its sheet names it in `--tanrei-unavailable-layer: "<component>=<layer> …"`, and an element
+entries of the m3-like systems do (`@tanrei/web-showcase/m3-like`). Its sheet names it in `--tanrei-unavailable-layer: "<component>=<layer> …"`, and an element
 used there warns once in a debug build that it lives in that layer, which the system does not extend. A product on
 another system takes it in its own layer with `"components": { "include": [{ "name": "fab-menu", "from": "m3-like" }] }`:
 its sheet then carries the FAB menu's tokens, valued with the product's own, and it imports the element's own module
@@ -4458,8 +4460,8 @@ the web). Forced colors: a `ButtonText` edge, since the shadow is dropped.
 ## `<tanrei-fab-menu>` and `<tanrei-fab-menu-item>`
 
 A floating action button that opens a short list of related actions, and turns into the list's close button while they
-show (`specs/fab-menu.spec.json`). It lives in the m3-like layer: `import '@tanrei/web/m3-like'` registers it,
-and its tokens are in m3-like's sheet (`@tanrei/web/systems/m3-like.css`) and in
+show (`specs/fab-menu.spec.json`). It lives in the m3-like layer: `import '@tanrei/web-showcase/m3-like'` registers it,
+and its tokens are in m3-like's sheet (`@tanrei/web-showcase/systems/m3-like.css`) and in
 the sheet of a product that includes it.
 
 ```html
@@ -9965,8 +9967,8 @@ What the frame holds follows the class without script: it inherits `--tanrei-app
 `@media (width >= token(comp.app-shell.breakpoint.expanded))` — and the build (`scripts/build.js`,
 `scripts/conditions.js`) writes each token's resolved value, in rem, in its place: in the conditions and in the two
 properties the element reads them back from, so its two `matchMedia` listeners and the layout cannot part. A shipped
-system that moves a width gets `dist/systems/<id>.app-shell.css` (`@tanrei/web/systems/<id>.app-shell.css`) written
-the same way; none of the three presets does. **A product layer that sets `sys.breakpoint.*` must have the stylesheet
+system that moves a width gets `@tanrei/web-showcase/systems/<id>.app-shell.css` written
+the same way (by that package's build, from the source this build leaves in `build/conditioned/`); none of the three presets does. **A product layer that sets `sys.breakpoint.*` must have the stylesheet
 written for it** (`writeConditions(source, declarations(layerCss, defaults))`); a debug build reports a frame whose
 stylesheet and tokens disagree. `<tanrei-page-header>`'s wide width is written the same way.
 

@@ -68,7 +68,8 @@
         "../tools/src/syntax.js"
       ],
       "outputs": [
-        "dist/**"
+        "dist/**",
+        "build/**"
       ]
     },
     "@tanrei/studio#build:app": {
@@ -105,14 +106,23 @@
     },
     "@tanrei/web#test:node": {
       "dependsOn": [
-        "build"
+        "build",
+        "@tanrei/web-showcase#build"
       ],
       "outputs": []
     },
     "@tanrei/web#test": {
       "dependsOn": [
         "build",
-        "test:node"
+        "test:node",
+        "@tanrei/web-showcase#build"
+      ],
+      "outputs": []
+    },
+    "@tanrei/react#test": {
+      "dependsOn": [
+        "build",
+        "@tanrei/react-showcase#build"
       ],
       "outputs": []
     },
