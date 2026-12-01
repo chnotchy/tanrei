@@ -3,48 +3,120 @@
 // focus goes by overriding `delegateFocus()`, never `focus()` itself, so no element can lose the keeping by writing its
 // own. Its own `blur()` gives a kept focus up: `super.blur()`, or `forgetKeptFocus()`. What a kept focus then does in
 // the engines is held by `src/primitives/kept-focus.test.ts`.
+//
+// The check is the lint rule `tanrei/kept-focus` (lint/kept-focus.js), run over src/ by `pnpm --filter @tanrei/web
+// lint`: read from the syntax, it sees an override however it is written (a method with or without `override`, a
+// field, a signature over several lines). Held here: the package passes it, and it refuses each way of losing the
+// keeping and passes the ways the package writes.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileOf, fixture, lintPackage, pkg } from './oxlint.js';
 
-const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
+/** Which of the rule's messages a diagnostic is: `focus`, `delegateFocus` or `blur`. */
+const kind = (message) => (message.startsWith('`focus()` is written once') ? 'focus' : message.includes('super.delegateFocus(options)') ? 'delegateFocus' : message.includes('super.blur()') ? 'blur' : message);
 
-const files = (dir) =>
-  fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === 'generated' ? [] : files(file);
-    return entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') ? [file] : [];
-  });
+/** Each diagnostic of `sources`, linted by the rule alone, as `<file>:<line> <kind>`. */
+const refused = (sources) => {
+  const { root, run } = fixture('kept-focus', sources);
+  const { diagnostics } = run();
+  return diagnostics.map((d) => `${fileOf(d, root)}:${d.labels[0].span.line} ${kind(d.message)}`).sort();
+};
 
-/** Each `[protected ]override <name>(…) {…}` of the package: where it is and its body, to the closing brace at its own indent. */
-function overrides(name) {
-  const found = [];
-  for (const file of files(src)) {
-    const lines = fs.readFileSync(file, 'utf8').split('\n');
-    lines.forEach((line, at) => {
-      const start = new RegExp(`^(\\s*)(?:protected |public )?override ${name}\\(.*\\{$`).exec(line);
-      if (!start) return;
-      const end = lines.findIndex((other, index) => index > at && other === `${start[1]}}`);
-      assert.ok(end > at, `${path.relative(src, file)}:${at + 1}: the end of ${name}() is not found`);
-      found.push({ where: `${path.relative(src, file).split(path.sep).join('/')}:${at + 1}`, body: lines.slice(at + 1, end).join('\n') });
-    });
-  }
-  return found;
-}
-
-test('focus() is written once, in the base: an element overrides delegateFocus() instead', () => {
-  assert.deepEqual(overrides('focus').map(({ where }) => where.replace(/:\d+$/, '')), ['primitives/element.ts']);
-  const delegating = overrides('delegateFocus');
-  assert.ok(delegating.length >= 15, `only ${delegating.length} delegateFocus() overrides found: the reading is broken`);
-  // An override that falls back to the host goes through the base's delegateFocus(), never HTMLElement's focus().
-  assert.deepEqual(delegating.filter(({ body }) => body.includes('super.focus(')).map(({ where }) => where), []);
+test('the package passes: focus() is written once, in the base, and every blur() gives up a kept focus', () => {
+  const { diagnostics } = lintPackage();
+  assert.deepEqual(
+    diagnostics.filter((d) => d.code === 'tanrei(kept-focus)').map((d) => `${d.filename}:${d.labels[0]?.span.line}: ${d.message}`),
+    [],
+  );
 });
 
-test('every blur() of the package gives up a focus kept until it has drawn', () => {
-  const all = overrides('blur');
-  assert.ok(all.length >= 8, `only ${all.length} blur() overrides found: the reading is broken`);
-  const keeping = all.filter(({ body }) => !body.includes('super.blur(') && !body.includes('forgetKeptFocus('));
-  assert.deepEqual(keeping.map(({ where }) => where), []);
+test('focus() written by an element is refused however it is written; the base alone writes it', () => {
+  const sources = {
+    'a/a.ts': `export class A extends TanreiElement {
+  override focus(options?: FocusOptions) {
+    super.focus(options);
+  }
+}
+export class B extends TanreiElement {
+  focus(
+    options?: FocusOptions,
+  ) {}
+}
+export class C extends TanreiElement {
+  override focus = () => {};
+}
+`,
+    // The base itself, as a component: only its own file may write focus().
+    'base/base.ts': fs.readFileSync(path.join(pkg, 'src/primitives/element.ts'), 'utf8'),
+  };
+  const found = refused(sources);
+  assert.deepEqual(found.filter((line) => line.startsWith('a/')), ['a/a.ts:12 focus', 'a/a.ts:2 focus', 'a/a.ts:7 focus']);
+  assert.ok(found.some((line) => line.startsWith('base/base.ts:') && line.endsWith(' focus')), `the base's focus() is seen outside its file: ${found}`);
+});
+
+test("a delegateFocus() that calls super.focus() is refused; one that focuses a part or the base's passes", () => {
+  assert.deepEqual(
+    refused({
+      'a/a.ts': `export class A extends TanreiElement {
+  protected override delegateFocus(options?: FocusOptions) {
+    if (this.control) this.control.focus(options);
+    else super.focus(options);
+  }
+}
+export class B extends TanreiElement {
+  protected override delegateFocus(options?: FocusOptions) {
+    (this.control ?? null)?.focus(options);
+  }
+}
+export class C extends TanreiElement {
+  protected override delegateFocus(options?: FocusOptions) {
+    if (!this.control) return super.delegateFocus(options);
+    this.control.focus(options);
+  }
+}
+`,
+    }),
+    ['a/a.ts:2 delegateFocus'],
+  );
+});
+
+test('a blur() that gives up neither way is refused; super.blur() or forgetKeptFocus() passes', () => {
+  assert.deepEqual(
+    refused({
+      'a/a.ts': `export class A extends TanreiElement {
+  override blur() {
+    this.control?.blur();
+  }
+}
+export class B extends TanreiElement {
+  override blur() {
+    this.control?.blur();
+    super.blur();
+  }
+}
+export class C extends TanreiElement {
+  override blur() {
+    this.forgetKeptFocus();
+    this.control?.blur();
+  }
+}
+`,
+    }),
+    ['a/a.ts:2 blur'],
+  );
+});
+
+test('a class that extends nothing is no element: its focus() and blur() are its own', () => {
+  assert.deepEqual(
+    refused({
+      'a/a.ts': `export class Tip {
+  focus(keyboard: boolean) {}
+  blur() {}
+}
+`,
+    }),
+    [],
+  );
 });

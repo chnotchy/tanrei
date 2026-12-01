@@ -2,7 +2,13 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": [],
   "categories": { "correctness": "off" },
-  "jsPlugins": ["./lint/layout-reads.js"],
-  "ignorePatterns": ["src/**/*.test.ts"],
-  "rules": { "tanrei/layout-reads": "error" }
+  "jsPlugins": ["./lint/tanrei.js"],
+  "ignorePatterns": ["src/**/*.test.ts", "src/**/test/**", "src/generated/**"],
+  "rules": {
+    "tanrei/element-base": "error",
+    "tanrei/flat-parent": "error",
+    "tanrei/kept-focus": "error",
+    "tanrei/layout-reads": "error",
+    "tanrei/timers": "error"
+  }
 }
