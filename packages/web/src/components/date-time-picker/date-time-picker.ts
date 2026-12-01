@@ -9,6 +9,7 @@ import {
   ActionPlacement,
   AppearController,
   AvailabilityController,
+  anchorDrawn,
   BUTTON_SIZES,
   BUTTON_VARIANTS,
   type ButtonSize,
@@ -581,6 +582,11 @@ export class TanreiDateTimePicker extends TanreiElement {
   private cfg!: Config;
   private session = false;
   private shown = false;
+  /**
+   * DTM-51: a docked picker open while its anchor has not been drawn since it opened (in a dialog not shown yet): it
+   * waits for it out of the top layer, and is shown beside it once it is drawn (`arrive()`).
+   */
+  private waiting = false;
   /** A modal picker is to open with the reads of the turn (`present()`), and has not yet. */
   private opening = false;
   private presenting = false;
@@ -2244,14 +2250,25 @@ export class TanreiDateTimePicker extends TanreiElement {
     sized: () => [this.surface, this.renderRoot?.querySelector('.body')],
     check: this.follow,
     changed: () => this.readLayout() !== this.lastLayout,
-    // DTM-51: the anchor of a docked picker is no longer drawn.
+    // DTM-51: the anchor of a docked picker is no longer drawn — or, waited for, is drawn at last.
     anchor: () => this.anchorElement,
     undrawn: () => this.requestClose('anchor-hidden'),
+    drawn: () => this.arrive(),
   });
 
   private stopFollowing() {
+    this.waiting = false;
     this.following.stop();
     this.lastLayout = '';
+  }
+
+  /** DTM-51: the anchor a docked picker waited for is drawn at last: shown beside it, and focus moves in (DTM-3). */
+  private arrive() {
+    if (!this.waiting) return;
+    this.waiting = false;
+    const surface = this.surface;
+    if (!surface || surface instanceof HTMLDialogElement || !this.open || this.shown || this.inline || !this.isConnected) return;
+    this.show(surface, null);
   }
 
   /** DTM-1: above the on-screen keyboard; DTM-9: the layout is decided again when the window changes. */
@@ -2422,6 +2439,23 @@ export class TanreiDateTimePicker extends TanreiElement {
       return;
     }
     if (!(surface instanceof HTMLDialogElement)) {
+      // DTM-51: an anchor in the page that has not been drawn since the picker opened — in a dialog or a sheet not shown
+      // yet, under `display: none` — has not gone out of sight. The picker waits for it out of the top layer (a surface
+      // put there before its dialog would stand below it), placed nowhere, taking no focus and hearing nothing, and is
+      // shown beside it once it is drawn (`arrive()`): the anchored surface's rule (POP-5), with its reads
+      // (`anchorDrawn()`, the follow loop's `start(true)`).
+      const anchor = this.anchorElement;
+      if (anchor?.isConnected && !anchorDrawn(anchor)) {
+        if (this.waiting) return;
+        // Still leaving from an earlier opening, it goes at once: it is drawn again from its anchor's side.
+        if (surface.matches(':popover-open')) {
+          surface.classList.remove('leaving', 'entering');
+          surface.hidePopover();
+        }
+        this.waiting = true;
+        this.following.start(true);
+        return;
+      }
       this.show(surface, null);
       return;
     }
@@ -2575,6 +2609,8 @@ export class TanreiDateTimePicker extends TanreiElement {
   /** DTM-4, DTM-35: out of the top layer (fading), the page given back, focus back where it was if it was inside. */
   private withdraw(restoreFocus = true) {
     const surface = this.surface;
+    // DTM-51: closed while it waits for its anchor, it has shown nothing: it waits no longer.
+    if (this.waiting) this.stopFollowing();
     if (!this.shown) return;
     this.shown = false;
     const active = deepActive();

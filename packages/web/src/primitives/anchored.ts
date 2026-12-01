@@ -1,6 +1,6 @@
 import { type CSSResult, type ReactiveController, type ReactiveControllerHost, unsafeCSS } from 'lit';
 import { type ShadowLayer, shadeOn, shadowLayers } from './arrow.js';
-import { FollowController } from './follow.js';
+import { FollowController, anchorDrawn } from './follow.js';
 import { deepActive } from './modal.js';
 import { AppearController, type AppearTiming, appearStyles } from './motion.js';
 import { type AnchoredArrow, type AnchoredPlace, type AnchoredPlacement, type AnchoredSide, ANCHORED_PLACEMENTS, type NamedSide, anchorGone, placeAnchored, usableLength, visibleViewport } from './placement.js';
@@ -199,17 +199,6 @@ type Write = () => Read | void;
  * POP-5, the surface waits for it), and returning what it then writes.
  */
 type Then = (placed: boolean | 'waiting') => (() => void) | void;
-
-/**
- * Whether an anchor in the page is drawn: it has a box (`display: none` on it or an ancestor — a dialog or a sheet not
- * shown yet — leaves it none) and is not hidden (`visibility: hidden`, a closed `<details>`). Only an empty box is asked
- * whether it is drawn at all: an anchor of some size reads nothing more for its box.
- */
-function anchorDrawn(element: Element, box: DOMRect): boolean {
-  if (!element.isConnected) return false;
-  if (box.width === 0 && box.height === 0 && element.getClientRects().length === 0) return false;
-  return typeof element.checkVisibility !== 'function' || element.checkVisibility({ visibilityProperty: true });
-}
 
 /** What the first steps of a placement read and wrote, for the ones that measure the surface and place it. */
 interface Measuring {
