@@ -394,7 +394,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
   /** @internal TBR-9: where the toolbar places one of its items (src/primitives/group-item.ts); null for anything else. */
   [GROUP_PLACE](child: Element): GroupPlace | null {
     if (!this.owns(child) || child.localName !== BUTTON) return null;
-    return this.places.get(child) ?? { variant: 'row', first: false, last: false, axis: this.axis, reachStart: null, reachEnd: null, choice: this.isChoice(child) };
+    return this.places.get(child) ?? this.unplaced(child);
   }
 
   // ── Lifecycle ──
@@ -760,7 +760,9 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
 
   /**
    * TBR-9: each item's hit area reaches toward a neighbour no further than the middle of the gap between their visible
-   * bounds (measured: a docked toolbar spreads its items), and as far as its target where it has none.
+   * bounds (measured: a docked toolbar spreads its items), and as far as its target where it has none. An item that is
+   * not in the line — hidden into the overflow menu (TBR-18), or by the product — holds no place in it: neither first
+   * nor last, reaching nowhere, until it is shown again.
    */
   private placeItems(shown: Unit[]) {
     const block = this.axis === 'block';
@@ -772,11 +774,19 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
       const a = laid[n].box;
       return Math.max(0, block ? b.top - a.bottom : rtl ? a.left - b.right : b.left - a.right);
     });
+    const placed = new Set<Element>();
+    const put = (element: Element, place: GroupPlace) => {
+      placed.add(element);
+      const was = this.places.get(element);
+      if (was && JSON.stringify(was) === JSON.stringify(place)) return;
+      this.places.set(element, place);
+      (element as Item)[GROUP_ITEM]?.set(place);
+    };
     laid.forEach(({ element, overflow }, n) => {
       // The overflow button is the toolbar's own Button, no item of the product's: its caps are written on it here.
       if (overflow) return this.capOverflow(element as HTMLElement, n > 0 ? hundredths(gaps[n - 1] / 2) : null, n < laid.length - 1 ? hundredths(gaps[n] / 2) : null);
       if (element.localName !== BUTTON || !this.owns(element)) return;
-      const place: GroupPlace = {
+      put(element, {
         variant: 'row',
         first: n === 0,
         last: n === laid.length - 1,
@@ -784,13 +794,18 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
         reachStart: n > 0 ? hundredths(gaps[n - 1] / 2) : null,
         reachEnd: n < laid.length - 1 ? hundredths(gaps[n] / 2) : null,
         choice: this.isChoice(element),
-      };
-      const was = this.places.get(element);
-      if (was && JSON.stringify(was) === JSON.stringify(place)) return;
-      this.places.set(element, place);
-      (element as Item)[GROUP_ITEM]?.set(place);
+      });
     });
-    for (const element of [...this.places.keys()]) if (!this.owns(element)) this.places.delete(element);
+    for (const element of [...this.places.keys()]) {
+      if (!this.owns(element)) this.places.delete(element);
+      // Placed in a line that has since left it out: the place it had there is taken back.
+      else if (!placed.has(element)) put(element, this.unplaced(element));
+    }
+  }
+
+  /** The place of an item that is not in the line: a row's item, neither first nor last, reaching nowhere. */
+  private unplaced(child: Element): GroupPlace {
+    return { variant: 'row', first: false, last: false, axis: this.axis, reachStart: null, reachEnd: null, choice: this.isChoice(child) };
   }
 
   /**
