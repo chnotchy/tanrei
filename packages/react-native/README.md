@@ -123,7 +123,8 @@ weights in hundreds: `toFontWeight` rounds the sum to the nearest hundred and ne
 The shipped presets re-value these roles from their sources and ADD the ones the core lacks (`m3-like`:
 `displayLarge`, `displaySmall`; `cupertino`: `bodyCallout`, `bodySubhead`, `captionSmall`) — optional keys of
 `TanreiTypescale`, readable under any system through `m3LikeSteps.typescale.displayLarge(system)` /
-`cupertinoSteps.typescale.bodyCallout(system)`. `TanreiTypescaleRole` is every key of `TanreiTypescale` but `emphasis`.
+`cupertinoSteps.typescale.bodyCallout(system)` (each exported by its system's module in `@tanrei/react-native-showcase`,
+not by this package). `TanreiTypescaleRole` is every key of `TanreiTypescale` but `emphasis`.
 
 ### Icons
 
