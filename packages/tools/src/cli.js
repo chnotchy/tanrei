@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { GENERATED_MANIFEST, checkParity, generatedFilesOnDisk, layerProblems, validateAvailability, validatePackages, validateSpecs } from './checks.js';
-import { CONFIG, PLATFORMS, REPO_ROOT } from './conventions.js';
+import { CONFIG, PLATFORMS, REPO_ROOT, STAGED } from './conventions.js';
+import { lowerBudget, proseBudgetProblems } from './prose-budget.js';
 import { GENERATORS, regenerate } from './drift.js';
 import { citationFiles, writeCitation } from './citation.js';
 import { checkRetiredTerms, checkWorkMarkers } from './scans.js';
@@ -31,6 +32,7 @@ function validate() {
     report('no retired names', checkRetiredTerms()),
     report('work markers say what is missing', checkWorkMarkers()),
     report('the English word pack has a word for every key', wordPackProblems()),
+    report('prose within its budget (packages/tools/prose-budget.json)', proseBudgetProblems({ root: REPO_ROOT, staged: STAGED })),
   ];
   return results.every(Boolean);
 }
@@ -168,7 +170,17 @@ function syntax() {
   const { files, problems } = syntaxProblems(dist, year);
   return report(`web dist parses as ES${year} (${files} files)`, problems.map((problem) => `packages/web/dist/${problem} — write it in ES${year}, or have the build lower it`));
 }
-const commands = { validate, status, parity, drift, parts, syntax, 'sync-versions': syncVersions };
+/**
+ * `prose-budget` checks the files of instructions and notes against their budget (prose-budget.js); `--lower` takes
+ * each budget down to its file's size, and never raises one.
+ */
+function proseBudget() {
+  if (!process.argv.includes('--lower')) return report('prose within its budget (packages/tools/prose-budget.json)', proseBudgetProblems({ root: REPO_ROOT }));
+  const changed = lowerBudget(REPO_ROOT);
+  console.log(changed.length ? `✔ prose budget lowered:\n${changed.map((line) => `  - ${line}`).join('\n')}` : '✔ prose budget: nothing to lower');
+  return true;
+}
+const commands = { validate, 'prose-budget': proseBudget, status, parity, drift, parts, syntax, 'sync-versions': syncVersions };
 const command = commands[process.argv[2]];
 if (!command) {
   console.error(`usage: tanrei <${Object.keys(commands).join('|')}>\nplatforms: ${CONFIG.platforms.map((p) => PLATFORMS[p].label).join(', ')}`);
