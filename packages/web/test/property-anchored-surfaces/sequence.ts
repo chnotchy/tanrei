@@ -1,13 +1,10 @@
 // The seeded generator of src/property-anchored-surfaces.test.ts: a sequence's page and the actions a person, a
 // product's script or the window take on it, drawn from one seed, so that a failing sequence runs again as it ran.
-//
-//   TANREI_PROPERTY_SEED=<n>      the base seed (a number; a fixed one by default, so that CI runs the same sequences)
-//   TANREI_PROPERTY_RUNS=<n>      how many sequences (30 by default), the components taken in turn
-//   TANREI_PROPERTY_STEPS=<n>     how many steps a sequence takes (12 by default)
-//   TANREI_PROPERTY_REPLAY=<json> one sequence exactly as a failure printed it — `{ "page": …, "steps": [ … ] }` —
-//                                 in place of the generated ones; take steps out of its list to shrink it
-//   TANREI_PROPERTY_TRACE=1       print each sequence's steps, what each emitted and what the page showed after it
-//                                 (the same text is attached to every result as `steps`)
+// The seed, the number of runs and steps, a replay and a trace are the knobs every property test shares
+// (test/property/seeded.ts); here `TANREI_PROPERTY_RUNS` takes the components in turn.
+import { pick, replayed, weighted } from '../property/seeded.js';
+
+export { BASE_SEED, RUNS, STEPS, random, sequenceSeed } from '../property/seeded.js';
 
 /** The components whose surface stands against an anchor. */
 export const COMPONENTS = ['popover', 'menu', 'select', 'combobox', 'date-time-picker'] as const;
@@ -63,32 +60,7 @@ export const WINDOWS = [
   { width: 1280, height: 520 },
 ] as const;
 
-/** mulberry32: a small generator of 32-bit state, the same numbers in every engine and on every machine. */
-export function random(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** The seed of sequence `index` under the base seed `base`. */
-export const sequenceSeed = (base: number, index: number): number => (Math.imul(base ^ 0x9e3779b9, 2654435761) + Math.imul(index + 1, 0x85ebca6b)) >>> 0;
-
-const int = (env: string | undefined, fallback: number) => {
-  const n = Number(env);
-  return env !== undefined && env !== '' && Number.isInteger(n) ? n : fallback;
-};
-
-export const BASE_SEED = int(process.env.TANREI_PROPERTY_SEED, 20261201);
-export const RUNS = int(process.env.TANREI_PROPERTY_RUNS, 30);
-export const STEPS = int(process.env.TANREI_PROPERTY_STEPS, 12);
-export const REPLAY: { page: PageConfig; steps: Action[] } | undefined = process.env.TANREI_PROPERTY_REPLAY ? JSON.parse(process.env.TANREI_PROPERTY_REPLAY) : undefined;
-
-const pick = <T>(rng: () => number, list: readonly T[]): T => list[Math.floor(rng() * list.length)]!;
+export const REPLAY = replayed<PageConfig, Action>();
 
 /** The page of sequence `index`: its component in turn, the rest drawn from its seed. */
 export function pageConfig(index: number, rng: () => number): PageConfig {
@@ -139,11 +111,5 @@ export function nextAction(rng: () => number, component: Component, container: P
   if (!now.hidden) add(1.5, () => ({ kind: 'scroll', to: now.scrolledOut ? pick(rng, ['top', 'near'] as const) : pick(rng, ['top', 'near', 'out'] as const) }));
   if (now.hidden) add(4, () => ({ kind: 'show' }));
   else if (!now.scrolledOut) add(1.5, () => ({ kind: 'hide', how: container === 'dialog' ? 'close' : pick(rng, ['hidden', 'visibility'] as const) }));
-  const total = choices.reduce((sum, [weight]) => sum + weight, 0);
-  let at = rng() * total;
-  for (const [weight, make] of choices) {
-    at -= weight;
-    if (at < 0) return make();
-  }
-  return choices[choices.length - 1]![1]();
+  return weighted(rng, choices);
 }
