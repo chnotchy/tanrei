@@ -16,6 +16,7 @@
     "generate": "turbo run generate && node packages/tools/src/glyphs.js && node packages/tokens-build/src/components-catalog.js && node packages/react/scripts/entries.js && node packages/tools/src/npm-metadata.js && node scripts/generate-fixtures.mjs",
     "drift": "node packages/tools/src/cli.js drift",
     "status": "node packages/tools/src/cli.js status",
+    "feature-map": "node packages/tools/src/cli.js feature-map",
     "brand:pull": "node scripts/brand-pull.mjs",
     "check": "pnpm validate && pnpm generate && pnpm drift && node scripts/check-format.mjs && pnpm build && pnpm test",
     "docs:dev": "pnpm --filter @tanrei/docs dev",
