@@ -1243,6 +1243,37 @@ test.describe('inline, groups, separators and the overflow menu', () => {
     await expect(overflowButton(page, 'inline-overflow')).toBeHidden();
   });
 
+  test('TBR-18, TBR-9: an item hidden into the overflow menu holds no place in the line — neither its first nor its last item — and one shown again is placed where it stands; the overflow button, not an item, ends a line it is in', async ({ page }) => {
+    await mountFixtures(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => f.id === 'inline-overflow') });
+    const id = 'inline-overflow';
+    // Where each of the eight items stands as its Button draws it: drawn or not, and its first and last classes.
+    const places = () =>
+      Promise.all(
+        GLYPHS.slice(0, 8).map(async (_, n) => {
+          const shown = await drawn(item(page, id, n));
+          const classes = await inner(page, id, n).evaluate((el) => [el.classList.contains('first') && 'first', el.classList.contains('last') && 'last'].filter(Boolean).join(' '));
+          return `${n}:${shown ? 'shown' : 'hidden'}:${classes}`;
+        }),
+      );
+    const expected = (count: number, overflowing: boolean) =>
+      GLYPHS.slice(0, 8).map((_, n) => {
+        if (n >= count) return `${n}:hidden:`;
+        return `${n}:shown:${[n === 0 && 'first', !overflowing && n === count - 1 && 'last'].filter(Boolean).join(' ')}`;
+      });
+    const count = async () => (await Promise.all(GLYPHS.slice(0, 8).map((_, n) => drawn(item(page, id, n))))).filter(Boolean).length;
+    const narrow = await count();
+    expect(narrow).toBeLessThan(8);
+    expect(await places()).toEqual(expected(narrow, true));
+    // Room for every item: the last one ends the line.
+    await restyle(page.locator(`[data-fixture="${id}"]`), { 'inline-size': '600px' });
+    await expect.poll(() => count()).toBe(8);
+    await expect.poll(() => places()).toEqual(expected(8, false));
+    // Less room again: the items hidden keep nothing of the place they had.
+    await restyle(page.locator(`[data-fixture="${id}"]`), { 'inline-size': '' });
+    await expect.poll(() => count()).toBe(narrow);
+    await expect.poll(() => places()).toEqual(expected(narrow, true));
+  });
+
   test('TBR-18, TBR-19: in a parent as long as its content — an inline-block, two of them nested, a flex item, a float, an absolutely placed box, a box in a shadow root — the items hidden come back when the layout offers more room further up, in the frame it does, and go again when it offers less', async ({ page }) => {
     await mountFixtures(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => f.id === 'inline-overflow') });
     const result = await page.evaluate(async () => {
