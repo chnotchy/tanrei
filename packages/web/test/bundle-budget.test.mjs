@@ -19,6 +19,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { build } from 'esbuild';
+import { moduleOf } from '../scripts/bundled-forms.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const BUDGETS = path.join(root, 'perf-budgets.json');
@@ -60,7 +61,8 @@ async function measure() {
     const file = result.outputFiles.find((output) => path.relative(root, output.path) === out);
     assert.ok(file, `esbuild wrote no ${out}`);
     const own = input.match(COMPONENT_INPUT)?.[1];
-    const pulled = [...new Set(Object.keys(result.metafile.outputs[out].inputs).map((source) => source.match(COMPONENT_INPUT)?.[1]).filter(Boolean))].filter((dir) => dir !== own).sort();
+    // A bundled form (scripts/bundled-forms.js), which esbuild takes in place of its module, belongs to the module's component.
+    const pulled = [...new Set(Object.keys(result.metafile.outputs[out].inputs).map((source) => moduleOf(source).match(COMPONENT_INPUT)?.[1]).filter(Boolean))].filter((dir) => dir !== own).sort();
     sizes[name] = { bytes: file.contents.length, gzip: zlib.gzipSync(file.contents, { level: 9 }).length, pulled };
   }
   return { sizes, warnings: result.warnings };

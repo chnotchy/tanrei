@@ -18,6 +18,7 @@ import { CONFIG } from '@tanrei/tokens-build/config';
 import { themeColors } from '@tanrei/tokens-build/emit/resolved';
 import { cssLiteralsPlugin, minifyCssLiterals } from './css-literals.js';
 import { sourceSideEffectsPlugin } from './source-side-effects.js';
+import { writeBundledForms } from './bundled-forms.js';
 import { fileSelectors } from './filed-selectors.js';
 
 fs.mkdirSync('dist', { recursive: true });
@@ -409,10 +410,13 @@ for (const file of fs.readdirSync('dist', { recursive: true })) {
   const { code, edits } = minifyCssLiterals(source);
   if (edits.length) fs.writeFileSync(`dist/${file}`, code);
 }
+// Each module's bundled form, from the module as it is now complete (scripts/bundled-forms.js): what a browser bundler
+// takes, with the `DEBUG` constant written in place as the bare `process.env.NODE_ENV` test it replaces.
+const bundledForms = writeBundledForms('dist');
 // `@tanrei/web/links/node`, the build-time helper (src/links/node/REQUIREMENTS.md). It runs under Node only
 // and is JavaScript with types written beside it, so the compiler above does not emit it: its files are copied as
 // they are. Nothing the bundle above is made from imports it (LKD-1; src/links/node/test/surface.test.mjs).
 fs.mkdirSync('dist/links/node', { recursive: true });
 for (const file of fs.readdirSync('src/links/node')) if (/\.(?:js|d\.ts)$/.test(file)) fs.copyFileSync(`src/links/node/${file}`, `dist/links/node/${file}`);
 fs.chmodSync('dist/links/node/cli.js', 0o755);
-console.log('✔ web: dist/tokens.css, dist/icons.css, dist/text.css, dist/prose.css, dist/link.css, dist/steps.css, dist/timeline.css, dist/previous-next-links.css, dist/code.css, dist/table.css, dist/accordion.css, dist/table-of-contents.css, dist/description-list.css, dist/figure.css, dist/app-shell.css, dist/page-header.css, dist/link-card.css, dist/tree-view.css, dist/breadcrumbs.css, dist/skeleton.css, dist/shape.css, dist/callout.css, dist/empty-state.css, dist/avatar.css, dist/keyboard-shortcut.css, dist/menubar.css, dist/app-bar.css, dist/cloak.css, dist/systems/*.css, dist/systems/*.components.json, dist/systems/<id>.theme-color.json, dist/<id>.js, dist/all.js, dist/custom-elements/*.json, dist/tanrei.bundle.js' + conditionedForSystems.map((file) => `, ${file}`).join(''));
+console.log(`✔ web: dist/tokens.css, dist/icons.css, dist/text.css, dist/prose.css, dist/link.css, dist/steps.css, dist/timeline.css, dist/previous-next-links.css, dist/code.css, dist/table.css, dist/accordion.css, dist/table-of-contents.css, dist/description-list.css, dist/figure.css, dist/app-shell.css, dist/page-header.css, dist/link-card.css, dist/tree-view.css, dist/breadcrumbs.css, dist/skeleton.css, dist/shape.css, dist/callout.css, dist/empty-state.css, dist/avatar.css, dist/keyboard-shortcut.css, dist/menubar.css, dist/app-bar.css, dist/cloak.css, dist/systems/*.css, dist/systems/*.components.json, dist/systems/<id>.theme-color.json, dist/<id>.js, dist/all.js, dist/custom-elements/*.json, dist/tanrei.bundle.js, ${bundledForms.length} bundled forms (dist/bundled/)` + conditionedForSystems.map((file) => `, ${file}`).join(''));

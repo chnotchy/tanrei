@@ -8,7 +8,8 @@ type Counted = typeof globalThis & { __tanreiCounts?: Record<string, number> };
 
 /** Counts one run of the work `name` (`<component>.<work>`, e.g. `menu.sync`) in a debug build. */
 export function countWork(name: string): void {
-  if (!DEBUG) return;
-  const counts = ((globalThis as Counted).__tanreiCounts ??= {});
-  counts[name] = (counts[name] ?? 0) + 1;
+  if (DEBUG) {
+    const counts = ((globalThis as Counted).__tanreiCounts ??= {});
+    counts[name] = (counts[name] ?? 0) + 1;
+  }
 }

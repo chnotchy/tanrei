@@ -1,11 +1,9 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { DEBUG } from './debug.js';
-import { availabilityRead } from './availability-debug.js';
-import { type AvailabilityMode, store, variantOf } from './availability-read.js';
+import { type AvailabilityMode, queueRead, store, variantOf } from './availability-read.js';
 
 // What is read from the cascade, recorded and reported is in availability-read.ts, which only a debug build uses: the
-// controller below reaches it through `availabilityRead` (availability-debug.ts), so that a production bundle leaves
-// it out.
+// controller below reads only under `DEBUG`, so that a production bundle leaves the reading out.
 export {
   type AvailabilityMode,
   SYSTEM,
@@ -79,7 +77,7 @@ export class AvailabilityController implements ReactiveController {
 
   private check() {
     this.checked = this.variant();
-    // Read only in a debug build: `availabilityRead` is undefined in a production one.
-    if (availabilityRead && this.host.isConnected) availabilityRead(this, this.host, this.component);
+    // Read only in a debug build.
+    if (DEBUG && this.host.isConnected) queueRead(this, this.host, this.component);
   }
 }

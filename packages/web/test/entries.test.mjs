@@ -11,6 +11,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { moduleOf } from '../scripts/bundled-forms.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -57,7 +58,8 @@ const cache = new Map();
 async function reach(entry) {
   if (!cache.has(entry)) {
     const result = await bundled(entry);
-    const modules = new Set(Object.keys(result.metafile.inputs).map((input) => path.relative(root, path.resolve(root, input))));
+    // A bundled form (scripts/bundled-forms.js), which a browser bundler takes in place of its module, counts as the module.
+    const modules = new Set(Object.keys(result.metafile.inputs).map((input) => path.relative(root, path.resolve(root, moduleOf(input)))));
     const tags = new Set([...declaredIn].filter(([, at]) => modules.has(path.join('dist', at.replace(/^src\//, '').replace(/\.ts$/, '.js')))).map(([name]) => name));
     cache.set(entry, { tags, modules });
   }

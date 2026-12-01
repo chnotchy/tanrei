@@ -105,15 +105,16 @@ export function setWords(words: TanreiWords, options: { lang?: string } = {}): v
  */
 function checkPlaces(held: Store, key: WordKey, sentence: string): void {
   const declared = wordPlaces[key];
-  if (!declared || !DEBUG) return;
-  const { written, absent } = placeFaults(sentence, declared);
-  const faults = [...written, ...absent.map((name) => `is without the place {${name}}, which it needs`)];
-  if (faults.length === 0) return;
-  const message = `[tanrei] setWords(): ${key} ${faults.join('; and ')}; it is used as it is written`;
-  const seen = (held.placesReported ??= new Set());
-  if (seen.has(message)) return;
-  seen.add(message);
-  console.warn(message);
+  if (DEBUG && declared) {
+    const { written, absent } = placeFaults(sentence, declared);
+    const faults = [...written, ...absent.map((name) => `is without the place {${name}}, which it needs`)];
+    if (faults.length === 0) return;
+    const message = `[tanrei] setWords(): ${key} ${faults.join('; and ')}; it is used as it is written`;
+    const seen = (held.placesReported ??= new Set());
+    if (seen.has(message)) return;
+    seen.add(message);
+    console.warn(message);
+  }
 }
 
 /**
@@ -178,10 +179,11 @@ export function wordMissing(element: Element, key: WordKey, about: MissingWord |
   if (!element.isConnected) return;
   const held = store();
   held.missing.add(key);
-  if (!DEBUG || !about || held.reported.has(key)) return;
-  held.reported.add(key);
-  const { prop = key, id, effect } = about;
-  console.warn(`[tanrei] <${element.localName}>: ${attributeOf(prop)} is empty and the product's words have no ${key}${effect ? `: ${effect}` : ''}; give the word on the element, or once with setWords() (${id})`, element);
+  if (DEBUG && about && !held.reported.has(key)) {
+    held.reported.add(key);
+    const { prop = key, id, effect } = about;
+    console.warn(`[tanrei] <${element.localName}>: ${attributeOf(prop)} is empty and the product's words have no ${key}${effect ? `: ${effect}` : ''}; give the word on the element, or once with setWords() (${id})`, element);
+  }
 }
 
 /**
