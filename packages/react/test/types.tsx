@@ -48,17 +48,14 @@ import { FabMenu as NoFabMenu } from '@tanrei/react';
 import { SegmentedButton as NoSegmentedButton } from '@tanrei/react';
 // @ts-expect-error a building block is not in the main entry
 import { TextInput as NoTextInput } from '@tanrei/react';
-import { FabMenu, FabMenuItem, SegmentedButton, TextField as M3TextField } from '@tanrei/react/m3-like';
-import { SegmentedButton as CupertinoSegmentedButton } from '@tanrei/react/cupertino';
-// @ts-expect-error cupertino has the segmented button and not the FAB menu
-import { FabMenu as NoCupertinoFabMenu } from '@tanrei/react/cupertino';
 
 declare function use(...values: unknown[]): void;
-use(NoFabMenu, NoSegmentedButton, NoTextInput, NoCupertinoFabMenu);
+use(NoFabMenu, NoSegmentedButton, NoTextInput);
 
 // Each entry is one system's components (packages/react/scripts/entries.js, from the components manifests): what the
 // system leaves out is not there, and a variant value it leaves out is not a value of the prop there. The values are
-// the same component's: another system's entry, `/advanced` and `/all` take every value.
+// the same component's: `/advanced` and `/all` take every value, as another system's entry does (the showcase
+// package's, packages/react-showcase/test/types.tsx).
 export const systems = (
   <>
     <TextField label="Name" variant="stacked" />
@@ -66,15 +63,9 @@ export const systems = (
     <TextField label="Name" variant="outlined" />
     {/* @ts-expect-error and the filled one */}
     <Select label="Size" variant="filled" />
-    <M3TextField label="Name" variant="outlined" />
     <TextInput variant="filled" />
     <all.TextField label="Name" variant="outlined" />
-    <FabMenu label="Create" variant="tonal">
-      <FabMenuItem label="Note" />
-    </FabMenu>
     <all.FabMenu label="Create" />
-    <SegmentedButton label="View" />
-    <CupertinoSegmentedButton label="View" />
   </>
 );
 
