@@ -3,8 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Platform } from 'react-native';
-import { cupertino } from '../../generated/systems/cupertino';
-import { m3Like } from '../../generated/systems/m3-like';
+import { cupertino } from '@tanrei/react-native-showcase/systems/cupertino';
+import { m3Like } from '@tanrei/react-native-showcase/systems/m3-like';
 import { tanrei } from '../../generated/systems/tanrei';
 import type { TanreiFontStack, TanreiSystem } from '../../generated/vocabulary';
 import { acme } from '../../components/__tests__/__fixtures__/acme';

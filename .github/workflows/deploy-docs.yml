@@ -111,7 +111,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false # see cache-mode above
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @tanrei/web build
+      - run: pnpm --filter @tanrei/web --filter @tanrei/web-showcase build
       - run: pnpm --filter @tanrei/docs build
 
       # A branch name is chosen by whoever opens the pull request and may carry shell metacharacters: take it through

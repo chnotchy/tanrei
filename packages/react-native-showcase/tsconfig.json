@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "types": [],
+    // The presets import and augment the core package by name. In this repository the name means its sources,
+    // not a previously built `lib/`.
+    "paths": { "@tanrei/react-native": ["../react-native/src/index.ts"] }
+  },
+  "include": ["src"]
+}

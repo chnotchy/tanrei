@@ -198,7 +198,9 @@ jobs:
             web: &web
               - *shared
               - packages/web/**
+              - packages/web-showcase/**
               - packages/react/**
+              - packages/react-showcase/**
             docs:
               - *web
               - apps/docs/**
@@ -219,6 +221,7 @@ jobs:
             react-native:
               - *shared
               - packages/react-native/**
+              - packages/react-native-showcase/**
             core-engine-tools: *shared
             core-pipeline: *shared
             core-cli:
@@ -558,8 +561,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: The Playwright image is the lockfile's Playwright
         run: bash scripts/ci/check-playwright-image.sh
+      # The presets' stylesheets the tests draw under are the showcase package's build (test/harness.ts).
       - id: build
-        run: pnpm --filter @tanrei/web build
+        run: pnpm --filter @tanrei/web --filter @tanrei/web-showcase build
       # A project added to playwright.config.ts must get shards above, or it would never run in CI, and seconds in the
       # durations the shards are split by (`{}` until a run measures them: its files then weigh 1 s each).
       - name: Every Playwright project has shards in this matrix
@@ -640,10 +644,10 @@ jobs:
       # selects Playwright tests only.
       - name: Node tests of the web package (the links build helper, the manifest against the built elements)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.engine == 'chromium' && matrix.shard == 1 && needs.changes.outputs.targeted != 'true' }}
-        run: pnpm --filter @tanrei/web test:node
+        run: pnpm --filter @tanrei/web test:node && pnpm --filter @tanrei/web-showcase test
       - name: React bindings (their types compile against the elements; their Node tests; the wrappers in three browsers)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.engine == 'chromium' && matrix.shard == 1 && needs.changes.outputs.targeted != 'true' }}
-        run: pnpm --filter @tanrei/react build && pnpm --filter @tanrei/react test
+        run: pnpm --filter @tanrei/react --filter @tanrei/react-showcase build && pnpm --filter @tanrei/react --filter @tanrei/react-showcase test
       # The shard's blob report (playwright.config.ts, on CI): every result, with each failure's screenshots, diffs and
       # trace as attachments — what test-results held — for web-report to merge. Uploaded whether the shard passed or not.
       - if: ${{ !cancelled() }}
@@ -753,7 +757,7 @@ jobs:
       - name: The Playwright image is the lockfile's Playwright
         run: bash scripts/ci/check-playwright-image.sh
       - id: web
-        run: pnpm --filter @tanrei/web build
+        run: pnpm --filter @tanrei/web --filter @tanrei/web-showcase build
       - id: site
         run: pnpm --filter @tanrei/docs build
       # What needs no build of the site runs after it, whether it passed or not (so a failure here never costs the job

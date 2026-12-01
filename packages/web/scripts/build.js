@@ -1,21 +1,21 @@
-// Writes into dist/, beside the compiler's modules: the generated token stylesheets (the default system's, and each
-// shipped system's under dist/systems/ with its components manifest and theme colors), the page's stylesheets (base,
-// text, prose, link, code, steps, timeline and the other light-DOM sheets, and tanrei.css, which holds them all), the
-// light-DOM stylesheets' text into their elements' modules, an entry per shipped system and `all`, each system's
-// elements' manifest,
+// Writes into dist/, beside the compiler's modules: the default system's token stylesheet, with its components
+// manifest and theme colors under dist/systems/, the page's stylesheets (base, text, prose, link, code, steps,
+// timeline and the other light-DOM sheets, and tanrei.css, which holds them all), the light-DOM stylesheets' text into
+// their elements' modules, the `all` entry, the default system's elements' manifest,
 // the self-contained bundle (Lit included) for <script type="module"> use, demos and the test harness, and the files of
 // `@tanrei/web/links/node` — and minifies the `css` templates of the compiler's modules. It runs in `pnpm build` after
 // scripts/clean.js has removed dist/ and the compiler has written its modules there, so nothing it writes needs to
-// clear an earlier build's files first.
+// clear an earlier build's files first. The other shipped systems are the showcase package's
+// (packages/web-showcase/scripts/build.js), which reads what this build leaves for it in build/ (below).
 import fs from 'node:fs';
 import path from 'node:path';
 import { build, transformSync } from 'esbuild';
 import { allStylesheets } from './stylesheets.js';
 import { writeThirdPartyLicenses } from '../../tools/src/third-party.js';
-import { declarations, resolved, tokensIn, writeConditions } from './conditions.js';
+import { declarations, writeConditions } from './conditions.js';
 import { DEFAULT_SYSTEM, bundleSource, entryFiles, readManifests, systemElements } from './entries.js';
-import { CONFIG } from '@tanrei/tokens-build/config';
 import { themeColors } from '@tanrei/tokens-build/emit/resolved';
+import { resolvedDocuments } from './resolved-documents.js';
 import { cssLiteralsPlugin, minifyCssLiterals } from './css-literals.js';
 import { sourceSideEffectsPlugin } from './source-side-effects.js';
 import { writeBundledForms } from './bundled-forms.js';
@@ -336,44 +336,29 @@ fs.writeFileSync('dist/shape.css', `/* Corner smoothing for a light-DOM box: put
 // stylesheet added to them is in the file.
 fs.copyFileSync('src/styles/base.css', 'dist/base.css');
 fs.writeFileSync('dist/tanrei.css', allStylesheets(JSON.parse(fs.readFileSync('package.json', 'utf8')), (file) => fs.readFileSync(file, 'utf8')));
-fs.cpSync('src/generated/systems', 'dist/systems', { recursive: true });
-// Each shipped system's components manifest, the default's among them (`@tanrei/web/systems/<id>.components.json`):
-// what the system ships, with the module that registers each component, generated beside the system's tokens.
-const manifests = fs.readdirSync('../../tokens/generated', { withFileTypes: true }).filter((entry) => entry.isDirectory() && fs.existsSync(`../../tokens/generated/${entry.name}/components.json`));
-for (const { name } of manifests) fs.copyFileSync(`../../tokens/generated/${name}/components.json`, `dist/systems/${name}.components.json`);
-// Each shipped system's theme colors, the surface of each scheme (`@tanrei/web/systems/<id>.theme-color.json`, for
-// `themeColorMeta()`): read from the resolved DTCG `pnpm generate` writes for design tools, design/tokens/[<id>/]. The
+// The default system's components manifest (`@tanrei/web/systems/<id>.components.json`): what it ships, with the
+// module that registers each component, generated beside its tokens. Every other shipped system's is the showcase
+// package's.
+fs.mkdirSync('dist/systems', { recursive: true });
+fs.copyFileSync(`../../tokens/generated/${DEFAULT_SYSTEM}/components.json`, `dist/systems/${DEFAULT_SYSTEM}.components.json`);
+// The default system's theme colors, the surface of each scheme (`@tanrei/web/systems/<id>.theme-color.json`, for
+// `themeColorMeta()`): read from the resolved DTCG `pnpm generate` writes for design tools, design/tokens/. The
 // resolved values themselves are not shipped here — about 0.5 MB a scheme, which every web install would carry: a
 // program that reads values gets them from design/tokens or from `tanrei build`'s tokens output.
-for (const { name } of manifests) {
-  const dir = name === DEFAULT_SYSTEM ? '../../design/tokens' : `../../design/tokens/${name}`;
-  const prefix = `${CONFIG.namespace}.`;
-  const documents = Object.fromEntries(fs.readdirSync(dir).filter((file) => file.startsWith(prefix) && file.endsWith('.tokens.json')).sort()
-    .map((file) => [file.slice(prefix.length, -'.tokens.json'.length), JSON.parse(fs.readFileSync(`${dir}/${file}`, 'utf8'))]));
-  if (!Object.keys(documents).length) throw new Error(`${dir}: no resolved ${prefix}<scheme>.tokens.json for system "${name}" — run pnpm generate`);
-  fs.writeFileSync(`dist/systems/${name}.theme-color.json`, `${JSON.stringify(themeColors(documents), null, 2)}\n`);
-}
-// The entries written from those manifests (scripts/entries.js): `@tanrei/web/<id>` registers what system
-// <id> ships, `@tanrei/web/all` every component, and `@tanrei/web/custom-elements/<id>.json` is the elements' manifest
-// of the components system <id> ships.
+fs.writeFileSync(`dist/systems/${DEFAULT_SYSTEM}.theme-color.json`, `${JSON.stringify(themeColors(resolvedDocuments('../../design/tokens', DEFAULT_SYSTEM)), null, 2)}\n`);
+// The entry written from the manifests (scripts/entries.js): `@tanrei/web/all` registers every component, and
+// `@tanrei/web/custom-elements/<id>.json` is the elements' manifest of the components the default system ships.
 const shipped = readManifests();
 for (const [file, text] of Object.entries(entryFiles(shipped))) fs.writeFileSync(`dist/${file}`, text);
 fs.mkdirSync('dist/custom-elements', { recursive: true });
 const elements = JSON.parse(fs.readFileSync('custom-elements.json', 'utf8'));
-for (const [id, manifest] of shipped.manifests) fs.writeFileSync(`dist/custom-elements/${id}.json`, JSON.stringify(systemElements(elements, manifest, shipped.catalog)));
-// A shipped system that moves a width a condition is written from gets that stylesheet written for it, beside its
-// tokens: `dist/systems/<id>.app-shell.css`, `dist/systems/<id>.page-header.css` (`@tanrei/web/systems/<id>.app-shell.css`).
-// A system that only restyles needs none — the default's conditions are its own — and none is written.
-const conditionedForSystems = [];
-for (const system of fs.readdirSync('src/generated/systems').filter((file) => file.endsWith('.css'))) {
-  const values = declarations(fs.readFileSync(`src/generated/systems/${system}`, 'utf8'), defaultTokens);
-  for (const { file, source } of CONDITIONED) {
-    if (tokensIn(source).every((id) => resolved(id, values) === resolved(id, defaultTokens))) continue;
-    const name = `${system.replace(/\.css$/, '')}.${file}.css`;
-    fs.writeFileSync(`dist/systems/${name}`, writeConditions(source, values));
-    conditionedForSystems.push(`dist/systems/${name}`);
-  }
-}
+fs.writeFileSync(`dist/custom-elements/${DEFAULT_SYSTEM}.json`, JSON.stringify(systemElements(elements, shipped.manifests.get(DEFAULT_SYSTEM), shipped.catalog)));
+// A system that moves a width a condition is written from gets that stylesheet written for it, beside its tokens
+// (`@tanrei/web-showcase/systems/<id>.app-shell.css`): the showcase package's build writes them, from the sources of
+// the conditioned stylesheets this build leaves in build/conditioned/ — outside dist/, so the package does not ship them.
+fs.rmSync('build/conditioned', { recursive: true, force: true });
+fs.mkdirSync('build/conditioned', { recursive: true });
+for (const { file, source } of CONDITIONED) fs.writeFileSync(`build/conditioned/${file}.css`, source);
 // The bundle defines every component this package has, as `@tanrei/web/all` does, for demos and the test harness,
 // which draw each component under a system that ships it.
 const bundle = await build({
@@ -419,4 +404,4 @@ const bundledForms = writeBundledForms('dist');
 fs.mkdirSync('dist/links/node', { recursive: true });
 for (const file of fs.readdirSync('src/links/node')) if (/\.(?:js|d\.ts)$/.test(file)) fs.copyFileSync(`src/links/node/${file}`, `dist/links/node/${file}`);
 fs.chmodSync('dist/links/node/cli.js', 0o755);
-console.log(`✔ web: dist/tokens.css, dist/icons.css, dist/text.css, dist/prose.css, dist/link.css, dist/steps.css, dist/timeline.css, dist/previous-next-links.css, dist/code.css, dist/table.css, dist/accordion.css, dist/table-of-contents.css, dist/description-list.css, dist/figure.css, dist/app-shell.css, dist/page-header.css, dist/link-card.css, dist/tree-view.css, dist/breadcrumbs.css, dist/skeleton.css, dist/shape.css, dist/callout.css, dist/empty-state.css, dist/avatar.css, dist/keyboard-shortcut.css, dist/menubar.css, dist/app-bar.css, dist/cloak.css, dist/systems/*.css, dist/systems/*.components.json, dist/systems/<id>.theme-color.json, dist/<id>.js, dist/all.js, dist/custom-elements/*.json, dist/tanrei.bundle.js, ${bundledForms.length} bundled forms (dist/bundled/)` + conditionedForSystems.map((file) => `, ${file}`).join(''));
+console.log(`✔ web: dist/tokens.css, dist/icons.css, dist/text.css, dist/prose.css, dist/link.css, dist/steps.css, dist/timeline.css, dist/previous-next-links.css, dist/code.css, dist/table.css, dist/accordion.css, dist/table-of-contents.css, dist/description-list.css, dist/figure.css, dist/app-shell.css, dist/page-header.css, dist/link-card.css, dist/tree-view.css, dist/breadcrumbs.css, dist/skeleton.css, dist/shape.css, dist/callout.css, dist/empty-state.css, dist/avatar.css, dist/keyboard-shortcut.css, dist/menubar.css, dist/app-bar.css, dist/cloak.css, dist/systems/${DEFAULT_SYSTEM}.components.json, dist/systems/${DEFAULT_SYSTEM}.theme-color.json, dist/all.js, dist/custom-elements/${DEFAULT_SYSTEM}.json, dist/tanrei.bundle.js, ${bundledForms.length} bundled forms (dist/bundled/), build/conditioned/*.css`);

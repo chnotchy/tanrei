@@ -108,8 +108,8 @@ test('list_components: cupertino has no FAB menu; m3-like has it, registered by 
   assert.deepEqual(fab.howToInclude.write, { components: { include: [{ name: 'fab-menu', from: 'm3-like' }] } });
   const { data: m3 } = await call('list_components', { system: 'm3-like', limit: 200 });
   const listed = m3.components.find((c) => c.name === 'fab-menu');
-  assert.deepEqual(listed.web, { tag: `${tagPrefix}-fab-menu`, import: `${WEB}/m3-like`, module: `${WEB}/components/fab-menu` });
-  assert.deepEqual(listed.react, { name: 'FabMenu', import: `${REACT}/m3-like` });
+  assert.deepEqual(listed.web, { tag: `${tagPrefix}-fab-menu`, import: `${WEB}-showcase/m3-like`, module: `${WEB}/components/fab-menu` });
+  assert.deepEqual(listed.react, { name: 'FabMenu', import: `${REACT}-showcase/m3-like` });
 });
 
 test('list_components: filters and pages', async () => {
@@ -196,7 +196,7 @@ test('find_component: by what it is for, among what the system has', async () =>
 });
 
 const page = [
-  `import '${WEB}/m3-like';`,
+  `import '${WEB}-showcase/m3-like';`,
   `import { Button, FabMenu, TextField as Field } from '${REACT}';`,
   `import { Chip } from '${REACT}/all';`,
   'export const Page = () => (',
@@ -222,7 +222,7 @@ test('check_usage: a FAB menu in code for the default system is found where it i
   assert.deepEqual(fab.howToInclude.write, { components: { include: [{ name: 'fab-menu', from: 'm3-like' }] } });
   assert.equal(data.findings.filter((f) => f.component === 'fab-menu').length, 3, 'the wrapper imported, the element and its item');
   // m3-like's entry registers what m3-like ships: the FAB menu and the segmented button among it.
-  assert.deepEqual([at(1, 9).kind, at(1, 9).found, at(1, 9).use], ['import', `${WEB}/m3-like`, WEB]);
+  assert.deepEqual([at(1, 9).kind, at(1, 9).found, at(1, 9).use], ['import', `${WEB}-showcase/m3-like`, WEB]);
   assert.deepEqual(at(1, 9).notInThisSystem, ['fab-menu', 'segmented-button']);
   assert.deepEqual([at(2, 18).kind, at(2, 18).found], ['import', 'FabMenu']);
   const segmented = data.findings.find((f) => f.component === 'segmented-button');
@@ -243,7 +243,7 @@ test('check_usage: the same code is clean of the FAB menu where the system has i
     const { data } = await call('check_usage', { code: page, ...reference });
     const fab = data.findings.filter((f) => f.component === 'fab-menu');
     // The elements and the web entry are this system's; the wrapper is in this system's React entry, not in the default system's.
-    assert.deepEqual(fab.map((f) => [f.line, f.kind, f.problem, f.use]), [[2, 'import', `'${REACT}' does not export FabMenu`, reference.system ? `${REACT}/m3-like` : `${REACT}/all`]], JSON.stringify(reference));
+    assert.deepEqual(fab.map((f) => [f.line, f.kind, f.problem, f.use]), [[2, 'import', `'${REACT}' does not export FabMenu`, reference.system ? `${REACT}-showcase/m3-like` : `${REACT}/all`]], JSON.stringify(reference));
   }
   fs.writeFileSync(path.join(product, 'page.html'), `<${tagPrefix}-carousel></${tagPrefix}-carousel>\n`);
   const { data } = await call('check_usage', { files: ['page.html'], layerFile: 'design/shop.system.json' });

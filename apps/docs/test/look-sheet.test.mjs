@@ -1,7 +1,7 @@
 // The stylesheet of each look that is a shipped system other than the default (src/lib/look-sheets.mjs), applied on the
 // root after the default system's (the web package's tokens.css), draws the root as a product that ships that system
 // draws it: `<html data-tanrei-system="<id>">` under tokens.css and the system's own scoped sheet
-// (`@tanrei/web/systems/<id>.css`). Every property either way gives the root — every custom property, and
+// (`@tanrei/web-showcase/systems/<id>.css`). Every property either way gives the root — every custom property, and
 // `color-scheme` — is the same, in every state of the root a reader can be in: the scheme forced or the device's, each
 // contrast level, the device asking for more contrast, and for reduced motion, as a product's root or the device asks.
 // The cascade is worked out here as a browser works it out on `<html>`, which has no ancestor: the rules whose
@@ -18,7 +18,8 @@ import { lookFileName, lookSheets, sheetLooks } from '../src/lib/look-sheets.mjs
 const here = (file) => fileURLToPath(new URL(file, import.meta.url));
 const config = JSON.parse(fs.readFileSync(here('../../../tanrei.config.json'), 'utf8'));
 const NS = config.namespace;
-const generated = (file) => fs.readFileSync(here(`../../../packages/web/src/generated/${file}`), 'utf8');
+// The default system's sheet is the core package's; every other system's is the showcase package's.
+const generated = (file) => fs.readFileSync(here(`../../../packages/${file.startsWith('systems/') ? 'web-showcase' : 'web'}/src/generated/${file}`), 'utf8');
 const tokensCss = generated('tokens.css');
 const manifests = fs.readdirSync(here('../../../tokens/generated'), { withFileTypes: true }).filter((entry) => entry.isDirectory() && fs.existsSync(here(`../../../tokens/generated/${entry.name}/components.json`))).map((entry) => entry.name);
 

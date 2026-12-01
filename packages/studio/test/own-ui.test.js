@@ -25,7 +25,7 @@ test('Studio registers its elements with the default system’s entry, and with 
   assert.match(text('src/index.ts'), /^import \* as components from '@tanrei\/web';$/m, 'the default system’s entry');
   const stray = files.flatMap((file) => entryFindings(system, text(file), { file }).map((finding) => say(system, `packages/studio/${file}`, finding)));
   assert.deepEqual(stray, []);
-  const seen = entryFindings(system, `import '@tanrei/web/all';\nimport { FabMenu } from '@tanrei/react/m3-like';\n`, { file: 'src/any.ts' });
+  const seen = entryFindings(system, `import '@tanrei/web/all';\nimport { FabMenu } from '@tanrei/react-showcase/m3-like';\n`, { file: 'src/any.ts' });
   assert.deepEqual(seen.map((finding) => finding.line), [1, 2], 'the check sees an entry of every component, and another system’s');
 });
 

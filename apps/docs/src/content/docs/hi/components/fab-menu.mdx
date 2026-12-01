@@ -59,7 +59,7 @@ import Example from '../../../../components/visuals/Example.astro';
 
     <script type="module">
       // FAB मेन्यू m3-like लेयर में रहता है: m3-like सिस्टम की एंट्री इसे बाक़ी कॉम्पोनेंट के साथ रजिस्टर करती है।
-      import '@tanrei/web/m3-like';
+      import '@tanrei/web-showcase/m3-like';
       const fabMenu = document.querySelector('tanrei-fab-menu');
       // टॉगल खोलने या बंद करने को कहता है; open आप सेट करते हैं।
       fabMenu.addEventListener('toggle', (e) => (fabMenu.open = e.detail.open));
@@ -73,7 +73,7 @@ import Example from '../../../../components/visuals/Example.astro';
   <TabItem label="React">
     ```tsx
     // FAB मेन्यू m3-like लेयर में रहता है: यह m3-like की एंट्री में है, और /all में।
-    import { FabMenu, FabMenuItem } from '@tanrei/react/m3-like';
+    import { FabMenu, FabMenuItem } from '@tanrei/react-showcase/m3-like';
 
     <FabMenu
       className="primary-action"

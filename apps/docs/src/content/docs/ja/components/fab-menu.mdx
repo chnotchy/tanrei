@@ -59,7 +59,7 @@ import Example from '../../../../components/visuals/Example.astro';
 
     <script type="module">
       // FAB メニューは m3-like レイヤーにあります。m3-like 系のシステムのエントリーが、ほかのコンポーネントと一緒に登録します。
-      import '@tanrei/web/m3-like';
+      import '@tanrei/web-showcase/m3-like';
       const fabMenu = document.querySelector('tanrei-fab-menu');
       // トグルは開閉を求めるだけです。open を設定するのは利用者側です。
       fabMenu.addEventListener('toggle', (e) => (fabMenu.open = e.detail.open));
@@ -73,7 +73,7 @@ import Example from '../../../../components/visuals/Example.astro';
   <TabItem label="React">
     ```tsx
     // FAB メニューは m3-like レイヤーにあります。m3-like のエントリーと /all にあります。
-    import { FabMenu, FabMenuItem } from '@tanrei/react/m3-like';
+    import { FabMenu, FabMenuItem } from '@tanrei/react-showcase/m3-like';
 
     <FabMenu
       className="primary-action"

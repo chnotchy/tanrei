@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 test('the gallery knows every shipped system', () => {
-  const shipped = fs.readdirSync(path.join(REPO, 'packages/react-native/src/generated/systems')).map((file) => file.replace(/\.ts$/, '')).sort();
+  const shipped = ['react-native', 'react-native-showcase'].flatMap((dir) => fs.readdirSync(path.join(REPO, `packages/${dir}/src/generated/systems`))).map((file) => file.replace(/\.ts$/, '')).sort();
   expect(SYSTEMS.map((system) => system.id).sort()).toEqual(shipped);
 });
 

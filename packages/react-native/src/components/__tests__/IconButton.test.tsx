@@ -4,8 +4,8 @@ import { createRef, useState, type ReactElement } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Animated, Easing, Text, View } from 'react-native';
 import * as ReactNative from 'react-native';
-import { cupertino } from '../../generated/systems/cupertino';
-import { m3Like } from '../../generated/systems/m3-like';
+import { cupertino } from '@tanrei/react-native-showcase/systems/cupertino';
+import { m3Like } from '@tanrei/react-native-showcase/systems/m3-like';
 import { tanrei } from '../../generated/systems/tanrei';
 import type {
   TanreiColorRole,

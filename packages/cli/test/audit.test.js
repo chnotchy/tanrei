@@ -51,7 +51,7 @@ test('audit: on the default system, every element, import, selector and variant 
     ['src/page.html', 11, 11, 'selector', 'fab-menu'],
     ['src/page.html', 14, 20, 'variant', 'text-field'],
     ['src/page.html', 15, 2, 'element', 'segmented-button'],
-    ['src/page.tsx', 3, 9, 'import', '@tanrei/web/m3-like'],
+    ['src/page.tsx', 3, 9, 'import', '@tanrei/web-showcase/m3-like'],
     ['src/page.tsx', 4, 18, 'import', 'fab-menu'],
     ['src/page.tsx', 5, 10, 'import', 'chip'],
     ['src/page.tsx', 14, 14, 'variant', 'text-field'],
@@ -129,7 +129,7 @@ test('audit: another shipped system, a glob, and a file with nothing to report',
   assert.equal(report.checked, 1);
   assert.equal(report.findings.some((f) => f.component === 'fab-menu' && f.kind === 'element'), false, 'm3-like has the FAB menu');
   assert.deepEqual(at(report, 'src/page.tsx', 21, 20).values, ['primary', 'secondary'], 'and leaves the tonal tabs out');
-  assert.equal(at(report, 'src/page.tsx', 4, 18).use, '@tanrei/react/m3-like');
+  assert.equal(at(report, 'src/page.tsx', 4, 18).use, '@tanrei/react-showcase/m3-like');
   const clean = run('src/clean.ts');
   assert.equal(clean.status, 0, clean.stdout);
   assert.match(clean.stdout, /✔ "tanrei": 1 file\(s\), nothing the system does not have/);

@@ -845,7 +845,7 @@ describe('the label (TXF-13, TXF-15, TXF-16)', () => {
     const view = await mount({ variant: 'outlined' });
     expect(viewStyle(container()).borderCurve).toBeUndefined();
     await view.unmount();
-    const { cupertino } = jest.requireActual('../../generated/systems/cupertino') as { cupertino: TanreiSystem };
+    const { cupertino } = jest.requireActual('@tanrei/react-native-showcase/systems/cupertino') as { cupertino: TanreiSystem };
     await mount({ variant: 'filled' }, { theme: 'light', system: cupertino });
     expect(viewStyle(container()).borderCurve).toBe('continuous');
   });

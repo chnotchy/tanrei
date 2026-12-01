@@ -334,7 +334,7 @@ const presets = fs
  * bug in any system. The default `tanrei` system keeps the whole rule set, in each component's suite.
  */
 const CRITERIA = ['color-contrast', 'color-contrast-enhanced', 'link-in-text-block', 'target-size'];
-const sheet = (id: string) => fs.readFileSync(path.join(repo, `packages/web/dist/systems/${id}.css`), 'utf8');
+const sheet = (id: string) => fs.readFileSync(path.join(repo, `packages/web-showcase/dist/systems/${id}.css`), 'utf8');
 /** The components a system does not have: they live in a layer it does not extend (`--tanrei-unavailable-layer`). */
 const outside = (id: string) => new Set((/--tanrei-unavailable-layer: "([^"]*)";/.exec(sheet(id))?.[1] ?? '').split(/\s+/).filter(Boolean).map((pair) => pair.split('=')[0]));
 const inner = (page: Page, fixture: string) => fixtureHost(page, button, fixture).locator('button');

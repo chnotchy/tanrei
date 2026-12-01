@@ -1,5 +1,5 @@
-import { cupertino } from '../../generated/systems/cupertino';
-import { m3Like } from '../../generated/systems/m3-like';
+import { cupertino } from '@tanrei/react-native-showcase/systems/cupertino';
+import { m3Like } from '@tanrei/react-native-showcase/systems/m3-like';
 import { tanrei } from '../../generated/systems/tanrei';
 import type { TanreiFontStack, TanreiIconStyle, TanreiSystem } from '../../generated/vocabulary';
 // A product system whose icon set is STATIC: a family per selection state (packages/tokens-build/test/fixtures/acme.system.json).

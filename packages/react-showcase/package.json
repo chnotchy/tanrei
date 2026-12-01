@@ -1,0 +1,61 @@
+{
+  "name": "@tanrei/react-showcase",
+  "version": "0.1.0-next.1",
+  "description": "Tanrei design system — the React entries of the presets other than the default system (generated from their components manifests).",
+  "keywords": [
+    "design-system",
+    "react",
+    "web-components",
+    "ui-components",
+    "theming",
+    "presets",
+    "tanrei"
+  ],
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chnotchy/tanrei.git",
+    "directory": "packages/react-showcase"
+  },
+  "homepage": "https://tanrei.chnotchy.com/getting-started/react/",
+  "bugs": {
+    "url": "https://github.com/chnotchy/tanrei/issues"
+  },
+  "exports": {
+    "./cupertino": {
+      "types": "./dist/entries/generated/cupertino.d.ts",
+      "default": "./dist/entries/generated/cupertino.js"
+    },
+    "./m3-like": {
+      "types": "./dist/entries/generated/m3-like.d.ts",
+      "default": "./dist/entries/generated/m3-like.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "NOTICE"
+  ],
+  "scripts": {
+    "clean": "node ../tools/src/clean.js dist",
+    "build": "node ../tools/src/clean.js dist && tsc -p tsconfig.json",
+    "test": "tsc -p test/tsconfig.json && node ../tools/src/run-node-tests.js \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@tanrei/react": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@tanrei/tools": "workspace:*",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^7.0.2"
+  }
+}

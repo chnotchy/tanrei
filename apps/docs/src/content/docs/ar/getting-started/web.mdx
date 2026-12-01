@@ -72,12 +72,12 @@ npm install path/to/tanrei-packages/tanrei-web-*.tgz
    ```js
    import '@tanrei/web';
    // في إعداد جاهز، مدخله بدلًا من ذلك: m3-like أو cupertino
-   import '@tanrei/web/m3-like';
+   import '@tanrei/web-showcase/m3-like';
    // أو عنصرًا واحدًا في كل مرة:
    import '@tanrei/web/components/button';
    ```
 
-   لا يسجّل `@tanrei/web` إلا المكوّنات التي يتضمنها النظام الافتراضي، فلا يصل المنتج المبني عليه إلى مكوّن لا يملكه نظامه. ويسجّل مدخل الإعداد الجاهز، `@tanrei/web/<id>`، ما يتضمنه ذلك الإعداد، ويسجّل `@tanrei/web/all` كل مكوّنات الحزمة. والمكوّن الذي لا يتضمنه إلا إعداد جاهز، مثل [الزر المقسَّم](/ar/components/segmented-button/)، يمكن أخذه مع ذلك عن قصد: ضمّنه في طبقة نظامك واستورد وحدته الخاصة.
+   لا يسجّل `@tanrei/web` إلا المكوّنات التي يتضمنها النظام الافتراضي، فلا يصل المنتج المبني عليه إلى مكوّن لا يملكه نظامه. ويسجّل مدخل الإعداد الجاهز، `@tanrei/web-showcase/<id>`، ما يتضمنه ذلك الإعداد، ويسجّل `@tanrei/web/all` كل مكوّنات الحزمة. والمكوّن الذي لا يتضمنه إلا إعداد جاهز، مثل [الزر المقسَّم](/ar/components/segmented-button/)، يمكن أخذه مع ذلك عن قصد: ضمّنه في طبقة نظامك واستورد وحدته الخاصة.
 
    المحدِّدات من الصيغة `@tanrei/web/…` هي صادرات الحزمة (package exports)، ويحلّها المُحزِّم (Vite أو webpack أو esbuild). ومن دون مُحزِّم لا يستطيع المتصفح حلّ محدِّد مجرّد في `<link>` أو `<script src>`؛ لذلك قدِّم مجلد `dist/` من الحزمة وأشِر إلى الملفات مباشرة: أوراق الأنماط كما هي، والملف `tanrei.bundle.js` الذي يحمل Lit وجميع العناصر:
 
@@ -119,7 +119,7 @@ npm install path/to/tanrei-packages/tanrei-web-*.tgz
 
 ## بيان العناصر
 
-تقرأ المحررات ووكلاء البرمجة عناصر الحزمة من [بيان العناصر المخصّصة](https://github.com/webcomponents/custom-elements-manifest) الخاص بها، `@tanrei/web/custom-elements.json`: كل عنصر بسماته وخصائصه وأحداثه وفتحاته وأجزائه، ولا شيء لا يصل إليه المنتج. ولا يحوي `@tanrei/web/custom-elements/<id>.json` إلا العناصر التي يتضمنها النظام `<id>`، فلا تقترح الأداة التي تعمل في نظام واحد شيئًا غيرها.
+تقرأ المحررات ووكلاء البرمجة عناصر الحزمة من [بيان العناصر المخصّصة](https://github.com/webcomponents/custom-elements-manifest) الخاص بها، `@tanrei/web/custom-elements.json`: كل عنصر بسماته وخصائصه وأحداثه وفتحاته وأجزائه، ولا شيء لا يصل إليه المنتج. ولا يحوي `@tanrei/web/custom-elements/tanrei.json` / `@tanrei/web-showcase/custom-elements/<id>.json` إلا العناصر التي يتضمنها النظام `<id>`، فلا تقترح الأداة التي تعمل في نظام واحد شيئًا غيرها.
 
 ## السمة والتباين
 

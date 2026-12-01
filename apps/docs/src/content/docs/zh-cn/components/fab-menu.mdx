@@ -59,7 +59,7 @@ import Example from '../../../../components/visuals/Example.astro';
 
     <script type="module">
       // FAB 菜单位于 m3-like 层：m3-like 系统的入口会把它和其他组件一起注册。
-      import '@tanrei/web/m3-like';
+      import '@tanrei/web-showcase/m3-like';
       const fabMenu = document.querySelector('tanrei-fab-menu');
       // 切换按钮只是请求打开或关闭；open 由你来设置。
       fabMenu.addEventListener('toggle', (e) => (fabMenu.open = e.detail.open));
@@ -73,7 +73,7 @@ import Example from '../../../../components/visuals/Example.astro';
   <TabItem label="React">
     ```tsx
     // FAB 菜单位于 m3-like 层：它在 m3-like 的入口中，也在 /all 中。
-    import { FabMenu, FabMenuItem } from '@tanrei/react/m3-like';
+    import { FabMenu, FabMenuItem } from '@tanrei/react-showcase/m3-like';
 
     <FabMenu
       className="primary-action"

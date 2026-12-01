@@ -118,7 +118,7 @@ const pinned = system && system !== ns ? system : undefined;
 // One opt-in stylesheet per preset, each scoped to [data-tanrei-system="<id>"]: linked only for a frame pinned to a
 // preset, as a product that ships it draws it. Not the root's (core.css), which is no system a frame or a reader
 // chooses.
-const stylesheets = import.meta.glob<string>(['../../../../../packages/web/src/generated/systems/*.css', '!../../../../../packages/web/src/generated/systems/core.css'], { query: '?url', import: 'default', eager: true });
+const stylesheets = import.meta.glob<string>(['../../../../../packages/web-showcase/src/generated/systems/*.css', '!../../../../../packages/web-showcase/src/generated/systems/core.css'], { query: '?url', import: 'default', eager: true });
 const stylesheet = pinned ? Object.entries(stylesheets).find(([path]) => path.endsWith(`/${pinned}.css`))?.[1] : undefined;
 if (pinned && !stylesheet) throw new Error(`Example: no generated stylesheet for the system "${pinned}"`);
 

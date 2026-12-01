@@ -19,7 +19,7 @@ async function mount(page: Page, body: string, options: { system?: string } = {}
   <head>
     <meta charset="utf-8" />
     <style>${read('dist/tokens.css')}</style>
-    ${options.system ? `<style>${read(`dist/systems/${options.system}.css`)}</style>` : ''}
+    ${options.system ? `<style>${read(`../web-showcase/dist/systems/${options.system}.css`)}</style>` : ''}
     <style>${read('dist/text.css')}</style>
   </head>
   <body>${body}</body>
