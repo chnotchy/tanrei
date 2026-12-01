@@ -6,7 +6,7 @@
 // the control has not drawn yet: a dialog or a sheet told to open in the same task (`dialog.open = true;
 // field.focus()`), an app bar that shows a slot once it has seen what is in it — and the surface's own focus as it
 // opens does not take the place of the one the page asked for. That `focus()` is written once, in the base, and every
-// `blur()` the package writes takes part, is read by test/kept-focus.test.mjs.
+// `blur()` the package writes takes part, is read by the lint rule `tanrei/kept-focus` (lint/kept-focus.js).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
