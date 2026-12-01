@@ -10,7 +10,7 @@ import '@tanrei/web/tanrei.css';   // every stylesheet below in one file, with t
 import '@tanrei/web/tokens.css';   // the default system, on :root
 import '@tanrei/web/base.css';     // optional: the page on the surface, its text on-surface in the body face, no margin on <body>
 import '@tanrei/web';              // the elements the default system ships; or one at a time: '@tanrei/web/components/button'
-// on a preset, its entry instead: '@tanrei/web/<id>' (m3-like, cupertino);
+// on a preset, its entry instead: '@tanrei/web-showcase/<id>' (m3-like, cupertino);
 // every element of the package: '@tanrei/web/all'
 import '@tanrei/web/icons.css';    // optional: .tanrei-icon
 import '@tanrei/web/text.css';     // optional: .tanrei-text-<role>
@@ -163,11 +163,10 @@ another system takes it in its own layer with `"components": { "include": [{ "na
 its sheet then carries the FAB menu's tokens, valued with the product's own, and it imports the element's own module
 (`@tanrei/web/components/fab-menu`).
 
-What each entry registers is what a system ships: `@tanrei/web` (src/index.ts) the default system's components and
-no other, `@tanrei/web/<id>` system `<id>`'s (the main entry and the components only it ships), and
-`@tanrei/web/all` every element. The build writes the last two from the systems' components manifests
-(scripts/entries.js), with `dist/custom-elements/<id>.json`, custom-elements.json without the modules of the
-components system `<id>` does not ship; test/entries.test.mjs holds every entry to its manifest. custom-elements.json
+Each entry registers what a system ships: `@tanrei/web` (src/index.ts) the default system's components, `@tanrei/web/all`
+every element, and `@tanrei/web-showcase/<id>` preset `<id>`'s. The builds write the last two and
+`dist/custom-elements/<id>.json` from the components manifests (scripts/entries.js); each package's
+test/entries.test.mjs holds its entries to them. custom-elements.json
 itself lists the public surface: no private or protected member, and no styles' text (custom-elements-manifest.config.mjs).
 
 ## Choices of kind (`sys.behavior.*`)
