@@ -11700,7 +11700,15 @@ registers the icon faces the mounted system names, so fixtures whose content is 
 text. A page that draws a glyph without asking is given the faces all the same, and `mountFixtures` returns only when
 every glyph on the page, in every shadow tree, is one glyph of a face the page loaded (`glyphsDrawn`): never its name in
 a fallback face, nor a copy of the font installed on the machine — the Linux recorder has none. A glyph that stays its
-name (a name the icon set does not have) fails the mount, naming it. Baselines: `snapshots/`; record with
+name (a name the icon set does not have) fails the mount, naming it. The icon faces are cut down to the glyphs the
+tests draw (`testGlyphs()`: `src/generated/glyphs.json`, every spec fixture as staged, the forms `packages/tools/src/glyphs.js`
+reads in the tests' own sources), what the document's markup writes, every string the running test's file spells
+outside its comments, titles and expected values (`fileGlyphs()`: a name it writes in script after the mount), and
+whatever the mounted page draws in an icon family (a component's own glyph, a name in another case — `Reply` draws
+`reply`), with every axis kept whole, so they draw as the full file does, to the pixel, and a page embeds under 300 KB
+of fonts instead of 5.4 MB (`src/icon-cut.test.ts`). A glyph written after the mount under a name none of these holds
+— one a test builds in script — fails the test, naming it (`watchGlyphs()`): it is never drawn as its letters
+unnoticed. Baselines: `snapshots/`; record with
 `TANREI_SNAPSHOT_REASON="…" pnpm --filter @tanrei/web test:update` and look at the images. They are recorded and
 verified on Linux, in Microsoft's Playwright image pinned to the lockfile's Playwright (CI's `web` job): an image
 recorded on macOS does not match, so record with the **Record baselines** workflow, or in that image
