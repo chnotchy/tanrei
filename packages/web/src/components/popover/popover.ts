@@ -392,6 +392,12 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
    * where that surface gives it (`modalLayer.opener()`), as a native `<dialog>` gives focus back as it closes.
    */
   private sheetOpener: Element | null = null;
+  /**
+   * POP-19, POP-5: an opening that moves focus in, while the surface may yet wait for an anchor not drawn (`waiting`):
+   * the element that had focus as it opened, which keeps it while the surface waits — nothing of it is drawn to take
+   * focus then — until focus moves in as the surface is shown beside its anchor.
+   */
+  private focusOnShow: { before: Element | null } | null = null;
   private first = true;
   /** The reason of the last `close` it fired (POP-22: a press outside may leave focus nowhere). */
   private lastReason: TanreiPopoverCloseReason | null = null;
@@ -506,11 +512,8 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     shade: () => this.find('.shade'),
     gone: () => this.requestClose('anchor-hidden'),
     // POP-5: shown while its anchor has not been drawn (in a dialog not shown yet), it waits for it, and nothing closes
-    // it then; beside its anchor at last, it hears the person.
-    waiting: (waiting) => {
-      if (waiting) this.dismiss.stop();
-      else if (this.presentedAs === 'anchored' && !this.inline) this.dismiss.start();
-    },
+    // it then; beside its anchor at last, it hears the person. POP-19: focus moves in as it is shown, not before.
+    waiting: (waiting) => this.waitForAnchor(waiting),
     arrange: () => this.readArrangement(),
     placed: () => this.readScroll(),
     depends: () => getComputedStyle(this).getPropertyValue(ARROW_PROPERTY).trim(),
@@ -1031,6 +1034,7 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
    * at once, with no entrance (POP-42).
    */
   private present(moveFocus: boolean, instant = false) {
+    this.focusOnShow = null;
     if (this.sheet) {
       // MOT-4: before the document's first paint a sheet mounted open is there at once.
       this.presentSheet(instant || !documentPainted(), () => {
@@ -1050,7 +1054,10 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     if (this.inline) return;
     this.dismiss.start();
     const container = this.container;
-    if (moveFocus && this.initialFocus !== 'anchor' && container) focusOverlay(this, container);
+    // POP-5: an anchor not drawn yet is waited for, as the placement finds with every other surface of the turn — after
+    // this: until then the element that has focus keeps it, and focus moves in when the surface is shown (`waitForAnchor()`).
+    this.focusOnShow = moveFocus && this.initialFocus !== 'anchor' && container ? { before } : null;
+    if (this.focusOnShow && container) focusOverlay(this, container);
     else if (deepActive() !== before) {
       // The browser's own popover steps focus an `autofocus` element: focus stays where it was.
       if (before instanceof HTMLElement && before !== document.body) before.focus({ preventScroll: true });
@@ -1062,12 +1069,37 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   }
 
   /**
+   * POP-5, POP-19, POP-21: shown while its anchor has not been drawn (in a dialog or a section not shown yet), it waits
+   * for it out of the top layer and nothing closes it; beside its anchor at last, it hears the person. An opening that
+   * moves focus moves it as the surface is shown: focus moved in as it opened — where the popover itself was drawn — is
+   * given back to the element that had it (the surface, leaving the top layer, left it nowhere), and moves in again once
+   * it is shown beside its anchor.
+   */
+  private waitForAnchor(waiting: boolean) {
+    const moving = this.focusOnShow;
+    if (waiting) {
+      this.dismiss.stop();
+      const active = deepActive();
+      const lost = !active || active === document.body || focusWithin(this);
+      const before = moving?.before;
+      if (lost && before instanceof HTMLElement && before !== document.body && before.isConnected && !before.closest('[inert]')) before.focus({ preventScroll: true });
+      return;
+    }
+    if (this.presentedAs !== 'anchored' || this.inline) return;
+    this.dismiss.start();
+    this.focusOnShow = null;
+    const container = this.container;
+    if (moving && this.initialFocus !== 'anchor' && container) focusOverlay(this, container);
+  }
+
+  /**
    * POP-1, POP-22, POP-24, POP-27: every overlay opened from inside closes with it; focus goes back to the opener if it
    * was inside or lost, and stays where the person put it otherwise; the surface fades out, taking no pointer and no
    * focus, and leaves the top layer.
    */
   private withdraw() {
     if (!this.presented) return;
+    this.focusOnShow = null;
     if (this.presentedAs === 'sheet') {
       // POP-22, POP-24, POP-41: what was opened from inside closes; it slides out; focus goes back to the opener.
       const opener = this.openerNode;

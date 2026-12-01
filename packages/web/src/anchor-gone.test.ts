@@ -186,3 +186,107 @@ for (const subject of UNDRAWN) {
     });
   });
 }
+
+// POP-19, POP-5: a popover the product opens while its anchor is not drawn yet moves focus when it is shown, not before:
+// while it waits nothing of it is drawn to take focus, so focus stays where it was (and nothing hears it as focus
+// leaving the popover); once the anchor is drawn it is placed beside it and focus moves in — to the element the
+// product marked `autofocus`, else to its container. Mounted open, it moves none (POP-19), waiting or not.
+/** Where focus is: the element's id, else what of the popover's own shadow root holds it, else its tag. */
+const focusAt = (page: Page) =>
+  page.evaluate(() => {
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    if (!active) return 'none';
+    if (active.id) return `#${active.id}`;
+    if (document.getElementById('s')?.shadowRoot?.contains(active)) return `popover .${[...active.classList].join('.')}`;
+    return active.localName;
+  });
+
+const MARKED = [
+  { name: 'to its container', content: '<p>Used</p>', focus: 'popover .container' },
+  { name: 'to the element marked autofocus', content: '<p>Used</p><button id="f" type="button" autofocus>Manage</button>', focus: '#f' },
+] as const;
+
+/** The popover in a dialog the page's markup writes closed: neither its anchor nor the popover is drawn until the dialog is shown. */
+async function mountInClosedDialog(page: Page, popover: string) {
+  await page.setViewportSize({ width: 800, height: 600 });
+  const content = `<button id="a" type="button">Storage</button>${popover}`;
+  await mountFixtures(page, loadSpec('dialog'), { icons: true, fixtures: [{ id: 'd', props: { open: false, headline: 'Letters' }, content }], reducedMotion: true });
+}
+
+/**
+ * Where the anchor is not drawn: in a dialog not shown yet, which holds the popover too, so nothing of it can take focus
+ * as it opens; or in a section of the page under `display: none`, the popover drawn outside it, so the surface takes
+ * focus as it opens and leaves the top layer with it as it starts to wait. Each with the product's own control `#o`
+ * outside, which has focus as the product opens the popover by script, and what draws the anchor.
+ */
+const PLACES = [
+  {
+    name: 'in a dialog not shown yet',
+    mount: async (page: Page, content: string) => {
+      await mountInClosedDialog(page, `<tanrei-popover id="s" anchor="a" label="Storage">${content}</tanrei-popover>`);
+      await page.evaluate(() => {
+        const opener = document.createElement('button');
+        opener.id = 'o';
+        opener.type = 'button';
+        opener.textContent = 'Open';
+        document.querySelector('main')!.prepend(opener);
+      });
+    },
+    draw: (page: Page) => setOpen(page, 'tanrei-dialog', true),
+  },
+  {
+    name: 'in a section not shown yet',
+    mount: async (page: Page, content: string) => {
+      await page.setViewportSize({ width: 800, height: 600 });
+      await mountFixtures(page, loadSpec('popover'), { icons: true, fixtures: [], reducedMotion: true });
+      await page.evaluate((html) => {
+        const main = document.querySelector('main') as HTMLElement;
+        main.style.display = 'block';
+        main.innerHTML = `<div style="padding: 100px"><button id="o" type="button">Open</button><div id="w" style="display: none"><button id="a" type="button">Storage</button></div><tanrei-popover id="s" anchor="a" label="Storage">${html}</tanrei-popover></div>`;
+      }, content);
+    },
+    draw: (page: Page) =>
+      rewrite(page.locator('#w'), (el) => {
+        el.style.display = 'block';
+      }),
+  },
+] as const;
+
+for (const place of PLACES) {
+  test.describe(`popover opened ${place.name}`, () => {
+    for (const marked of MARKED) {
+      test(`POP-19, POP-5: opened by the product while its anchor is not drawn, focus stays where it was while it waits and nothing closes it; once the anchor is drawn it is shown beside it and focus moves in ${marked.name}`, async ({ page }) => {
+        await place.mount(page, marked.content);
+        await page.locator('#o').focus();
+        await listen(page);
+        await setOpen(page, '#s', true);
+        // A second frame: a placement asked for by the opening has been made by then.
+        await askForFrame(page);
+        expect(await shown(page), 'waits out of the top layer').toBe(false);
+        expect(await focusAt(page), 'focus stays where it was while nothing of the popover is drawn').toBe('#o');
+        expect(await log(page), 'nothing heard as focus leaving it').toEqual([]);
+        expect(await isOpen(page)).toBe(true);
+        // Its anchor drawn: placed and shown beside it, the topmost there, and focus moved in.
+        await place.draw(page);
+        await expectBeside(page, '#a', null);
+        await expect.poll(() => focusAt(page)).toBe(marked.focus);
+        expect(await log(page)).toEqual([]);
+      });
+    }
+  });
+}
+
+test.describe('popover mounted open in a dialog not shown yet', () => {
+  test('POP-19, POP-5: mounted open while its anchor is not drawn, it moves no focus when it is shown at last', async ({ page }) => {
+    await mountInClosedDialog(page, `<tanrei-popover id="s" anchor="a" label="Storage" open>${MARKED[1].content}</tanrei-popover>`);
+    await listen(page);
+    await setOpen(page, 'tanrei-dialog', true);
+    await expectBeside(page, '#a', null);
+    // A frame more: a focus moved as it was shown has been moved by then.
+    await askForFrame(page);
+    expect(await focusAt(page)).not.toBe('#f');
+    expect(await focusAt(page)).not.toMatch(/^popover /);
+    expect(await log(page)).toEqual([]);
+  });
+});
