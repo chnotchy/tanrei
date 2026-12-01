@@ -181,7 +181,8 @@
 //   follow      — FollowController: an overlay placed by script follows its anchor by events (scroll, resize, sizes, a place
 //                 that changed with no event, a motion beginning), frame by frame only while something moves (TIP-9,
 //                 MNU-2, FBM-13, SRC-7, DTM-2), and says when its anchor is no longer drawn (anchorUndrawn(): out of the
-//                 page, display none, visibility hidden, skipped by content-visibility; MNU-65, DTM-51); given changed(), a
+//                 page, display none, visibility hidden, skipped by content-visibility; MNU-65, DTM-51), or waits for one
+//                 not drawn since the overlay was shown (anchorDrawn(), start(true), drawn(); POP-5); given changed(), a
 //                 frame's check is read in the frame's read phase
 //   disclosure  — lineArrow(): the arrow key toward the end or the start of the line, for a row that opens and closes what is
 //                 under it (a navigation drawer's group, NVD-45; an accordion's header, ACC-11)
@@ -264,7 +265,7 @@ export { DIRECTION_PROBE, DirAttributeWatch, DirectionController, directionOf, d
 export { lineArrow } from './disclosure.js';
 export { PendingGlyphs, isGlyphProbe } from './glyph-pending.js';
 export { FacesWatch, type FacesChanged } from './faces.js';
-export { FollowController, type FollowOptions, anchorUndrawn } from './follow.js';
+export { FollowController, type FollowOptions, anchorDrawn, anchorUndrawn } from './follow.js';
 export {
   ANCHORED_PLACEMENTS,
   type AnchoredArrow,

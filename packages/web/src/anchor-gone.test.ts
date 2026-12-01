@@ -91,16 +91,23 @@ for (const subject of SUBJECTS) {
   });
 }
 
-// An anchor that has not been drawn yet has not gone (POP-5, SEL-24, CMB-22): a surface written open inside a dialog the
-// page's markup writes open stands against an anchor with no box until the dialog is shown, and waits for it — then it
-// is placed beside it, above the dialog in the top layer. An anchor that goes once it has been drawn closes it as above.
+// An anchor that has not been drawn yet has not gone (POP-5, SEL-24, CMB-22, MNU-65, DTM-51): a surface written open
+// inside a dialog the page's markup writes open stands against an anchor with no box until the dialog is shown, and
+// waits for it — then it is placed beside it, above the dialog in the top layer, and a surface that takes focus when it
+// opens takes it then (MNU-1, DTM-3). An anchor that goes once it has been drawn closes it as above.
 /** More options than the list shows at once, the chosen one last: the list scrolls it into view (SEL-25, CMB-23). */
 const MANY = Array.from({ length: 30 }, (_, n) => `<tanrei-option value="o${n}">Option ${n}</tanrei-option>`).join('');
+/** `focus`: what has focus once the surface is shown, for a surface that moves it into itself (the page's focused element). */
 const UNDRAWN = [
-  { name: 'popover', ids: 'POP-5, POP-21', anchor: '#a', heard: 'close:anchor-hidden', chosen: null, markup: `<button id="a" type="button">Storage</button><tanrei-popover id="s" anchor="a" label="Storage" open><p>Used</p></tanrei-popover>` },
-  { name: 'select', ids: 'SEL-24, SEL-25, SEL-27', anchor: '#s', heard: 'toggle:anchor-hidden', chosen: 'Option 29', markup: `<tanrei-select id="s" label="Letter" value="o29" open>${MANY}</tanrei-select>` },
-  { name: 'combobox', ids: 'CMB-22, CMB-23', anchor: '#s', heard: 'toggle:anchor-hidden', chosen: 'Option 29', markup: `<tanrei-combobox id="s" label="Letter" value="o29" open>${MANY}</tanrei-combobox>` },
+  { name: 'popover', ids: 'POP-5, POP-21', anchor: '#a', heard: 'close:anchor-hidden', chosen: null, focus: null, markup: `<button id="a" type="button">Storage</button><tanrei-popover id="s" anchor="a" label="Storage" open><p>Used</p></tanrei-popover>` },
+  { name: 'select', ids: 'SEL-24, SEL-25, SEL-27', anchor: '#s', heard: 'toggle:anchor-hidden', chosen: 'Option 29', focus: null, markup: `<tanrei-select id="s" label="Letter" value="o29" open>${MANY}</tanrei-select>` },
+  { name: 'combobox', ids: 'CMB-22, CMB-23', anchor: '#s', heard: 'toggle:anchor-hidden', chosen: 'Option 29', focus: null, markup: `<tanrei-combobox id="s" label="Letter" value="o29" open>${MANY}</tanrei-combobox>` },
+  { name: 'menu', ids: 'MNU-65, MNU-1', anchor: '#a', heard: 'close:anchor-hidden', chosen: null, focus: '#s > tanrei-menu-item[label="Cut"]', markup: `<button id="a" type="button">Edit</button><tanrei-menu id="s" anchor="a" open><tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-menu-item label="Copy"></tanrei-menu-item></tanrei-menu>` },
+  { name: 'date-time-picker', ids: 'DTM-51, DTM-3', anchor: '#a', heard: 'close:anchor-hidden', chosen: null, focus: '#s', markup: `<button id="a" type="button">Date</button><tanrei-date-time-picker id="s" presentation="docked" anchor="a" label="Date" value="2026-09-17" open></tanrei-date-time-picker>` },
 ] as const;
+
+/** What has focus in the page: the element `document.activeElement` names (a shadow root's focus is its host's). */
+const hasFocus = (page: Page, selector: string) => page.evaluate((each) => !!document.activeElement?.matches(each), selector);
 
 /** The dialog the page's markup writes open, holding the subject: a document of its own, as a product's page writes it. */
 async function mountInDialog(page: Page, content: string) {
@@ -132,7 +139,7 @@ const setOpen = (page: Page, selector: string, open: boolean) =>
  * The surface stands beside its anchor and is the topmost thing drawn there: what the window shows at the middle of its
  * box is the component (its shadow root's surface), not the dialog it is in.
  */
-async function expectBeside(page: Page, anchor: string, chosen: string | null) {
+async function expectBeside(page: Page, anchor: string, chosen: string | null, focus: string | null) {
   await expect.poll(() => shown(page)).toBe(true);
   const placed = () =>
     page.evaluate((selector) => {
@@ -142,11 +149,15 @@ async function expectBeside(page: Page, anchor: string, chosen: string | null) {
       const [s, a] = [surface.getBoundingClientRect(), document.querySelector(selector)!.getBoundingClientRect()];
       const hit = document.elementFromPoint(s.x + s.width / 2, s.y + s.height / 2);
       // The component, or what it slots into its surface (a popover's content).
-      // On the side it took — below, or above where a long list has more room there — and off the anchor's edge.
-      const beside = surface.dataset.side === 'bottom' ? s.top >= a.bottom - 0.5 : surface.dataset.side === 'top' && s.bottom <= a.top + 0.5;
+      // On the side it took — below, or above where a long list has more room there — and off the anchor's edge (a
+      // docked picker names no side: below or above it).
+      const side = surface.dataset.side;
+      const [below, above] = [s.top >= a.bottom - 0.5, s.bottom <= a.top + 0.5];
+      const beside = side === undefined ? below || above : side === 'bottom' ? below : side === 'top' && above;
       return { beside, topmost: !!hit && host.contains(hit) };
     }, anchor);
   await expect.poll(placed).toEqual({ beside: true, topmost: true });
+  if (focus) await expect.poll(() => hasFocus(page, focus), 'focus moved into the surface once it is shown').toBe(true);
   if (!chosen) return;
   // The whole of the chosen option is in view in the list's box that scrolls.
   const revealed = () =>
@@ -166,7 +177,7 @@ for (const subject of UNDRAWN) {
     test(`${subject.ids}: an anchor not drawn yet has not gone — written open in a dialog the page's markup writes open, the surface waits for the dialog and is then shown beside its anchor, above the dialog, a list with its chosen option in view; opened by the product while the dialog is closed, it waits again; once drawn, the anchor hidden with the dialog closes it once`, async ({ page }) => {
       await mountInDialog(page, subject.markup);
       await expect.poll(() => isOpen(page), 'still open: an anchor not drawn yet is not one that went').toBe(true);
-      await expectBeside(page, subject.anchor, subject.chosen);
+      await expectBeside(page, subject.anchor, subject.chosen, subject.focus);
       await listen(page);
       // Drawn, then hidden with its dialog: gone, once.
       await setOpen(page, 'tanrei-dialog', false);
@@ -181,7 +192,7 @@ for (const subject of UNDRAWN) {
       expect(await isOpen(page)).toBe(true);
       // Its anchor drawn: placed and shown, and nothing said.
       await setOpen(page, 'tanrei-dialog', true);
-      await expectBeside(page, subject.anchor, subject.chosen);
+      await expectBeside(page, subject.anchor, subject.chosen, subject.focus);
       expect(await log(page)).toEqual([]);
     });
   });
@@ -269,7 +280,7 @@ for (const place of PLACES) {
         expect(await isOpen(page)).toBe(true);
         // Its anchor drawn: placed and shown beside it, the topmost there, and focus moved in.
         await place.draw(page);
-        await expectBeside(page, '#a', null);
+        await expectBeside(page, '#a', null, null);
         await expect.poll(() => focusAt(page)).toBe(marked.focus);
         expect(await log(page)).toEqual([]);
       });
@@ -282,7 +293,7 @@ test.describe('popover mounted open in a dialog not shown yet', () => {
     await mountInClosedDialog(page, `<tanrei-popover id="s" anchor="a" label="Storage" open>${MARKED[1].content}</tanrei-popover>`);
     await listen(page);
     await setOpen(page, 'tanrei-dialog', true);
-    await expectBeside(page, '#a', null);
+    await expectBeside(page, '#a', null, null);
     // A frame more: a focus moved as it was shown has been moved by then.
     await askForFrame(page);
     expect(await focusAt(page)).not.toBe('#f');

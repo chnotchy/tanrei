@@ -37,6 +37,12 @@ import { cancelPhaseRead, readInPhase } from './read-phase.js';
 // these is seen by the observers above: the anchor's size becomes 0 × 0 (a ResizeObserver report), or an attribute
 // changed on an ancestor (a class, a style).
 //
+// An anchor that has not been drawn since the overlay was shown — in a dialog or a sheet not shown yet — has not gone
+// (POP-5, MNU-65, DTM-51): an overlay opened by script, or written open, inside a dialog that is closed waits for it.
+// `start(true)` starts following such an anchor: until it is drawn the component is told nothing and nothing is placed
+// against it, and once it is the component is told (`drawn()`) and the following goes on as above. The same observers
+// see it drawn: its size becomes more than 0 × 0, or the dialog's `open` (an attribute on an ancestor) is set.
+//
 // What this cannot see (the frame loop could): an element followed that moves by less than a pixel with no event, one
 // that moves while it is wholly outside the viewport or has no area, a style sheet replaced so that an inherited value
 // changes with no attribute changed on an ancestor, and an anchor moved to another parent while the overlay is open.
@@ -49,6 +55,8 @@ const MOTION_EVENTS = ['transitionrun', 'transitionstart', 'animationstart', 'an
 
 type Host = ReactiveControllerHost & HTMLElement;
 type Maybe = Element | null | undefined;
+/** Whether the anchor is not drawn (`readGone()`), or not drawn yet and waited for. */
+type Gone = boolean | 'waiting';
 
 export interface FollowOptions {
   /** The elements whose place decides the placement (the anchor; a submenu's item), read again after every check. */
@@ -66,6 +74,24 @@ export interface FollowOptions {
   anchor?: () => Element | null | undefined;
   /** The anchor is no longer drawn (`anchorUndrawn()`): called once each time it goes, with no placement for it. */
   undrawn?: () => void;
+  /**
+   * The anchor waited for (`start(true)`) is drawn at last: called once, in a check, before anything is placed against
+   * it. One that leaves the page, or is drawn out of sight (skipped by `content-visibility`), has gone instead
+   * (`undrawn()`).
+   */
+  drawn?: () => void;
+}
+
+/**
+ * Whether an anchor in the page is drawn: it has a box (`display: none` on it or an ancestor — a dialog or a sheet not
+ * shown yet — leaves it none) and is not hidden (`visibility: hidden`, a closed `<details>`). Only an empty box is asked
+ * whether it is drawn at all: an anchor of some size reads nothing more for its box. What an overlay shown while its
+ * anchor is not drawn waits for (POP-5, MNU-65, DTM-51).
+ */
+export function anchorDrawn(element: Element, box: DOMRectReadOnly = element.getBoundingClientRect()): boolean {
+  if (!element.isConnected) return false;
+  if (box.width === 0 && box.height === 0 && element.getClientRects().length === 0) return false;
+  return typeof element.checkVisibility !== 'function' || element.checkVisibility({ visibilityProperty: true });
 }
 
 /**
@@ -91,7 +117,7 @@ const boxOf = (box: DOMRectReadOnly) => `${box.left},${box.top},${box.width},${b
 /**
  * Follows what an overlay is placed against by events, frame by frame only while it moves (TIP-9, MNU-2, MNU-46,
  * FBM-13, SRC-7, DTM-2), and tells it when its anchor is no longer drawn (MNU-65, DTM-51). `start()` when the overlay is
- * shown and placed, `stop()` when it is hidden.
+ * shown and placed — `start(true)` when it is shown and waits for its anchor to be drawn — `stop()` when it is hidden.
  */
 export class FollowController implements ReactiveController {
   private active = false;
@@ -116,6 +142,8 @@ export class FollowController implements ReactiveController {
   private undrawn = false;
   /** The anchor last found, from `start()` on: one taken out of the page is no longer found by its id, and is still the one that went. */
   private lastAnchor: Element | null = null;
+  /** Started with `start(true)`, and the anchor not drawn since: it has not gone (`drawn()`). */
+  private awaiting = false;
 
   constructor(
     private readonly host: Host,
@@ -138,10 +166,15 @@ export class FollowController implements ReactiveController {
     this.stop();
   }
 
-  start() {
+  /**
+   * `waiting`: the overlay is shown while its anchor is in the page and not drawn (`anchorDrawn()`), and waits for it:
+   * nothing is checked and nothing told of it as gone until it is drawn, and then `drawn()` is called.
+   */
+  start(waiting = false) {
     if (this.active || typeof window === 'undefined') return;
     this.active = true;
     this.undrawn = false;
+    this.awaiting = waiting;
     // The anchor it is shown against now: one taken out of the page before the first check is still the one that went
     // (found by its id no longer, and remembered by no check yet).
     this.lastAnchor = this.options.anchor?.() ?? null;
@@ -178,6 +211,7 @@ export class FollowController implements ReactiveController {
     this.followed = [];
     this.sized = [];
     this.lastAnchor = null;
+    this.awaiting = false;
   }
 
   /** Something this cannot see may have changed the placement: checked in the next frame, and for as long as it changes. */
@@ -234,18 +268,30 @@ export class FollowController implements ReactiveController {
     return this.tellGone(this.readGone());
   }
 
-  /** Whether the anchor is not drawn, read and nothing written. */
-  private readGone(): boolean {
+  /**
+   * Whether the anchor is not drawn, read and nothing written: `'waiting'` while one waited for (`start(true)`) is in the
+   * page and has not been drawn yet.
+   */
+  private readGone(): Gone {
     if (!this.options.undrawn) return false;
     const found = this.options.anchor?.() ?? null;
     if (found) this.lastAnchor = found;
     const anchor = found ?? this.lastAnchor;
+    if (this.awaiting && anchor?.isConnected && !anchorDrawn(anchor)) return 'waiting';
     return !!anchor && anchorUndrawn(anchor);
   }
 
-  /** Tells the component the first time the anchor is found not drawn (`readGone`); returns whether it is gone. */
-  private tellGone(gone: boolean): boolean {
+  /**
+   * Tells the component the first time the anchor is found not drawn (`readGone`), or that the anchor waited for is
+   * drawn; returns whether nothing is to be placed against it (gone, or still waited for).
+   */
+  private tellGone(gone: Gone): boolean {
     if (!this.options.undrawn) return false;
+    if (gone === 'waiting') return true;
+    if (this.awaiting) {
+      this.awaiting = false;
+      if (!gone) this.options.drawn?.();
+    }
     if (gone && !this.undrawn) {
       this.undrawn = true;
       this.options.undrawn?.();
@@ -258,8 +304,10 @@ export class FollowController implements ReactiveController {
    * what the read phase read of the anchor and of the placement (`phaseStep`) — the check is made only where that
    * changed.
    */
-  private run(read?: { gone: boolean; changed: boolean }): boolean {
+  private run(read?: { gone: Gone; changed: boolean }): boolean {
     if (read ? this.tellGone(read.gone) : this.anchorGone()) return false;
+    // Told its anchor is drawn at last (`drawn()`), the component may have stopped following.
+    if (!this.active) return false;
     const changed = read ? read.changed && this.options.check() : this.options.check();
     // What the check wrote on what is watched (the surface's place, its cap read and put back) is the component's own,
     // not a move: an attribute record it left would ask for the next frame, and that frame's check for the one after.

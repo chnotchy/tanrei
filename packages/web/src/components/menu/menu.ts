@@ -5,6 +5,7 @@ import { html as staticHtml, literal } from 'lit/static-html.js';
 import {
   AppearController,
   AvailabilityController,
+  anchorDrawn,
   documentPainted,
   readInPhase,
   CoalescedSync,
@@ -1454,6 +1455,11 @@ export class TanreiMenu extends TanreiElement {
   private readonly keys = new WeakMap<Level, RovingKeys>();
   private closeRequested = false;
   private shown = false;
+  /**
+   * MNU-65: open while what it is placed against has not been drawn since it opened (in a dialog not shown yet): it waits
+   * for it out of the top layer, and appears beside it once it is drawn (`arrive()`).
+   */
+  private waiting = false;
   /** Its appearance (MNU-4): opened and closed, turned round, made at once (src/primitives/motion.ts). */
   private readonly appear = new AppearController(this, { motion: () => this.surface });
   /** The menu has been presented (in the top layer or in place) since it was last closed: closing it closes its submenus (MNU-49). */
@@ -2665,9 +2671,10 @@ export class TanreiMenu extends TanreiElement {
     sized: () => [this.surface, this.scrollBox, ...this.overlaid().flatMap((submenu) => [submenu.surfaceElement, submenu.scrollElement])],
     check: this.follow,
     changed: this.followChanged,
-    // MNU-65: what it is placed against is no longer drawn.
+    // MNU-65: what it is placed against is no longer drawn — or, waited for, is drawn at last.
     anchor: () => this.followedElement,
     undrawn: () => this.requestClose('anchor-hidden'),
+    drawn: () => this.arrive(),
   });
 
   private overlaid(): TanreiSubmenu[] {
@@ -2711,9 +2718,41 @@ export class TanreiMenu extends TanreiElement {
       this.appear.enter(true);
       return;
     }
+    this.present();
+  }
+
+  /** MNU-65: what the menu waited for is drawn at last — it appears beside it, its submenus with it, and takes focus (MNU-1). */
+  private arrive() {
+    if (!this.waiting) return;
+    this.waiting = false;
+    if (!this.open || this.inline) return;
+    this.present();
+    this.presentSubmenus();
+  }
+
+  /** `show()` in the top layer: placed and followed, appearing; focus to its first item — or waiting for its anchor. */
+  private present() {
+    const surface = this.surface;
+    if (!surface) return;
+    this.waiting = false;
     // Still leaving, it stays in the top layer and turns round from where its exit has got to (MNU-4).
     const leaving = surface.matches(':popover-open');
     if (!leaving) surface.showPopover();
+    // MNU-65: what it is placed against, in the page and not drawn since it opened — in a dialog or a sheet not shown yet,
+    // under `display: none` — has not gone out of sight. The menu waits for it out of the top layer (a surface put there
+    // before its dialog would stand below it; one still leaving goes at once), placed nowhere, taking no focus and
+    // hearing no press outside, and appears beside it once it is drawn (`arrive()`). Read once it is in the top layer,
+    // as the placement reads: one layout for both. The rule is the anchored surface's (POP-5), and so are its reads:
+    // `anchorDrawn()`, and the follow loop's `start(true)` that tells it when the anchor is drawn. The menu does not use
+    // that surface itself: it places by `placeMenu()` and `placeAtPoint()`, and holds its submenus' surfaces.
+    const against = this.followedElement;
+    if (against?.isConnected && !anchorDrawn(against)) {
+      void this.appear.exit(true);
+      surface.hidePopover();
+      this.waiting = true;
+      this.following.start(true);
+      return;
+    }
     // MNU-68: from the top of its list, also where it opens again before its closing motion has ended.
     const scroll = this.scrollBox;
     if (scroll) scroll.scrollTop = 0;
@@ -2733,6 +2772,7 @@ export class TanreiMenu extends TanreiElement {
   /** MNU-1, MNU-4, MNU-49: focus back to the anchor if it was inside; every submenu closed with it; leaving, then out of the top layer. */
   private hide() {
     const surface = this.surface;
+    this.waiting = false;
     this.stopFollowing();
     this.forgetPointer();
     if (!surface) return;

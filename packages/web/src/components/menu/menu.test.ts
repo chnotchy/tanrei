@@ -27,6 +27,7 @@ import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js
 import { expectGoneWhileSkipped } from '../../../test/skipped-exit.js';
 import { controlledElements, controlledInTree } from '../../../test/controlled-list.js';
 import { CONTROL_HEIGHTS, atControlHeight } from '../../../test/control-height.js';
+import { askForFrame, rewrite } from '../../../test/frame-asked.js';
 
 const spec = loadSpec('menu');
 type P = Page;
@@ -606,6 +607,49 @@ test.describe('overlay', () => {
     await expect.poll(() => log(page)).toEqual(['close:anchor-hidden']);
     await expect.poll(() => isOpen(page, 'edit')).toBe(false);
     expect(await log(page), 'once').toEqual(['close:anchor-hidden']);
+  });
+
+  test('MNU-65, MNU-1, MNU-49: an anchor not drawn since the menu opened has not gone — opened by the product while its anchor is in a dialog that is closed, with a submenu written open, the menu stays open, out of the top layer, takes no focus and says nothing; once the dialog is shown, the menu and its submenu are drawn beside their anchors above the dialog and focus is on the first item, with nothing said', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 600 });
+    const content = `<button id="a" type="button">Edit</button><tanrei-menu id="m" anchor="a"><tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="More" open><tanrei-menu-item label="One"></tanrei-menu-item></tanrei-submenu></tanrei-menu>`;
+    await mountFixtures(page, loadSpec('dialog'), { icons: true, fixtures: [{ id: 'd', props: { open: false, headline: 'Edit' }, content }], reducedMotion: true });
+    await page.evaluate(() => {
+      const log: string[] = ((window as any).log = []);
+      const m = document.getElementById('m') as any;
+      // A close is granted, as a product does; a toggle of the submenu is the person's, and none is expected.
+      m.addEventListener('close', (e: CustomEvent) => {
+        log.push(`close:${e.detail.reason}`);
+        m.open = false;
+      });
+      m.addEventListener('toggle', () => log.push('toggle'));
+    });
+    const host = page.locator('#m');
+    const more = page.locator('#m > tanrei-submenu');
+    /** Whether the surface of `el` stands in the top layer and is the topmost thing drawn at its middle. */
+    const atop = (locator: Locator) =>
+      locator.evaluate((el) => {
+        const surface = el.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+        if (!surface.matches(':popover-open')) return 'not shown';
+        const box = surface.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return !!hit && el.contains(hit) ? 'atop' : 'under';
+      });
+    await rewrite(host, (el) => ((el as any).open = true));
+    // A second frame: a check asked for by the opening has been made by then.
+    await askForFrame(page);
+    expect(await atop(host), 'waits out of the top layer').toBe('not shown');
+    expect(await atop(more), 'its submenu with it').toBe('not shown');
+    expect(await host.evaluate((el: any) => el.open)).toBe(true);
+    expect(await page.evaluate(() => !document.activeElement?.closest('tanrei-menu')), 'no focus in a menu not shown').toBe(true);
+    expect(await log(page)).toEqual([]);
+    await rewrite(page.locator('tanrei-dialog'), (el) => ((el as any).open = true));
+    await expect.poll(() => atop(host)).toBe('atop');
+    await expect.poll(() => atop(more)).toBe('atop');
+    // Beside its anchor, below it (bottom-start), off its edge.
+    const [a, s] = await Promise.all([bounds(page.locator('#a')), bounds(host.locator('> .surface'))]);
+    expect(s.y).toBeGreaterThanOrEqual(a.y + a.height - 0.5);
+    await expect.poll(() => focused(page), 'MNU-1: focus on its first item').toBe('Cut');
+    expect(await log(page), 'no focus-out, no anchor-hidden').toEqual([]);
   });
 
   test('MNU-4: opening, the surface appears from where the appearance starts it — opacity 0 and scale 0.96 under the default system — grown from the middle of its edge that faces the anchor, over the open motion on its curve; closing, it leaves the same way back over the close motion on the accelerating curve, its last frame leaving no more than that curve does; nothing flickers, and it stands where it rests from its first frame', async ({ page }) => {
