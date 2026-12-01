@@ -98,6 +98,8 @@ jobs:
         run: node packages/tools/src/cli.js validate
       - name: Drift (spec ↔ implementation parity, generated files up to date)
         run: node packages/tools/src/cli.js drift
+      - name: Lint the web components (a size or a position read only once laid out; about a second)
+        run: pnpm --filter @tanrei/web lint
       - name: Secret scan
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
