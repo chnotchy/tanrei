@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [],
+  "categories": { "correctness": "off" },
+  "jsPlugins": ["./lint/layout-reads.js"],
+  "ignorePatterns": ["src/**/*.test.ts"],
+  "rules": { "tanrei/layout-reads": "error" }
+}
