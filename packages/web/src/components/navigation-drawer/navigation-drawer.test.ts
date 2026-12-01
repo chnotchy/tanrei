@@ -1700,6 +1700,44 @@ test.describe('the collapsed form', () => {
     expectAnimated(seen, 'width');
   });
 
+  test('NVD-40: a modal collapsible drawer written open in a dialog that is shown only one to three frames after the drawer was first drawn — where its column has no layout to be measured — stands over its column once the dialog is shown: as tall as the column and at its start, 240 wide, its rows as wide as they are in a page of its own', async ({ page }) => {
+    const id = 'modal-collapsible-open';
+    await page.setViewportSize(drawerWindow(id));
+    /** The drawer's dialog and its column (the host) as they are drawn, and the first destination's row. */
+    const measure = () =>
+      drawer(page, id).evaluate((el: HTMLElement) => {
+        const dialog = el.shadowRoot!.querySelector('dialog')!.getBoundingClientRect();
+        const host = el.getBoundingClientRect();
+        const row = el.querySelector('tanrei-navigation-drawer-item')!.shadowRoot!.querySelector('.row > .container')!.getBoundingClientRect();
+        const r = (n: number) => Math.round(n * 100) / 100;
+        return { top: r(dialog.top - host.top), start: r(dialog.left - host.left), height: r(dialog.height - host.height), width: r(dialog.width), row: r(row.width), column: host.height > 0 };
+      });
+    await mount(page, only(id));
+    await motionEnded(page);
+    const own = await measure();
+    expect(own).toEqual({ top: 0, start: 0, height: 0, width: 240, row: own.row, column: true });
+    expect(own.row).toBeGreaterThan(72);
+    for (const after of [1, 2, 3]) {
+      await mount(page, only(id));
+      await page.evaluate(async (count) => {
+        // The same drawer, drawn in a closed dialog: its column has no layout in its first frame.
+        const stage = document.querySelector<HTMLElement>('.stage[data-fixture]')!;
+        const markup = stage.outerHTML;
+        stage.remove();
+        const dialog = document.createElement('dialog');
+        dialog.style.cssText = 'max-block-size: none; padding: 0; border: 0;';
+        dialog.innerHTML = markup;
+        document.body.append(dialog);
+        await (dialog.querySelector('tanrei-navigation-drawer') as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+        const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        for (let i = 0; i < count; i++) await frame();
+        dialog.showModal();
+      }, after);
+      await motionEnded(page);
+      expect(await measure(), `shown ${after} frame(s) after its first update`).toEqual(own);
+    }
+  });
+
   test('NVD-40: closing, the drawer is never swapped for another look — 800 wide the dialog narrows to its column and its color, elevation, corners and edge move to the column’s with it, in every engine, the column then drawn as its last frame was, and the selected destination’s color moves with its width, focused or not (NVD-35); 390 wide the modal drawer slides all the way out before it leaves, its scrim gone from the first frame (MOT-8); 1280 wide the standard drawer keeps its look while it collapses — and the column’s last look is the docked column’s', async ({ page }) => {
     const docs = (open: boolean) => [rail('r', MAIL, { responsive: true, open, expanded: true })];
     // 1280: the docked drawer collapses to its column (NVD-35); its look is the standard drawer's throughout.
