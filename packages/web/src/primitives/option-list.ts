@@ -750,6 +750,8 @@ export interface AnchoredOptionListOptions {
   inline: () => boolean;
   /** The field went out of sight while the list is shown. */
   gone: () => void;
+  /** The list waits for a field not drawn since it was shown, or is shown beside it now (`AnchoredSurfaceOptions.waiting`). */
+  waiting: (waiting: boolean) => void;
 }
 
 /**
@@ -758,7 +760,7 @@ export interface AnchoredOptionListOptions {
  * together, above it where below has no room, limited to the room where neither has, following the field, without an
  * arrow.
  */
-export function anchoredOptionList(host: Host & { renderRoot: HTMLElement | DocumentFragment }, { anchor, inline, gone }: AnchoredOptionListOptions): AnchoredSurfaceController {
+export function anchoredOptionList(host: Host & { renderRoot: HTMLElement | DocumentFragment }, { anchor, inline, gone, waiting }: AnchoredOptionListOptions): AnchoredSurfaceController {
   const find = (selector: string) => host.renderRoot?.querySelector<HTMLElement>(selector) ?? null;
   return new AnchoredSurfaceController(host, {
     surface: () => find('.surface'),
@@ -784,6 +786,7 @@ export function anchoredOptionList(host: Host & { renderRoot: HTMLElement | Docu
     },
     scroller: () => find('.scroll'),
     gone,
+    waiting,
   });
 }
 
