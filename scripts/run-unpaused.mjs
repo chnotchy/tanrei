@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs a turbo task over the workspace minus the packages of the paused native platforms
-// (packages/tools/paused-platforms.json, the list CI's changes job reads), so the root `pnpm build`, `pnpm test` and
-// `pnpm check` check what CI checks and nothing CI does not. A paused platform is still run on its own:
+// (packages/tools/paused-platforms.json, the list CI's changes job reads), so the root `pnpm validate`, `pnpm build`,
+// `pnpm test` and `pnpm check` check what CI checks and nothing CI does not. A paused platform is still run on its own:
 // `pnpm --filter @tanrei/<platform> test`.
 //
 //   node scripts/run-unpaused.mjs <task> [turbo options…]
