@@ -80,6 +80,7 @@ import { TanreiElement } from '../../primitives/element.js';
 import { startFromNextFrame, statesFromNextFrame } from '../../primitives/motion.js';
 import { cancelPhaseRead, readInPhase, readTogether } from '../../primitives/read-phase.js';
 import { openInOrder } from '../../primitives/modal-order.js';
+import { ResizeWatch } from '../../primitives/resize-watch.js';
 import { DEBUG } from '../../primitives/debug.js';
 // What the drawer writes on its host, its dialog or its panel (each holds every item) is written counted: a custom
 // property written alone leaves the element's number of them as it was, and WebKit then compares the token set each
@@ -2221,6 +2222,12 @@ export class TanreiNavigationDrawer extends TanreiElement {
   private readonly mainActionRead = {};
   /** NVD-62: the first frame's order is owed: the cells are drawn, and the items wait for the phase to be placed. */
   private firstLook = false;
+  /**
+   * NVD-57, NVD-61: the items were not laid out when they were to be placed for the drawer's first appearance — it was
+   * drawn in a surface not shown yet (a dialog, a sheet) — and are watched until they have a size (`itemsSized`).
+   */
+  private lookUnsized = false;
+  private readonly itemsSizes = new ResizeWatch(() => this.itemsSized());
 
   /** @internal NVD-62: the drawer's first frame is not drawn yet: its groups read it (a group opened for the selection stays open until then, NVD-58). */
   get arriving(): boolean {
@@ -2932,8 +2939,8 @@ export class TanreiNavigationDrawer extends TanreiElement {
         }
         // Each run of the first frame's order starts where the product put the items — at their start, if it said
         // nothing — so that a run made while cells were still arriving leaves no trace in the next.
-        if (first) this.applyOffset(true);
-        this.bringSelectionIntoView();
+        if (first) this.firstPlacement();
+        else this.bringSelectionIntoView();
       }
     } finally {
       this.viewing = false;
@@ -3097,6 +3104,37 @@ export class TanreiNavigationDrawer extends TanreiElement {
     this.updatePins();
   }
 
+  /**
+   * NVD-57, NVD-61, NVD-62: the drawer's first appearance — the items at the offset the product gave (at their start
+   * where it gave none), then the selection brought into view. A drawer whose items are not laid out — drawn in a dialog
+   * or a sheet that is not shown yet, or shown only frames after the drawer's first frame — has nothing to scroll by: its
+   * first appearance is when they have a size (`itemsSized`), before that frame is painted. A modal drawer's own dialog
+   * is not waited for: its opening writes the offset and its focus brings the selection into view (NVD-19, `show()`).
+   */
+  private firstPlacement() {
+    const scroller = this.scroller;
+    if (scroller && !scroller.clientHeight && !this.modal) {
+      this.lookUnsized = true;
+      this.itemsSizes.watch(scroller);
+      return;
+    }
+    this.stopSizeWatch();
+    this.applyOffset(true);
+    this.bringSelectionIntoView();
+  }
+
+  /** NVD-57, NVD-61: the items that were not laid out at the drawer's first appearance have a size: they are placed now. */
+  private itemsSized() {
+    if (!this.lookUnsized || !this.scroller?.clientHeight) return;
+    if (this.modal) this.stopSizeWatch();
+    else this.firstPlacement();
+  }
+
+  private stopSizeWatch() {
+    this.lookUnsized = false;
+    this.itemsSizes.stop();
+  }
+
   /** NVD-61: the items go to the offset the product gave; `orStart`: to their start, the default, where it gave none. */
   private applyOffset(orStart = false) {
     const scroller = this.scroller;
@@ -3203,6 +3241,9 @@ export class TanreiNavigationDrawer extends TanreiElement {
     this.watchDir(true);
     // NVD-77: a drawer put back watches its groups again (its items are told again only where they change).
     if (this.hasUpdated) this.watchPinnedRows(true);
+    // NVD-57: so does one whose first appearance waits for its items to have a size.
+    const scroller = this.scroller;
+    if (this.lookUnsized && scroller) this.itemsSizes.watch(scroller);
     // What the drawer opens after its first frame takes its motion (NVD-58).
     // NVD-62: until then it is drawn as it is given, without motion (the styles' `data-arriving`).
     // The first frame is the read phase's (src/primitives/read-phase.ts), after its layout and before its paint: the
@@ -3215,8 +3256,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
         // with the reads, as it reads the layout before anything is written (a scroll moves no box).
         if (this.firstLook) {
           this.firstLook = false;
-          this.applyOffset(true);
-          this.bringSelectionIntoView();
+          this.firstPlacement();
         }
         return () => this.firstFrameDrawn();
       });
@@ -3395,6 +3435,8 @@ export class TanreiNavigationDrawer extends TanreiElement {
     this.removeAttribute('data-person-resize');
     this.unwatchWidths();
     cancelPhaseRead(this.firstFrame);
+    // NVD-57: a drawer put back that is still to appear is watched again as it connects.
+    this.itemsSizes.stop();
     cancelPhaseRead(this.resizeRead);
     cancelPhaseRead(this.sizesRead);
     cancelPhaseRead(this.mainActionRead);

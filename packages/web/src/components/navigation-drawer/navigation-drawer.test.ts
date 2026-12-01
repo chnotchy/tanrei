@@ -3467,6 +3467,45 @@ test.describe('a site’s sidebar', () => {
     expect((await scrolled(page, LONG.id)).centre).toBe(0);
   });
 
+  test('NVD-57, NVD-61, NVD-62: a drawer first drawn where it is not laid out — in a dialog shown only frames after the drawer’s first frame — appears at its scrollOffset with the selection in view once the dialog is shown, in the first frame drawn: site-sidebar-long at 2310 with its selected row centred, site-sidebar-restored at its 2096', async ({ page }) => {
+    await mount(page, [LONG, RESTORED]);
+    const drawn = await page.evaluate(async () => {
+      // The same drawers, drawn in a closed dialog: their items have no layout in their first frame.
+      const stages = [...document.querySelectorAll<HTMLElement>('.stage[data-fixture]')];
+      const markup = stages.map((stage) => stage.outerHTML).join('');
+      for (const stage of stages) stage.remove();
+      const dialog = document.createElement('dialog');
+      dialog.style.cssText = 'max-block-size: none; padding: 0; border: 0;';
+      // What the dialog gives focus to as it opens: focus in a drawer would scroll its cell into view (NVD-61).
+      dialog.innerHTML = `<button autofocus></button>${markup}`;
+      document.body.append(dialog);
+      const drawers = [...dialog.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>('tanrei-navigation-drawer')];
+      await Promise.all(drawers.map((drawer) => drawer.updateComplete));
+      const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      // The drawers' first frame comes and goes while the dialog is closed.
+      for (let i = 0; i < 3; i++) await frame();
+      const read = () =>
+        drawers.map((drawer) => {
+          const items = drawer.shadowRoot!.querySelector<HTMLElement>('.items')!;
+          const shower = [...drawer.querySelectorAll('tanrei-navigation-drawer-item, tanrei-navigation-drawer-group')].find((each) => each.shadowRoot!.querySelector('.cell.selected'))!;
+          const [row, space] = [shower.shadowRoot!.querySelector('.container')!.getBoundingClientRect(), items.getBoundingClientRect()];
+          return { top: items.scrollTop, row: Math.round(row.top - space.top) };
+        });
+      // Opened in a frame callback: what the frame paints is read in a callback of the frame after.
+      return new Promise<{ top: number; row: number }[]>((resolve) =>
+        requestAnimationFrame(() => {
+          dialog.showModal();
+          requestAnimationFrame(() => resolve(read()));
+        }),
+      );
+    });
+    // As in a page of their own (the test above): 2692 from the start of the items, centred at 2310; in view at 2096.
+    expect(drawn).toEqual([
+      { top: 2310, row: 382 },
+      { top: 2096, row: 596 },
+    ]);
+  });
+
   test('NVD-57: when value changes the selection is brought into view at once — centred if it was not wholly in view, as far as the range allows, and not moved at all if it was — without motion and without moving focus; a closed group’s row that shows it is the row brought into view', async ({ page }) => {
     await mount(page, [LONG]);
     const set = (value: string) => drawer(page, LONG.id).evaluate(async (el: any, v) => {
