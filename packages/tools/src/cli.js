@@ -7,7 +7,8 @@ import { CONFIG, PLATFORMS, REPO_ROOT, STAGED } from './conventions.js';
 import { lowerBudget, proseBudgetProblems } from './prose-budget.js';
 import { GENERATORS, regenerate } from './drift.js';
 import { citationFiles, writeCitation } from './citation.js';
-import { checkRetiredTerms, checkWorkMarkers } from './scans.js';
+import { addedBaselineProblems } from './baselines.js';
+import { checkCompatCode, checkRetiredTerms, checkWorkMarkers } from './scans.js';
 import { syntaxProblems, targetEdition } from './syntax.js';
 import { buildStatus, levelLine, listingLine, statusFiles, writeStatus } from './status.js';
 import { draftParts, manifestElements, withParts } from './parts.js';
@@ -31,6 +32,8 @@ function validate() {
     report('publishable packages carry the license and NOTICE', validatePackages()),
     report('no retired names', checkRetiredTerms()),
     report('work markers say what is missing', checkWorkMarkers()),
+    report('nothing kept for an old name or shape (0.x)', checkCompatCode()),
+    baselines(),
     report('the English word pack has a word for every key', wordPackProblems()),
     report('prose within its budget (packages/tools/prose-budget.json)', proseBudgetProblems({ root: REPO_ROOT, staged: STAGED })),
   ];
@@ -180,7 +183,10 @@ function proseBudget() {
   console.log(changed.length ? `✔ prose budget lowered:\n${changed.map((line) => `  - ${line}`).join('\n')}` : '✔ prose budget: nothing to lower');
   return true;
 }
-const commands = { validate, 'prose-budget': proseBudget, status, parity, drift, parts, syntax, 'sync-versions': syncVersions };
+/** `baselines`: every snapshot baseline the change adds is read, and a blank one refused (baselines.js). */
+const baselines = () => report('no added baseline is blank (packages/tools/blank-baselines.json)', addedBaselineProblems());
+
+const commands = { validate, 'prose-budget': proseBudget, baselines, status, parity, drift, parts, syntax, 'sync-versions': syncVersions };
 const command = commands[process.argv[2]];
 if (!command) {
   console.error(`usage: tanrei <${Object.keys(commands).join('|')}>\nplatforms: ${CONFIG.platforms.map((p) => PLATFORMS[p].label).join(', ')}`);
