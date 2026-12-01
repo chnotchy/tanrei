@@ -12,6 +12,7 @@ import { syntaxProblems, targetEdition } from './syntax.js';
 import { buildStatus, levelLine, listingLine, statusFiles, writeStatus } from './status.js';
 import { draftParts, manifestElements, withParts } from './parts.js';
 import { wordPackProblems } from './words.js';
+import { featureMapCommand } from './feature-map.js';
 
 function report(title, problems) {
   if (!problems.length) {
@@ -180,7 +181,8 @@ function proseBudget() {
   console.log(changed.length ? `✔ prose budget lowered:\n${changed.map((line) => `  - ${line}`).join('\n')}` : '✔ prose budget: nothing to lower');
   return true;
 }
-const commands = { validate, 'prose-budget': proseBudget, status, parity, drift, parts, syntax, 'sync-versions': syncVersions };
+const featureMap = () => featureMapCommand(process.argv.slice(3));
+const commands = { validate, 'prose-budget': proseBudget, status, parity, drift, parts, syntax, 'feature-map': featureMap, 'sync-versions': syncVersions };
 const command = commands[process.argv[2]];
 if (!command) {
   console.error(`usage: tanrei <${Object.keys(commands).join('|')}>\nplatforms: ${CONFIG.platforms.map((p) => PLATFORMS[p].label).join(', ')}`);
