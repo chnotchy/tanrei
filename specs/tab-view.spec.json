@@ -837,6 +837,73 @@
           "content": "TanreiButton(onClick = ::save) { Text(\"Save\") }"
         }
       ]
+    },
+    {
+      "id": "primary-small-control-height-32",
+      "props": {
+        "size": "small",
+        "label": "Project"
+      },
+      "items": [
+        {
+          "kind": "panel",
+          "props": {
+            "value": "overview",
+            "label": "Overview"
+          },
+          "content": "Three deployments this week. The last one finished two hours ago."
+        },
+        {
+          "kind": "panel",
+          "props": {
+            "value": "activity",
+            "label": "Activity"
+          },
+          "content": "Kenji merged the pricing page. Aiko opened two issues."
+        },
+        {
+          "kind": "panel",
+          "props": {
+            "value": "settings",
+            "label": "Settings"
+          },
+          "content": "Notifications, members and billing for this project."
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "default-control-height-32",
+      "props": {
+        "label": "Project"
+      },
+      "items": [
+        {
+          "kind": "panel",
+          "props": {
+            "value": "overview",
+            "label": "Overview"
+          },
+          "content": "Three deployments this week. The last one finished two hours ago."
+        },
+        {
+          "kind": "panel",
+          "props": {
+            "value": "activity",
+            "label": "Activity"
+          },
+          "content": "Kenji merged the pricing page. Aiko opened two issues."
+        },
+        {
+          "kind": "panel",
+          "props": {
+            "value": "settings",
+            "label": "Settings"
+          },
+          "content": "Notifications, members and billing for this project."
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

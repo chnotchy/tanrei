@@ -8893,7 +8893,9 @@ the text fields' heights, the lists' stacked controls); a direction is asked wit
 (`DirectionController`). A read that is not of a size an observer can report — a scroll position, a computed style, a
 box after a change of the element's own — and whose answer the first frame painted must show is asked of the frame's
 read phase, `readInPhase(owner, read)` (`src/primitives/read-phase.ts`): after the frame's layout and before its paint,
-every read of every element first and then the writes they return, so it costs nothing, where a microtask of the turn
+every read of every element first and then the writes they return, so it costs nothing (its moment is the report of the
+page's first resize observer, `src/primitives/first-observer.ts`, which settling shares to ask its question of an
+element first drawn with the same reads), where a microtask of the turn
 still styles the page once for every module of a loading page that defines its elements in a task of its own (the
 tables' sizes, the app bar's window width and scroll, the navigation drawer's first frame and pinned rows). It is a
 frame later than the turn: not for what a script that waits for `updateComplete` must find, nor for a read the
@@ -8906,12 +8908,25 @@ only if it lies deeper than every box reported before it in that frame. A write 
 already reported, or of one above it, leaves that box undelivered. The browser then raises "ResizeObserver loop
 completed with undelivered notifications" wherever nothing above the element changes size, as in a box of fixed size.
 Prefer a layout the browser keeps by itself: a text area sized by its text (`field-sizing: content`, the text input's
-auto height), a row that wraps by itself (`flex-wrap`, the number input's steppers). Where something must still be
-written, the report only asks the read phase (`readInPhase()`), whose observer watches the root element, so its writes
-are reported in the same frame. The frame after the change then draws what was there before: say which part in the
-code. Ask the read phase as well when the element first observes, so the first frame painted is already right (the
-number input's wrapping, `FloatingLabelController`, the text input's label). The tests put the element in a box of
-fixed size, change its width and expect no error (NMI-36, TXI-37).
+auto height and `AutoHeight`, whose report then only reads the lines), a row that wraps by itself (`flex-wrap`, the
+number input's steppers). A layout the browser keeps must still give the size the written one gave: Chromium lays a
+line out as tall as its line height rounded to the layout unit (1/64 px) but a length cut down to it, so a text area
+sized by its text alone was 44 px where two lines given as a length are 43.984 (cupertino's line, 17 px × 1.2941, is no
+whole number of units), and what lay below it moved; the text input rounds it back to whole lines of the length
+(`calc-size()`, where the browser has it). Where script must decide in the report, so that the frame of the change draws it, watch
+what the decision reads, never what it changes, and watch it on a box above everything the decision changes: the
+decision's writes are then reported again in the same frame. The chat composer watches its capsule's width on a child
+of the capsule that has no height (`.width`), which its layout cannot change, and not the capsule, whose height the
+layout changes; and it observes only the parts it did not observe yet, since an element observed again is reported
+again, as a new box no deeper than the last one reported. Where neither is possible, the report only asks the read
+phase (`readInPhase()`), whose observer watches the root element, so its writes are reported in the same frame: the
+frame after the change then draws what was there before, which a person sees as a jump on every change of width: say
+which part in the code. Ask the read phase as well when the element first observes, so the first frame painted is
+already right (the number input's wrapping, `FloatingLabelController`, the text input's label). The tests put the
+element in a box of fixed size, change its width and expect no error (NMI-36, TXI-37); `src/resize-loop.test.ts` does the same for every
+component that measures with an observer of its own or a shared one, and expects every change drawn whole in its own
+frame — the snackbar and the popover, which still lay out in the report what changes the boxes they watch, are marked
+there as known to fail.
 
 Every interactive component composes the same pieces from `src/primitives/` (and `src/styles/shape.ts`), each with its
 own selectors and its own `--tanrei-comp-<name>-*` tokens — nothing in them knows which component uses them:
@@ -8952,7 +8967,7 @@ own selectors and its own `--tanrei-comp-<name>-*` tokens — nothing in them kn
 | `playFromThisFrame(animation)` (`motion.ts`) | plays a held motion on from where it is held, dated from the frame being drawn (in a task, the frame drawn last), with nothing left pending. Every motion a component holds (`pause()`) and plays on goes through it, never `play()`: played with `play()` from a frame's rendering steps — a frame callback, a resize observer's report, or the pointer events Chromium sends there (a mouse's moves, entering and leaving) — Chromium never gave a start time to a motion it had been waiting to start since before it was held (begun or played in an earlier task or frame, held in a later task, no frame drawn between) where it was held at the time that wait began, and the motion stood there for good. `startFromNextFrame`, the marquee's passes (MRQ-9) and the carousel's fill (CRL-36) use it | the animation, held (or running); where the timeline has no time it is played as usual |
 | `TanreiElement`, `TanreiLightElement` (`element.ts`) | the base of every element: `TanreiElement` for one with a shadow root, `TanreiLightElement` for one that draws in the light DOM (a tree view, a table). Each settles (`Settle`, below) from each connection; `TanreiElement` composes `settleStyles` after the element's own styles, and the build writes `settleRule('<tag>')` at the end of a light-DOM element's stylesheet (`scripts/build.js`). `test/settling.test.mjs` refuses a class that extends `LitElement` or `ReactiveElement` itself, and a light-DOM stylesheet without the rule | nothing: extend the base |
 | `reducedMotion(rules)` (`src/styles/motion.ts`), `motionReduced()`, `watchMotionReduced(changed)` (`motion.ts`) | MOT-6, reduced by the person (`prefers-reduced-motion: reduce`) or by the product (`data-tanrei-motion="reduce"` on the root, which the root's tokens say as `--tanrei-motion: reduce`, beside the media query): `reducedMotion()` writes the component's reduced rules under the media query and again under `@container style(--tanrei-motion: reduce)`, in place; `motionReduced()` answers for a motion played from script (the media query or the attribute, read with no style to work out); `watchMotionReduced()` calls back when the answer changes (one media query listener and one observer of the root's attribute for every watcher). A light-DOM stylesheet writes its reduced form under the media query as plain CSS, and the build writes it again under the style query (`writeReducedMotion()`, `scripts/build.js`). A browser without style container queries answers the media query alone, so there the attribute reduces only what script plays. `test/reduced-motion.test.mjs` refuses the media query written anywhere else, and a light-DOM block without its twin | the rules that are the component's own, as a `css` template inside a `css` stylesheet (it is minified with it) and as text inside text; `motionReduced()` where script plays a motion, never `matchMedia` |
-| `Settle` (`motion.ts`), `settleStyles`, `settleRule(host)` (`src/styles/motion.ts`) | MOT-3: `data-tanrei-settling` on the host from each connection until the second frame after its first update, and no transition in it meanwhile — `transition-property: none`, so a delayed transition does not start either and the press-hold carrier keeps its delay — except on the element that appears (`data-tanrei-appear`: an overlay's surface, so an overlay mounted open, or opened, right after it was connected still enters) | nothing beyond the base class; `data-tanrei-appear` on the element a surface's entrance moves, until `AppearController` writes it. It makes a late state arrive without a motion, not on time: the first state is still written where the element renders. `src/first-frame-all.test.ts` holds every fixture of every spec to its first frame at rest |
+| `Settle` (`motion.ts`), `settleStyles`, `settleRule(host)` (`src/styles/motion.ts`) | MOT-3: `data-tanrei-settling` on the host from each connection until the second frame after its first update — and, where the page does not draw it then (`display: none` on it or an ancestor, a subtree `content-visibility` skips; the box watched is the last element without one up its flat tree, before the nearest that has one, so a host of `display: contents` is drawn with its container; whether it is drawn is asked as the batch is let go, from the root of its flat tree down, of what the page draws only — each element's `display` and `content-visibility`, once for the batch, nothing below an element of `display: none`, one no slot takes, a closed `<details>` or a box whose `content-visibility` is not `visible`, so a host found drawn is watched by nothing; the others are given to the page's first resize observer, which asks no element's style; a host that observer has not reported by the next frame is in content the page skips — a closed `<details>`, a box of `content-visibility: auto` far from the view — and carries `data-tanrei-skipped`, which `settleStyles` / `settleRule()` hold as they hold settling, until it is first drawn), again from the first frame it is drawn in, which a resize observer of that box tells in the round where the component's own observers measure it, until the second frame after it, unless a transition already runs in it then, begun by what showed it (the focus or the states a surface's opening gives it), which plays on as on every later showing (MBR-49; the question is asked by the page's first resize observer, `first-observer.ts`, which the read phase shares, told before the components' own and with the phase's reads, before any write) — and no transition in it meanwhile — `transition-property: none`, so a delayed transition does not start either and the press-hold carrier keeps its delay — except on the element that appears (`data-tanrei-appear`: an overlay's surface, so an overlay mounted open, or opened, right after it was connected still enters) | nothing beyond the base class; `data-tanrei-appear` on the element a surface's entrance moves, until `AppearController` writes it. It makes a late state arrive without a motion, not on time: the first state is still written where the element renders. `src/first-frame-all.test.ts` holds every fixture of every spec to its first frame at rest |
 | `holdStillPointer(surface)` (`motion.ts`), `STILL_POINTER` (`src/styles/motion.ts`) | MOT-3 for a surface that opens under a pointer at rest: every element of this package in the surface's flat tree (slotted content included, and one connected there before the person acts) carries `data-tanrei-still-pointer` until the person next acts — a `pointermove`, `pointerdown`, `wheel` or `keydown`, heard in the capturing phase — and `settleStyles` / `settleRule()` start no transition in a marked element while it is `:hover`. The engines hover what opened under the pointer some frames late, each on its own clock (Chromium one frame after the opening frame, Firefox two, WebKit about eight, and after a sheet's slide), so two frames of settling do not cover it; held in the style, the hover is drawn at once whenever it comes. A marked element that is not hovered moves as always, the motion element (`data-tanrei-appear`) is never held, and every hover change after the person's next act moves. The surface itself carries the mark too, so that a component that draws rows in its own shadow root holds them with a rule of its own (the search's `.option` rows under `:is(.view, .full)[data-tanrei-still-pointer]`). `src/still-pointer.test.ts` | nothing: `openModal()` and `AppearController` call it as a surface opens; a surface that opens otherwise (the search's docked view, a popover of its own) calls it in the task that opens it, before its first frame; a surface whose rows change under a pointer the person has not moved calls it again then (the search, as the product answers a key: `holdNewRows()`) |
 | `arcStyles` | a ring of SVG circles: center, radius `(ring − stroke) / 2`, stroke, `--_c` (circumference), turned to start at the top; `ring-turn` and `pulse` | `--_ring` and `--_stroke` on an ancestor of the `<svg>` |
 | `delegatesAria(Class, { owns, sentence, instead })`, `delegatedAria(host, own)`, `ariaAttribute(element, name)`, `asComponent(write)`, `ownedNames(Class)` (`delegated-aria.ts`); `fieldDelegatesAria(Class, Control, sentence)` (`composed.ts`) | the product's `aria-*` on the host — React's `aria-*` props, a badge's or a tooltip's `aria-description` on its anchor, a field's `aria-invalid` — moved to `data-aria-*` (the host is no second node) and exposed on the element that carries the role, beside the component's own. Only `removeAttribute()` and `toggleAttribute()` of a moved name, and the setter of its ARIA property, are overridden, so that a framework's removal of the `aria-*` it set, or `host.ariaX = null`, takes the moved value away (a relationship's setter keeps the elements it is given until the move, which Firefox runs after it returns, and the move clears the engine's own list); `getAttribute('aria-X')` and the getters are the platform's and read null. An id reference is resolved in the host's tree and drawn by ARIA element reflection, followed while the host names elements (added later, removed, renamed, text changed); `aria-errormessage` joins the description while invalid and is never written inside; for Playwright, whose computation does not follow reflected references, a reflected `aria-labelledby` is also written as its text in `aria-label`, and a description is a hidden copy of its text in the control's shadow root that `aria-describedby` names by id (a new copy under the other of two ids for each new text). `ariaAttribute()` reads what a product gave an element whether or not it moves it, for code that takes back what it wrote on an element it does not know. An owned name set on the host is reported once in a debug build (`report()`, citing `sentence` — the id of the component's spec sentence that states this rule, "WHERE the platform has ARIA attributes (the web)…", which every call names — with `instead`, what to write in its place), unless a Tanrei component wrote it: what a component writes on another element (`hostAria()`, a Field's `giveAttributes()`, a badge's or a tooltip's description, this directive on a member) runs inside `asComponent()`. On a member that moves the product's ARIA itself (a composed field's control, a Copy button's Button, a search's icon Button) the directive writes on the member's host as a product writes, and the member moves and exposes it. A composed field owns its name, its disabled state and what its control owns (`ownedNames()`) (`fieldDelegatesAria()`) | the names the class owns, after the class is written; on the element that carries the role, `${delegatedAria(this, { 'aria-label': this.label, … })}` — the component's own values (an id of its shadow root for a relationship; `null` for a relationship it keeps the product's out of), and no binding of a moved name beside it |
@@ -9007,27 +9022,39 @@ Parcel and esbuild define it for the browser by themselves, `"production"` in a 
 build tells the developer is guarded by the constant `DEBUG` (`src/primitives/debug.ts`) where it starts, never by a
 call, so that a production bundle leaves out the message with the code that makes it:
 
-- `if (DEBUG && <condition>) report(…)`, `if (DEBUG) report(…)`, `DEBUG ? <read> : ''` — `DEBUG` first. esbuild (the
-  bundler the budgets measure with) puts the constant of another module in place only after it has merged nested `if`s
-  into one `&&` chain and decided what code is used, so a guard in the middle of a chain (`if (a) { if (DEBUG && b) … }`
-  is `a && false && b`) keeps what follows it: write the guard into the outermost condition.
+- `if (DEBUG && <condition>) report(…)`, `if (DEBUG) report(…)`, `DEBUG ? <read> : ''`.
 - A missing word's report is `this.words.missing(key, DEBUG && { id, effect })`: the key is recorded for
   `missingWords()` in every build, the words of the report only in a debug one. A condition that records something
   (`this.words.lacks(…)`) is evaluated in every build, before the guard: `const lacks = … && this.words.lacks(…); if
   (DEBUG && lacks) report(…)`.
-- `report()` and `wordMissing()` check `DEBUG` again, for a call written without the guard; such a call still ships
-  its message.
+- Debug-only code that follows other work in a function is written inside `if (DEBUG) { … }`, never after an
+  `if (!DEBUG) return;`: esbuild counts what follows an early return as used (it learns that the return is taken only
+  after it has read the rest), so the call it makes keeps `report()` and all it uses.
+- `report()` and `wordMissing()` check `DEBUG` again, for a call written without the guard; such a call makes no report
+  in production, but ships its message and keeps `report()`, so every call of `report()` is guarded
+  (`test/debug-code.test.mjs` finds the function in no production bundle).
 
 How the constant reaches each build: `debug.ts` reads `process` in a try (the module a page loads without a bundler,
 and Node's), so there it is a value at run time — true where there is no `process`, so reports stay on, and
-`dist/tanrei.bundle.js` is built as a development bundle. The package's `browser` field maps it onto
-`debug.bundled.ts`, whose constant is the bare `process.env.NODE_ENV !== 'production'`: a bundler that builds for the
-browser takes that module and replaces it (a tool that reads the `browser` field and defines nothing would leave
-`process` unguarded there; esbuild, webpack, Vite and Parcel all define it). A bundler that does not read the `browser` field (Rollup without `@rollup/plugin-node-resolve`'s
-`browser: true`) keeps `debug.ts`: every report stays in the bundle, and in production makes none. What a production bundle still carries: a function or method that only reports (a `check()`, a message
-builder such as `unavailableMessage()`) — a bundler decides that it is used before it replaces the constant, so it stays
-though nothing calls it — and the code before a guard that only makes its message. `test/debug-code.test.mjs` bundles
-`@tanrei/web/all` both ways and looks for a sample of reports in each.
+`dist/tanrei.bundle.js` is built as a development bundle. A bundler cannot drop what that value guards in another
+module: esbuild (the bundler the budgets measure with) puts a constant imported from another module in place only after
+it has decided what code is used, so the guarded call folds away when it is printed while everything it uses stays —
+`report()`'s body, the lists a check compares with, the functions only a check calls (on average 0.4 kB gzip of each
+element's bundle, 4 kB of `@tanrei/web/all`, before the bundled forms). So a bundler that builds for the browser never
+reads `debug.ts`: beside every compiled module that imports `DEBUG`, and beside every element's module, the build
+writes its **bundled form**, `dist/bundled/<its path>` (`scripts/bundled-forms.js`) — the same module with the constant
+written in place as the bare `(process.env.NODE_ENV !== 'production')`, which the bundler replaces while it reads the
+module, so the dead code and all it alone uses are left out; its relative imports name the forms of the modules that
+have one, and it keeps its module's file name, so a product's bundler names a chunk of it as it names one of the
+module. The bundler takes the form by the package's `browser` field (a module
+another one imports: the field lists every form) and by the `browser` condition of `exports` (a module a product names:
+`./components/*`, `./link`, `./steps`, `./timeline`, `./previous-next-links`), and `sideEffects` names the form of each
+module it names. A tool that reads the `browser` field and defines nothing would leave `process` unguarded in a form;
+esbuild, webpack, Vite and Parcel all define it. A bundler that reads neither (Rollup without
+`@rollup/plugin-node-resolve`'s `browser: true`) keeps the modules as they are: every report stays in the bundle, and in
+production makes none. `test/debug-code.test.mjs` holds the package's fields to the forms, and bundles `@tanrei/web/all`
+and each element's module as a product names them: each production bundle must be, character for character, the bundle
+of the same modules with `DEBUG` written as `false` in each.
 
 ## Icons
 
@@ -11673,7 +11700,15 @@ registers the icon faces the mounted system names, so fixtures whose content is 
 text. A page that draws a glyph without asking is given the faces all the same, and `mountFixtures` returns only when
 every glyph on the page, in every shadow tree, is one glyph of a face the page loaded (`glyphsDrawn`): never its name in
 a fallback face, nor a copy of the font installed on the machine — the Linux recorder has none. A glyph that stays its
-name (a name the icon set does not have) fails the mount, naming it. Baselines: `snapshots/`; record with
+name (a name the icon set does not have) fails the mount, naming it. The icon faces are cut down to the glyphs the
+tests draw (`testGlyphs()`: `src/generated/glyphs.json`, every spec fixture as staged, the forms `packages/tools/src/glyphs.js`
+reads in the tests' own sources), what the document's markup writes, every string the running test's file spells
+outside its comments, titles and expected values (`fileGlyphs()`: a name it writes in script after the mount), and
+whatever the mounted page draws in an icon family (a component's own glyph, a name in another case — `Reply` draws
+`reply`), with every axis kept whole, so they draw as the full file does, to the pixel, and a page embeds under 300 KB
+of fonts instead of 5.4 MB (`src/icon-cut.test.ts`). A glyph written after the mount under a name none of these holds
+— one a test builds in script — fails the test, naming it (`watchGlyphs()`): it is never drawn as its letters
+unnoticed. Baselines: `snapshots/`; record with
 `TANREI_SNAPSHOT_REASON="…" pnpm --filter @tanrei/web test:update` and look at the images. They are recorded and
 verified on Linux, in Microsoft's Playwright image pinned to the lockfile's Playwright (CI's `web` job): an image
 recorded on macOS does not match, so record with the **Record baselines** workflow, or in that image

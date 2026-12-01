@@ -18,6 +18,8 @@ import { CONFIG } from '@tanrei/tokens-build/config';
 import { themeColors } from '@tanrei/tokens-build/emit/resolved';
 import { cssLiteralsPlugin, minifyCssLiterals } from './css-literals.js';
 import { sourceSideEffectsPlugin } from './source-side-effects.js';
+import { writeBundledForms } from './bundled-forms.js';
+import { fileSelectors } from './filed-selectors.js';
 
 fs.mkdirSync('dist', { recursive: true });
 // Letter-spacing follows the script of the text (src/styles/script-tracking.ts): one source, shared with the
@@ -39,10 +41,12 @@ fs.writeFileSync('dist/callout.css', sheet('src/components/callout/callout.css')
 // The empty state before its element is defined (EMP-1, EMP-2): the place its server-rendered words keep.
 fs.writeFileSync('dist/empty-state.css', sheet('src/components/empty-state/empty-state.css'));
 // The menu drawn in place before its elements are defined (MNU-19's verify): the block size its surface will have.
-fs.copyFileSync('src/components/menu/menu.css', 'dist/menu.css');
+// It, the menubar's and the cloak are written with every selector filed under the element it styles
+// (scripts/filed-selectors.js): a page loads them whole, and a rule an engine cannot file is tried on every element.
+fs.writeFileSync('dist/menu.css', fileSelectors(fs.readFileSync('src/components/menu/menu.css', 'utf8'), 'menu.css'));
 fs.copyFileSync('src/components/keyboard-shortcut/keyboard-shortcut.css', 'dist/keyboard-shortcut.css');
 // The menubar before its elements are defined, and where script does not run (MBR-45): its link items, as links that work.
-fs.copyFileSync('src/components/menubar/menubar.css', 'dist/menubar.css');
+fs.writeFileSync('dist/menubar.css', fileSelectors(fs.readFileSync('src/components/menubar/menubar.css', 'utf8'), 'menubar.css'));
 // The app bar before its element is defined (APB-34): the block size it will have, so the page under it does not move.
 fs.copyFileSync('src/components/app-bar/app-bar.css', 'dist/app-bar.css');
 // Prose leaves alone what is inside a Tanrei element (PRS-16): the stylesheet's source names the opt-out class, and the
@@ -78,7 +82,7 @@ const counted = (source, file) => {
 // a group's overflow box is counted by its `max` and its `total`.
 fs.writeFileSync('dist/avatar.css', counted(fs.readFileSync('src/components/avatar/avatar.css', 'utf8'), 'avatar.css'));
 const cloakCounted = counted(cloakSource, 'cloak.css');
-fs.writeFileSync('dist/cloak.css', cloakCounted.replace(CLOAK_ELEMENTS, [...new Set(tags)].map((tag) => `:where(${tag}:not(:defined))`).join(',\n  ')));
+fs.writeFileSync('dist/cloak.css', fileSelectors(cloakCounted.replace(CLOAK_ELEMENTS, [...new Set(tags)].map((tag) => `:where(${tag}:not(:defined))`).join(',\n  ')), 'cloak.css'));
 // The corner-smoothing rule is one source (src/styles/shape.ts, shared by the components' shadow styles); for a
 // light-DOM box it is the same text as a stylesheet.
 const { SHAPE_CSS } = await import('../dist/styles/shape.js');
@@ -406,10 +410,13 @@ for (const file of fs.readdirSync('dist', { recursive: true })) {
   const { code, edits } = minifyCssLiterals(source);
   if (edits.length) fs.writeFileSync(`dist/${file}`, code);
 }
+// Each module's bundled form, from the module as it is now complete (scripts/bundled-forms.js): what a browser bundler
+// takes, with the `DEBUG` constant written in place as the bare `process.env.NODE_ENV` test it replaces.
+const bundledForms = writeBundledForms('dist');
 // `@tanrei/web/links/node`, the build-time helper (src/links/node/REQUIREMENTS.md). It runs under Node only
 // and is JavaScript with types written beside it, so the compiler above does not emit it: its files are copied as
 // they are. Nothing the bundle above is made from imports it (LKD-1; src/links/node/test/surface.test.mjs).
 fs.mkdirSync('dist/links/node', { recursive: true });
 for (const file of fs.readdirSync('src/links/node')) if (/\.(?:js|d\.ts)$/.test(file)) fs.copyFileSync(`src/links/node/${file}`, `dist/links/node/${file}`);
 fs.chmodSync('dist/links/node/cli.js', 0o755);
-console.log('✔ web: dist/tokens.css, dist/icons.css, dist/text.css, dist/prose.css, dist/link.css, dist/steps.css, dist/timeline.css, dist/previous-next-links.css, dist/code.css, dist/table.css, dist/accordion.css, dist/table-of-contents.css, dist/description-list.css, dist/figure.css, dist/app-shell.css, dist/page-header.css, dist/link-card.css, dist/tree-view.css, dist/breadcrumbs.css, dist/skeleton.css, dist/shape.css, dist/callout.css, dist/empty-state.css, dist/avatar.css, dist/keyboard-shortcut.css, dist/menubar.css, dist/app-bar.css, dist/cloak.css, dist/systems/*.css, dist/systems/*.components.json, dist/systems/<id>.theme-color.json, dist/<id>.js, dist/all.js, dist/custom-elements/*.json, dist/tanrei.bundle.js' + conditionedForSystems.map((file) => `, ${file}`).join(''));
+console.log(`✔ web: dist/tokens.css, dist/icons.css, dist/text.css, dist/prose.css, dist/link.css, dist/steps.css, dist/timeline.css, dist/previous-next-links.css, dist/code.css, dist/table.css, dist/accordion.css, dist/table-of-contents.css, dist/description-list.css, dist/figure.css, dist/app-shell.css, dist/page-header.css, dist/link-card.css, dist/tree-view.css, dist/breadcrumbs.css, dist/skeleton.css, dist/shape.css, dist/callout.css, dist/empty-state.css, dist/avatar.css, dist/keyboard-shortcut.css, dist/menubar.css, dist/app-bar.css, dist/cloak.css, dist/systems/*.css, dist/systems/*.components.json, dist/systems/<id>.theme-color.json, dist/<id>.js, dist/all.js, dist/custom-elements/*.json, dist/tanrei.bundle.js, ${bundledForms.length} bundled forms (dist/bundled/)` + conditionedForSystems.map((file) => `, ${file}`).join(''));

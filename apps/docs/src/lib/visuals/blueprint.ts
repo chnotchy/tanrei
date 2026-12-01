@@ -28,7 +28,7 @@
 import type { PartTarget } from './anatomy';
 import type { LineAxis } from './measure';
 import { SYSTEM_EVENT, atStart, settled, shadowRootsIn, systemOf, whenDrawn } from './frame';
-import { STATE_ATTRIBUTE, hold } from './pseudo-states';
+import { focusTargetOf, hold } from './pseudo-states';
 
 /** Sent on a figure's frame each time its overlay has been drawn. */
 export const DRAWN_EVENT = 'docs-blueprint-drawn';
@@ -244,7 +244,7 @@ const isDrawn = (element: Element) => {
  * `firstOfOne` keeps a word that names one kind of element to the first of it: a color role figure shows one element
  * in one state (the first tab, selected), and a part another child draws is drawn in another state's color.
  */
-export function targetBox(host: Element, target: PartTarget, { firstOfOne = false } = {}): { box: Box; element: Element | null; pieces: Box[] } | null {
+export function targetBox(host: Element, target: PartTarget, { firstOfOne = false } = {}): { box: Box; element: Element | null; elements: Element[]; pieces: Box[] } | null {
   let elements: Element[] = [];
   let range: Range | null = null;
   if ('host' in target) elements = [host];
@@ -278,28 +278,35 @@ export function targetBox(host: Element, target: PartTarget, { firstOfOne = fals
   // Buttons), where the part's box is the whole run of them. A gap is measured between two of these (`drawMeasures`).
   const slotted = range ? [...host.children].filter((child) => !child.hasAttribute('slot') && isShown(child)) : elements;
   const pieces = slotted.map((element) => element.getBoundingClientRect()).filter((rect) => rect.width > NEAR && rect.height > NEAR);
-  return { box, element: elements[0] ?? null, pieces: pieces.length ? pieces.map(({ left, top, right, bottom }) => ({ left, top, right, bottom })) : [box] };
+  return { box, element: elements[0] ?? null, elements, pieces: pieces.length ? pieces.map(({ left, top, right, bottom }) => ({ left, top, right, bottom })) : [box] };
+}
+
+/** Whether `inner` is `outer` or stands in it, through the shadow roots between them. */
+function within(outer: Element, inner: Element): boolean {
+  for (let at: Node | null = inner; at; at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null)) if (at === outer) return true;
+  return false;
 }
 
 /** The element whose shadow tree holds `element`'s rules: its shadow host, or itself where it is in the light tree. */
 const ownerOf = (element: Element): HTMLElement => ((element.getRootNode() as ShadowRoot).host as HTMLElement | undefined) ?? (element as HTMLElement);
 
 /**
- * How far outside an element's border box its focus indicator reaches (negative: inside it), and its corner radius
- * there: the element is held focused on the docs' side for the moment it takes to read its outline, then let go.
+ * How far outside a part's border box its focus indicator reaches (negative: inside it), and its corner radius there:
+ * the part is held focused on the docs' side for the moment it takes to read its outline, then let go. Of a part
+ * drawn as several elements (a pagination's items), the one the keyboard can focus, or that holds what it focuses (a
+ * field's box, its input) is read: a disabled item takes no focus and draws no ring.
  */
-function focusReach(element: Element): { reach: number; radius: number } {
-  const owner = ownerOf(element);
-  const had = owner.getAttribute(STATE_ATTRIBUTE);
-  hold(owner, ['focused']);
+function focusReach(elements: Element[]): { reach: number; radius: number } {
+  const owner = ownerOf(elements[0]);
+  const element = elements.find((each) => within(each, focusTargetOf(owner, each))) ?? elements[0];
+  const release = hold(owner, ['focused'], { near: element });
   const style = getComputedStyle(element);
   const drawn = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
   const read = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
   // Where the component draws no outline (a ring of its own drawing), the system's: the offset, then both strokes.
   const reach = drawn ? parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth) : read('--tanrei-sys-focus-offset') + read('--tanrei-sys-focus-inner-width') + read('--tanrei-sys-focus-outer-width');
   const radius = parseFloat(style.borderStartStartRadius) || 0;
-  if (had === null) owner.removeAttribute(STATE_ATTRIBUTE);
-  else owner.setAttribute(STATE_ATTRIBUTE, had);
+  release();
   return { reach, radius: Math.max(0, radius + reach) };
 }
 
@@ -370,7 +377,7 @@ function partBoxes(drawing: Drawing, host: Element, relative: (box: Box) => Box)
     let box = relative(found.box);
     let radius: number | undefined;
     if (part.target.aspect === 'focus-ring' && found.element) {
-      const ring = focusReach(found.element);
+      const ring = focusReach(found.elements);
       box = { left: box.left - ring.reach, top: box.top - ring.reach, right: box.right + ring.reach, bottom: box.bottom + ring.reach };
       radius = ring.radius;
     }

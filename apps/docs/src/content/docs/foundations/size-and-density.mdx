@@ -5,6 +5,7 @@ description: A ladder of five heights for the sizes of controls, the least size 
 
 import DialHeights from '../../../components/tokens/DialHeights.astro';
 import SystemValues from '../../../components/tokens/SystemValues.astro';
+import ControlHeightExample from '../../../components/visuals/ControlHeightExample.astro';
 
 How tall a control or a row is comes from three values. The **control height** and the **minimum target** belong to the whole design system: a product sets each once, in its layer. The **size** belongs to one component, or to a group of them: a button is small, medium or large where it stands.
 
@@ -42,6 +43,55 @@ Both are tokens a layer sets with a reason:
 ```
 
 On the web the heights are CSS expressions of the dials, so setting `--tanrei-dial-control-height` on the root element moves every height that follows it at once, without a new build. In [Theme Studio](/foundations/theme-studio/), the Size row holds the control height, the size unit and the minimum target.
+
+## A dense layout
+
+With the control height at 32 and the minimum target with it, everything that reads the ladder's medium step is drawn 32 high: a Button and the icon actions of a toolbar, a text field's box, a select, a switch, tabs, the items of a menu and of a navigation drawer, the rows of a list. The example below is drawn with the two values set on it. Choose 36, the default system's, to compare: the type, the colors and the corners stay as they are, and only the heights and the room inside them change.
+
+<ControlHeightExample label="A mail app at one control height" choice="Control height">
+  <div class="docs-dense">
+    <tanrei-navigation-drawer open value="inbox" label="Mail">
+      <tanrei-navigation-drawer-section headline="Mailboxes">
+        <tanrei-navigation-drawer-item value="inbox" label="Inbox" icon="inbox" trailing-text="12"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="drafts" label="Drafts" icon="draft"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="sent" label="Sent" icon="send"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="archive" label="Archive" icon="archive"></tanrei-navigation-drawer-item>
+      </tanrei-navigation-drawer-section>
+    </tanrei-navigation-drawer>
+    <div class="docs-dense-main">
+      <div class="docs-dense-row">
+        <tanrei-toolbar label="Message actions">
+          <tanrei-button variant="text" label="Archive"><span slot="icon">archive</span></tanrei-button>
+          <tanrei-button variant="text" label="Delete"><span slot="icon">delete</span></tanrei-button>
+          <tanrei-button variant="text" label="Mark as unread"><span slot="icon">mark_email_unread</span></tanrei-button>
+        </tanrei-toolbar>
+        <tanrei-tabs variant="tonal" value="all" label="Show">
+          <tanrei-tab value="all" label="All mail"></tanrei-tab>
+          <tanrei-tab value="unread" label="Unread"></tanrei-tab>
+          <tanrei-tab value="flagged" label="Flagged"></tanrei-tab>
+        </tanrei-tabs>
+      </div>
+      <div class="docs-dense-row">
+        <tanrei-text-field label="Search mail" label-hidden placeholder="Search mail"></tanrei-text-field>
+        <tanrei-select label="Sort" label-hidden value="newest">
+          <tanrei-option label="Newest first" value="newest"></tanrei-option>
+          <tanrei-option label="Oldest first" value="oldest"></tanrei-option>
+        </tanrei-select>
+        <tanrei-switch label="Unread only"></tanrei-switch>
+        <tanrei-button variant="filled">Apply</tanrei-button>
+      </div>
+      <tanrei-menu inline open label="Message">
+        <tanrei-menu-item label="Reply" leading-icon="reply"></tanrei-menu-item>
+        <tanrei-menu-item label="Forward" leading-icon="forward"></tanrei-menu-item>
+        <tanrei-menu-item label="Move to folder" leading-icon="drive_file_move"></tanrei-menu-item>
+        <tanrei-menu-item label="Delete" leading-icon="delete" destructive></tanrei-menu-item>
+      </tanrei-menu>
+    </div>
+  </div>
+  <Fragment slot="caption">The stage sets `--tanrei-dial-control-height` and `--tanrei-sys-target-minimum` on itself, as your layer sets them for the whole product.</Fragment>
+</ControlHeightExample>
+
+A few things keep heights of their own on purpose: a tag and a keyboard shortcut, which are sized by their text; a small chip, a mark drawn smaller than the target; and the bars a page is framed by, an app bar and a docked or floating toolbar, whose height is the bar's and not a control's.
 
 ## A size set on a container
 

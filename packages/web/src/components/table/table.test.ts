@@ -3989,7 +3989,7 @@ test.describe('chosen rows and a loading body in other conditions', () => {
 test.describe('fixtures', () => {
   test('every fixture of the spec is mounted', async ({ page }) => {
     await mountFixtures(page, spec);
-    expect(spec.fixtures).toHaveLength(49);
+    expect(spec.fixtures).toHaveLength(51);
     // Every fixture is drawn: the thirteen that choose rows or load are among them.
     expect(spec.fixtures.filter((f) => f.props.selection !== undefined || f.props.loading !== undefined).map((f) => f.id)).toEqual(['selection', 'selection-all', 'selection-small', 'selection-striped', 'selection-sticky-column', 'selection-single', 'sortable-selection', 'empty-selection', 'loading', 'loading-placeholders', 'data', 'japanese-data', 'rtl-sortable-selection']);
     for (const f of spec.fixtures.filter((each) => each.props.selection === 'multiple')) await expect(host(page, f.id)).toHaveAttribute('selection', 'multiple');

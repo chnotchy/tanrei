@@ -60,6 +60,15 @@ const ANSWERS = /* @__PURE__ */ [INTERACTIVE.replace('[tabindex]', '[tabindex]:n
 export function answersPress(path: readonly EventTarget[]): boolean {
   const pressed = path[0];
   if (pressed instanceof Element && getComputedStyle(pressed).cursor === 'pointer') return true;
+  return answersByWhatItIs(path);
+}
+
+/**
+ * The part of `answersPress()` that reads nothing of the cascade: the element pressed, or one around it, is a control,
+ * a link, editable or a Tab stop. Asked first, it spares a press on a control the reads of the layout and the cascade
+ * that only a press on content needs.
+ */
+export function answersByWhatItIs(path: readonly EventTarget[]): boolean {
   return path.some((node) => node instanceof Element && node.matches(ANSWERS));
 }
 

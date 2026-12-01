@@ -11,8 +11,8 @@ export function focusedIn(document: Document): Element | null {
  * root. What lays out, clips, scrolls, inherits or is inert is walked up this way.
  */
 export function flatParent(element: Element): Element | null {
-  const up = element.assignedSlot ?? element.parentElement;
-  if (up) return up;
-  const root = element.getRootNode();
-  return root instanceof ShadowRoot ? root.host : null;
+  // Where it has no parent element, its parent node is the root of its tree, if any: a shadow root has a host (a
+  // document's `host` would be an element named so).
+  const root = element.parentNode;
+  return element.assignedSlot ?? element.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
 }

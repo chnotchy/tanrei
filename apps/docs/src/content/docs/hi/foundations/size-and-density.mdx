@@ -2,11 +2,12 @@
 title: साइज़ और डेंसिटी
 description: कंट्रोल के साइज़ के लिए पाँच ऊँचाइयों की सीढ़ी; दबाई जा सकने वाली हर चीज़ का सबसे छोटा साइज़; और वह साइज़ जो कोई कंटेनर अपने अंदर की चीज़ों को देता है।
 translationOf: foundations/size-and-density.mdx
-sourceHash: 0c15202bde8b986e755b2cf5d0a67cc68cf59d97
+sourceHash: f57fddb89189efd1af51ad625c405997052a67fa
 ---
 
 import DialHeights from '../../../../components/tokens/DialHeights.astro';
 import SystemValues from '../../../../components/tokens/SystemValues.astro';
+import ControlHeightExample from '../../../../components/visuals/ControlHeightExample.astro';
 
 कोई कंट्रोल या पंक्ति कितनी ऊँची हो, यह तीन मानों से तय होता है। **कंट्रोल की ऊँचाई** और **न्यूनतम टार्गेट** पूरे डिज़ाइन सिस्टम के होते हैं: प्रॉडक्ट हर एक को अपनी लेयर में एक बार सेट करता है। **साइज़** एक कंपोनेंट का, या कंपोनेंट के एक ग्रुप का होता है: बटन जहाँ रखा है, वहाँ small, medium या large होता है।
 
@@ -44,6 +45,55 @@ import SystemValues from '../../../../components/tokens/SystemValues.astro';
 ```
 
 वेब पर ऊँचाइयाँ डायल के CSS एक्सप्रेशन हैं, इसलिए रूट एलिमेंट पर `--tanrei-dial-control-height` सेट करने से, बिना नए बिल्ड के, उसके साथ चलने वाली सारी ऊँचाइयाँ एक साथ बदल जाती हैं। [Theme Studio](/hi/foundations/theme-studio/) में "साइज़" वाली पंक्ति में कंट्रोल की ऊँचाई, साइज़ यूनिट और न्यूनतम टार्गेट हैं।
+
+## घना लेआउट
+
+कंट्रोल की ऊँचाई 32 करने और न्यूनतम टार्गेट को भी उसी के साथ 32 करने पर, सीढ़ी का medium स्टेप पढ़ने वाली हर चीज़ 32 ऊँची बनती है: बटन और टूलबार के आइकन वाले ऐक्शन, टेक्स्ट फ़ील्ड का इनपुट बॉक्स, सिलेक्ट, स्विच, टैब, मेन्यू और नेविगेशन ड्रॉअर के आइटम, और लिस्ट की पंक्तियाँ। नीचे का उदाहरण इन्हीं दो मानों के साथ बना है। तुलना के लिए 36 चुनें, जो डिफ़ॉल्ट सिस्टम का मान है: टेक्स्ट, रंग और कोने वैसे ही रहते हैं, बदलती हैं तो सिर्फ़ ऊँचाइयाँ और उनके अंदर की जगह।
+
+<ControlHeightExample label="एक ही कंट्रोल ऊँचाई पर बना मेल ऐप" choice="कंट्रोल की ऊँचाई">
+  <div class="docs-dense">
+    <tanrei-navigation-drawer open value="inbox" label="मेल">
+      <tanrei-navigation-drawer-section headline="मेलबॉक्स">
+        <tanrei-navigation-drawer-item value="inbox" label="इनबॉक्स" icon="inbox" trailing-text="12"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="drafts" label="ड्राफ़्ट" icon="draft"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="sent" label="भेजे गए" icon="send"></tanrei-navigation-drawer-item>
+        <tanrei-navigation-drawer-item value="archive" label="संग्रह करें" icon="archive"></tanrei-navigation-drawer-item>
+      </tanrei-navigation-drawer-section>
+    </tanrei-navigation-drawer>
+    <div class="docs-dense-main">
+      <div class="docs-dense-row">
+        <tanrei-toolbar label="मैसेज के ऐक्शन">
+          <tanrei-button variant="text" label="संग्रह करें"><span slot="icon">archive</span></tanrei-button>
+          <tanrei-button variant="text" label="मिटाएँ"><span slot="icon">delete</span></tanrei-button>
+          <tanrei-button variant="text" label="न पढ़ा हुआ मार्क करें"><span slot="icon">mark_email_unread</span></tanrei-button>
+        </tanrei-toolbar>
+        <tanrei-tabs variant="tonal" value="all" label="दिखाएँ">
+          <tanrei-tab value="all" label="सभी मेल"></tanrei-tab>
+          <tanrei-tab value="unread" label="न पढ़े गए"></tanrei-tab>
+          <tanrei-tab value="flagged" label="फ़्लैग किए गए"></tanrei-tab>
+        </tanrei-tabs>
+      </div>
+      <div class="docs-dense-row">
+        <tanrei-text-field label="मेल खोजें" label-hidden placeholder="मेल खोजें"></tanrei-text-field>
+        <tanrei-select label="क्रम" label-hidden value="newest">
+          <tanrei-option label="नए पहले" value="newest"></tanrei-option>
+          <tanrei-option label="पुराने पहले" value="oldest"></tanrei-option>
+        </tanrei-select>
+        <tanrei-switch label="सिर्फ़ न पढ़े गए"></tanrei-switch>
+        <tanrei-button variant="filled">लागू करें</tanrei-button>
+      </div>
+      <tanrei-menu inline open label="मैसेज">
+        <tanrei-menu-item label="जवाब दें" leading-icon="reply"></tanrei-menu-item>
+        <tanrei-menu-item label="आगे भेजें" leading-icon="forward"></tanrei-menu-item>
+        <tanrei-menu-item label="फ़ोल्डर में ले जाएँ" leading-icon="drive_file_move"></tanrei-menu-item>
+        <tanrei-menu-item label="मिटाएँ" leading-icon="delete" destructive></tanrei-menu-item>
+      </tanrei-menu>
+    </div>
+  </div>
+  <Fragment slot="caption">यह उदाहरण अपने स्टेज पर `--tanrei-dial-control-height` और `--tanrei-sys-target-minimum` सेट करता है; प्रॉडक्ट में आपकी लेयर इन्हें पूरे प्रॉडक्ट के लिए सेट करती है।</Fragment>
+</ControlHeightExample>
+
+कुछ चीज़ें जान-बूझकर अपनी ऊँचाई रखती हैं: टैग और कीबोर्ड शॉर्टकट, जिनका साइज़ उनके टेक्स्ट से तय होता है; छोटी चिप, जो टार्गेट से छोटा बना एक निशान है; और पेज को घेरने वाले बार, यानी ऐप बार और डॉक की हुई या फ़्लोटिंग टूलबार, जिनकी ऊँचाई बार की है, किसी कंट्रोल की नहीं।
 
 ## कंटेनर पर सेट किया गया साइज़
 

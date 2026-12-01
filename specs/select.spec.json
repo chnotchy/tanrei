@@ -3268,6 +3268,145 @@
         "emptyText": "No projects yet"
       },
       "items": []
+    },
+    {
+      "id": "stacked-small-control-height-32",
+      "props": {
+        "variant": "stacked",
+        "size": "small",
+        "label": "Country",
+        "value": "jp"
+      },
+      "items": [
+        {
+          "kind": "option",
+          "props": {
+            "label": "Canada",
+            "value": "ca"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "France",
+            "value": "fr"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Japan",
+            "value": "jp"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Kenya",
+            "value": "ke"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "New Zealand",
+            "value": "nz"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "stacked-empty-control-height-32",
+      "props": {
+        "variant": "stacked",
+        "label": "Country"
+      },
+      "items": [
+        {
+          "kind": "option",
+          "props": {
+            "label": "Canada",
+            "value": "ca"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "France",
+            "value": "fr"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Japan",
+            "value": "jp"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Kenya",
+            "value": "ke"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "New Zealand",
+            "value": "nz"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "stacked-large-control-height-32",
+      "props": {
+        "variant": "stacked",
+        "size": "large",
+        "label": "Country",
+        "value": "jp"
+      },
+      "items": [
+        {
+          "kind": "option",
+          "props": {
+            "label": "Canada",
+            "value": "ca"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "France",
+            "value": "fr"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Japan",
+            "value": "jp"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "Kenya",
+            "value": "ke"
+          }
+        },
+        {
+          "kind": "option",
+          "props": {
+            "label": "New Zealand",
+            "value": "nz"
+          }
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

@@ -1,9 +1,12 @@
 // Shared Playwright harness: mounts components from spec fixtures so tests are
 // driven by specs/*.spec.json rather than by hand-written markup.
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ConsoleMessage, Locator, Page } from '@playwright/test';
+import { promisify } from 'node:util';
+import { type ConsoleMessage, type Locator, type Page, type TestInfo, expect, test } from '@playwright/test';
 import { resolveFrom, source } from '../../tools/src/from.js';
 import { fixturePicture } from './pictures.ts';
 import { linkCardToHtml } from '../src/links/index.ts';
@@ -41,6 +44,11 @@ export interface Fixture {
   direction?: 'ltr' | 'rtl';
   /** The color role its stage is painted in (`surface-container-highest` for a filled card); left out, the stage's own surface. */
   surface?: string;
+  /**
+   * The control height its stage is drawn at, in px: the control height and the minimum target set to it on its stage
+   * (`stageMarkup`); left out, the system's own.
+   */
+  controlHeight?: number;
   /** The fixture of a member that is the same thing made by hand, one level down: `"<member>.<fixture id>"`. */
   twin?: string;
 }
@@ -340,17 +348,203 @@ const registered = new Map<string, Promise<string>>();
 /**
  * @font-face rules for families a system names (Roboto Mono for the default's code, Roboto and Material Symbols Outlined
  * for m3-like), embedded, from the development-only @fontsource packages — the same registration our sites use
- * (packages/tools/src/font-faces.js).
+ * (packages/tools/src/font-faces.js). An icon family is registered from its file cut down to the glyphs the tests draw
+ * and `glyphs`, the document's own (`iconCut()`), as the docs site registers it from its own cut: the full file of
+ * Material Symbols Rounded is 5.4 MB, which every page that drew a glyph embedded (7.2 MB of base64).
  */
-export function presetFontFaces(families: string[]): Promise<string> {
-  const key = families.join('|');
+export function presetFontFaces(families: string[], glyphs: string[] = []): Promise<string> {
+  const key = `${families.join('|')} ${glyphs.join(' ')}`;
   if (!registered.has(key)) {
     registered.set(key, (async () => {
-      const { fontFacesCss } = await import('../../tools/src/font-faces.js');
-      return fontFacesCss(path.join(pkg, 'fonts.css'), pkg, { families, embed: true, subsets: ['latin'] }) as string;
+      const { fontFacesCss, isIconFamily } = await import('../../tools/src/font-faces.js');
+      const iconFiles = Object.fromEntries(await Promise.all(families.filter(isIconFamily).map(async (family) => [family, { file: await iconCut(family, glyphs) }] as const)));
+      return fontFacesCss(path.join(pkg, 'fonts.css'), pkg, { families, embed: true, subsets: ['latin'], iconFiles }) as string;
     })());
+    // A registration that failed (a glyph the font does not have) is not what the next test reads.
+    registered.get(key)!.catch(() => registered.delete(key));
   }
   return registered.get(key)!;
+}
+
+/** The web package's own test sources: the suites (`src/**\/*.test.ts`) and what they share (`test/`). */
+function testSources(): string[] {
+  const out: string[] = [];
+  const walk = (dir: string, wanted: RegExp) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(file, wanted);
+      else if (wanted.test(entry.name)) out.push(file);
+    }
+  };
+  walk(path.join(pkg, 'src'), /\.test\.ts$/);
+  walk(path.join(pkg, 'test'), /\.(ts|js|mjs)$/);
+  return out.sort();
+}
+
+let cutGlyphs: Promise<{ names: Set<string>; isGlyph: (word: string) => boolean }> | undefined;
+/**
+ * The glyph names the tests' icon faces are cut down to (`iconCut()`), read from the sources — never a list kept by
+ * hand — wherever a glyph is written (packages/tools/src/glyphs.js, `writtenWords()`):
+ *   - what the components draw: `src/generated/glyphs.json`, the glyphs the specs give and the components' code
+ *     declares (the docs site's cut keeps them too; `pnpm drift` keeps the list fresh, and packages/tools/test/glyphs.test.js
+ *     refuses a glyph the code spells outside a declared constant);
+ *   - what every spec's fixtures write, as this harness stages them (`stageMarkup()`): a staging makes glyphs of a
+ *     fixture's content (a text input's `leading-icon=<glyph>`), which the spec does not write in a glyph prop;
+ *   - what the web's tests write (`testSources()`): a glyph a test hands a component in a glyph prop, attribute or slot,
+ *     a bare icon, or a constant named `…GLYPH` / `…GLYPHS`.
+ * A word is a glyph name when the default icon family's full file draws it as one glyph (`isGlyph`). A page's faces hold
+ * three more sets of names besides (`documentOf()`, `mountDocument()`):
+ *   - what its document's markup writes (`documentGlyphs()`): a test builds a fixture in script (`tool('Square', 'square')`);
+ *   - what the running test's file spells anywhere as a string (`fileGlyphs()`): a test may hand the page a glyph in
+ *     script after the mount, in any form (`el.textContent = 'support_agent'`);
+ *   - what the mounted page draws in an icon family (`glyphsWritten()`): a component draws a glyph its code builds, a
+ *     staging or a test writes a name in another case (`Reply`, which the icon set draws as `reply`).
+ * A glyph written after the mount under a name none of these holds fails the test (`watchGlyphs()`), and one the mount
+ * draws as its name fails the mount (`glyphsDrawn()`): no glyph is drawn as its letters, or as an empty box, unnoticed.
+ */
+export function testGlyphs(): Promise<{ names: Set<string>; isGlyph: (word: string) => boolean }> {
+  cutGlyphs ??= (async () => {
+    const [{ namingFont, readGlyphs, writtenWords }, { iconFont }] = await Promise.all([import('../../tools/src/glyphs.js'), import('../../tools/src/icon-font.js')]);
+    const font = await iconFont(namingFont());
+    const isGlyph = (word: string) => /^[a-z0-9_]+$/.test(word) && font.glyphOf(word) !== null;
+    const words = new Set<string>(readGlyphs(path.join(pkg, 'src/generated/glyphs.json')) as string[]);
+    const specs = fs.readdirSync(path.join(repo, 'specs')).filter((file) => file.endsWith('.spec.json'));
+    for (const name of specs.map((file) => file.slice(0, -'.spec.json'.length))) {
+      const spec = loadSpec(name);
+      if (!spec.platforms?.web) continue;
+      for (const fixture of spec.fixtures ?? []) for (const word of writtenWords(stageMarkup(spec, fixture, ''))) words.add(word);
+    }
+    for (const file of testSources()) for (const word of writtenWords(fs.readFileSync(file, 'utf8'))) words.add(word);
+    return { names: new Set([...words].filter(isGlyph)), isGlyph };
+  })();
+  return cutGlyphs;
+}
+
+/**
+ * The glyph names a document's markup writes (its stages and its lead) that `testGlyphs()` does not hold, sorted: a
+ * name a test builds in script. The document's icon faces are cut down to them too.
+ */
+async function documentGlyphs(markup: string): Promise<string[]> {
+  const [{ writtenWords }, { names, isGlyph }] = await Promise.all([import('../../tools/src/glyphs.js'), testGlyphs()]);
+  return [...(writtenWords(markup) as Set<string>)].filter((word) => !names.has(word) && isGlyph(word)).sort();
+}
+
+/** The file of the test that is running, or nothing outside a test (the docs site's fixture documents). */
+function runningTestFile(): string | undefined {
+  try {
+    return test.info().file;
+  } catch {
+    return undefined;
+  }
+}
+
+const fileWords = new Map<string, Promise<string[]>>();
+/**
+ * The glyph names a test file spells as a string of its own — `'support_agent'`, `"home"`, `` `tag` `` — or as the text
+ * of an element of its markup (`>home<`), outside its comments, that `testGlyphs()` does not hold, sorted: a name the
+ * file's tests may write into the page in script after the mount, in whatever form (`el.textContent = 'support_agent'`,
+ * `rewrite(…, word)`, a name taken from a list). Read for the running test's file alone (`runningTestFile()`): every
+ * test file's together are 177 names more, a cut of 378 KB a family where the tests' own is 199 KB, past what a page may
+ * embed (src/icon-cut.test.ts); a file's own are 26 at most.
+ */
+export function fileGlyphs(file: string | undefined): Promise<string[]> {
+  if (!file) return Promise.resolve([]);
+  if (!fileWords.has(file)) {
+    fileWords.set(file, (async () => {
+      const { names, isGlyph } = await testGlyphs();
+      const source = writtenStrings(fs.readFileSync(file, 'utf8'));
+      const words = new Set([...source.matchAll(/(['"`])([a-z0-9_]+)\1|>\s*([a-z0-9_]+)\s*</g)].map((m) => m[2] ?? m[3]));
+      return [...words].filter((word) => !names.has(word) && isGlyph(word)).sort();
+    })());
+  }
+  return fileWords.get(file)!;
+}
+
+/**
+ * A test file's source without what is never written into a page: its comments; a test's or a group's title
+ * (`test.describe('accessibility', …)`); what a test only compares what it read with — an expectation's expected value
+ * (`.toBe('function')`, `.toHaveAttribute('aria-autocomplete', 'list')`) and the other side of an equality
+ * (`el.localName === 'input'`). A name a test writes is still read where it writes it.
+ */
+function writtenStrings(text: string): string {
+  const source = text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[\s;,{}()])\/\/.*$/gm, '$1')
+    .replace(/\btest(?:\.[a-z]+)*\(\s*(['"`])(?:\\.|(?!\1)[^\\])*\1/gi, '')
+    .replace(/[!=]==?\s*(['"`])[a-z0-9_]+\1|(['"`])[a-z0-9_]+\2\s*[!=]==?/g, '');
+  // An expectation's arguments, to its closing parenthesis: strings and regular expressions are skipped whole, brackets
+  // counted.
+  const kept: string[] = [];
+  const matcher = /\.to[A-Z]\w*\(/g;
+  let from = 0;
+  for (let m = matcher.exec(source); m; m = matcher.exec(source)) {
+    let depth = 0;
+    let end = m.index + m[0].length - 1;
+    for (; end < source.length; end++) {
+      const c = source[end];
+      if (c === "'" || c === '"' || c === '`') {
+        let j = end + 1;
+        while (j < source.length && source[j] !== c) j += source[j] === '\\' ? 2 : 1;
+        end = j;
+      } else if (c === '/' && /[(,=:[!&|?{};]\s*$/.test(source.slice(Math.max(0, end - 20), end))) {
+        // A regular expression: to its closing slash, outside a character class.
+        let j = end + 1;
+        for (let inClass = false; j < source.length && source[j] !== '\n' && (inClass || source[j] !== '/'); j += source[j] === '\\' ? 2 : 1) {
+          if (source[j] === '[') inClass = true;
+          else if (source[j] === ']') inClass = false;
+        }
+        end = j;
+      } else if ('([{'.includes(c)) depth++;
+      else if (')]}'.includes(c) && --depth === 0) break;
+    }
+    kept.push(source.slice(from, m.index));
+    from = end + 1;
+    matcher.lastIndex = from;
+  }
+  kept.push(source.slice(from));
+  return kept.join(' ');
+}
+
+/** Whether the icon set draws `word` as one glyph, in any case (`Reply` draws `reply`): the default family's full file is asked. */
+let namingFontFile: Promise<{ glyphOf: (word: string) => number | null }> | undefined;
+async function iconSetDraws(word: string): Promise<boolean> {
+  namingFontFile ??= (async () => {
+    const [{ namingFont }, { iconFont }] = await Promise.all([import('../../tools/src/glyphs.js'), import('../../tools/src/icon-font.js')]);
+    return iconFont(namingFont());
+  })();
+  return /^[A-Za-z0-9_]{2,}$/.test(word) && (await namingFontFile).glyphOf(word) !== null;
+}
+
+const iconCuts = new Map<string, Promise<string>>();
+/**
+ * The file of an icon family cut down to the glyph names of `testGlyphs()` and `glyphs`, each at both ends of its FILL
+ * axis (`subsetIconFont()`, packages/tools/src/icon-font.js — the docs site's cut). Every axis is kept whole: a cut that
+ * pins GRAD at its default or narrows wght to the systems' 300–500, as the docs site's does, moves the outlines it keeps
+ * by a fraction of a unit, and the glyphs were drawn a pixel apart from the full file's at every value but the font's
+ * default instance (all 177 glyphs of the list, both families, compared in Chromium at seven FILL / wght / opsz values);
+ * cut this way they are drawn the same to the pixel. Written once, under `node_modules/.cache/`, by the hash of the
+ * full file, the names and the cutter; a worker that finds it reads it.
+ */
+function iconCut(family: string, glyphs: string[] = []): Promise<string> {
+  const id = `${family} ${glyphs.join(' ')}`;
+  if (!iconCuts.has(id)) {
+    iconCuts.set(id, (async () => {
+      const [{ fontFiles }, { names }] = await Promise.all([import('../../tools/src/font-faces.js'), testGlyphs()]);
+      const files = fontFiles(family, pkg) as string[];
+      if (files.length !== 1) throw new Error(`iconCut: "${family}" is registered from ${files.length} files; an icon family is cut down from one`);
+      const full = fs.readFileSync(files[0]);
+      const sorted = [...new Set([...names, ...glyphs])].sort();
+      const run = path.join(here, 'icon-cut-run.mjs');
+      const cutter = fs.readFileSync(path.join(repo, 'packages/tools/src/icon-font.js'));
+      const key = createHash('sha256').update(full).update(cutter).update(fs.readFileSync(run)).update(sorted.join('\n')).digest('hex').slice(0, 16);
+      const file = path.join(pkg, 'node_modules/.cache/tanrei-test-icons', `${family.toLowerCase().replaceAll(' ', '-')}-${key}.woff2`);
+      // Cut in a process of its own (test/icon-cut-run.mjs says why), which writes it whole.
+      if (!fs.existsSync(file)) await promisify(execFile)(process.execPath, [run, files[0], file, ...sorted], { maxBuffer: 1 << 20 });
+      return file;
+    })());
+    iconCuts.get(id)!.catch(() => iconCuts.delete(id));
+  }
+  return iconCuts.get(id)!;
 }
 
 /**
@@ -705,8 +899,14 @@ function comboboxProps({ readOnly, inline, chevron, wrap, ...props }: Props): Pr
   };
 }
 
-/** The stage of an open combobox whose list is drawn in place: it stands for the window, 440 high. `element` is the stage's child that is, or holds, the combobox. */
-const COMBOBOX_OPEN_STAGE = (element: string) => `.stage:has(> ${element}[open][inline]) { position: relative; block-size: 440px; }`;
+/**
+ * The stage of an open combobox whose list is drawn in place: it stands for the window, 440 high. `element` is the
+ * stage's child that is, or holds, the combobox. A loading combobox's status row shows its indicator from the first
+ * frame, without its show delay and its entrance (CMB-32), as a loading select's does: its picture does not depend on
+ * how long the mount took — one that took less than the delay drew the row empty.
+ */
+const COMBOBOX_OPEN_STAGE = (element: string) => `.stage:has(> ${element}[open][inline]) { position: relative; block-size: 440px; }
+      .stage:has(> ${element}[status='loading']) { --tanrei-comp-loading-indicator-motion-show-delay: 0ms; --tanrei-comp-loading-indicator-motion-enter-duration: 0ms; }`;
 
 /** The language a field's or a field group's fixture is written in, on its element: `ja` by its id, Arabic or Hebrew by its letters. */
 function framedLanguage(element: string, fixture: Fixture, tag: string): string {
@@ -2617,8 +2817,18 @@ export function stageMarkup(spec: Spec, f: Fixture, mark: string): string {
   const own = staging.tag?.(f) ?? spec.platforms.web.name;
   const element = staging.element ? staging.element(f, attrs) : `<${own} ${attrs}>${children}${slotsMarkup(spec, f.slots)}${content}</${own}>`;
   // The stage's color, where the fixture names a surface role for it: an ancestor of the component, as its direction is.
-  const surface = f.surface ? ` data-surface style="background: var(--tanrei-sys-color-${f.surface})"` : '';
-  return `<div class="stage" ${mark}${f.direction ? ` dir="${f.direction}"` : ''}${surface}>${staging.wrap ? staging.wrap(element, f) : element}</div>`;
+  // The stage's control height, where the fixture names one: the control height and the minimum target set on it, as a
+  // product's layer sets them. Custom properties that read them are resolved where they are declared, so the stage
+  // carries `data-tanrei-contrast` too, which declares the whole token set again on it (`:root, [data-tanrei-contrast]`,
+  // and a preset's scope the same way): every height, padding and floor inside it is resolved from its own values. With
+  // no value it is the standard contrast, the document's; a page of another contrast gives it the page's.
+  const style = [
+    f.surface ? `background: var(--tanrei-sys-color-${f.surface})` : '',
+    f.controlHeight ? `--tanrei-dial-control-height: ${f.controlHeight}px; --tanrei-sys-target-minimum: ${f.controlHeight}px` : '',
+  ].filter(Boolean);
+  const surface = f.surface ? ' data-surface' : '';
+  const height = f.controlHeight ? ` data-tanrei-contrast data-control-height="${f.controlHeight}"` : '';
+  return `<div class="stage" ${mark}${f.direction ? ` dir="${f.direction}"` : ''}${surface}${height}${style.length ? ` style="${style.join('; ')}"` : ''}>${staging.wrap ? staging.wrap(element, f) : element}</div>`;
 }
 
 /**
@@ -2633,6 +2843,15 @@ export function stageMarkup(spec: Spec, f: Fixture, mark: string): string {
  * (the site's fixture documents) finds it as the package's stylesheet it is.
  */
 export async function fixturesDocument(spec: Spec, given: DocumentOptions = {}): Promise<string> {
+  return (await documentOf(spec, given)).html;
+}
+
+/**
+ * The document of `fixturesDocument()`, and the glyph names its icon faces hold beyond the tests' own: what it writes
+ * (`documentGlyphs()`) and what the running test's file spells (`fileGlyphs()`). The faces a mount adds later hold them
+ * too (`mountDocument()`).
+ */
+async function documentOf(spec: Spec, given: DocumentOptions = {}): Promise<{ html: string; glyphs: string[] }> {
   const options = drawnUnder(spec, given);
   const tag = spec.platforms.web.name;
   const staging = STAGING[spec.name] ?? {};
@@ -2648,8 +2867,11 @@ export async function fixturesDocument(spec: Spec, given: DocumentOptions = {}):
   const stages = (options.fixtures ?? spec.fixtures).map((f) => `${stageMarkup(spec, f, `data-fixture="${f.id}"`)}${twinStage(f)}`).join('\n');
   const twinCss = [...twinSpecs.values()].map((twin) => STAGING[twin.name]?.css?.() ?? '').join('\n');
   const assets = options.assets;
+  // A page given asset URLs (the review gallery, the docs' fixture documents) is served icon files of its server's own.
+  // Otherwise its faces hold, beyond the tests' names, what its markup writes and what the running test's file spells.
+  const glyphs = assets ? [] : [...new Set([...(await documentGlyphs(`${options.lead ?? ''}${stages}`)), ...(await fileGlyphs(runningTestFile()))])].sort();
   const families = await documentIconFamilies(options);
-  const iconFaces = families.length && !assets ? await presetFontFaces(families) : '';
+  const iconFaces = families.length && !assets ? await presetFontFaces(families, glyphs) : '';
   const sheet = (href: string | undefined, embed: () => string) => (href ? `<link rel="stylesheet" href="${href}" />` : `<style>${embed()}</style>`);
   const icons = families.length ? sheet(assets?.icons(families), () => iconFaces) : '';
   // The system's own text faces besides Inter (Roboto Mono for the default's code, Roboto for the m3 presets),
@@ -2658,7 +2880,7 @@ export async function fixturesDocument(spec: Spec, given: DocumentOptions = {}):
   const text = assets ? '' : await textFontFaces(read('dist/tokens.css'), systemStyles(options));
   // A page's frame holds the page's own main region: its stages stand in a `div` (see `Staging.page`).
   const holder = staging.page ? 'div' : 'main';
-  return `<!doctype html>
+  const html = `<!doctype html>
 <html lang="en" data-tanrei-theme="${options.theme ?? 'light'}"${options.system ? ` data-tanrei-system="${options.system}"` : ''}${options.dir ? ` dir="${options.dir}"` : ''}${options.motion ? ` data-tanrei-motion="${options.motion}"` : ''}>
   <head>
     <meta charset="utf-8" />
@@ -2689,6 +2911,7 @@ export async function fixturesDocument(spec: Spec, given: DocumentOptions = {}):
   </head>
   <body>${options.lead ?? ''}<${holder}${staging.page ? ' class="stages"' : ''}>${stages}</${holder}>${assets ? `<script type="module" src="${assets.bundle}"></script>` : `<script type="module">${read('dist/tanrei.bundle.js')}</script>`}${staging.after ? afterScript(tag, options.fixtures ?? spec.fixtures, staging.after) : ''}</body>
 </html>`;
+  return { html, glyphs };
 }
 
 /**
@@ -2869,7 +3092,8 @@ async function mountDocument(page: Page, spec: Spec, given: DocumentOptions & Mo
   // window before every mount after the first (src/remount-capture.test.ts), and a test points at the new document
   // before it presses there.
   if (mount > 1 && page.context().browser()?.browserType().name() === 'chromium') await page.mouse.move(-1, -1);
-  await page.setContent(await fixturesDocument(spec, options));
+  const { html, glyphs } = await documentOf(spec, options);
+  await page.setContent(html);
   // A spec that is a class on the web (prose) defines no element to wait for.
   if (!STAGING[spec.name]?.element) await page.waitForFunction((t) => !!customElements.get(t), tag);
   // A step in script (`Staging.after`) has run for every fixture before anything is measured or recorded.
@@ -2889,38 +3113,218 @@ async function mountDocument(page: Page, spec: Spec, given: DocumentOptions & Mo
   // its name in a fallback face, or a machine's installed copy of the font — a Button's baseline once showed `ad` for
   // `add`, recorded on the Linux image, which has no icon font of its own, while a Mac with the font installed drew it.
   const families = await iconFamilies(read('dist/tokens.css'), systemStyles(options));
+  watchedPages.delete(page);
   if (!families.length) return;
   const asked = (await documentIconFamilies(options)).length > 0;
-  if (!asked && (await page.evaluate(glyphsSpelled, families)).length) {
-    await page.addStyleTag({ content: await presetFontFaces(families) });
+  const faced = asked || (await page.evaluate(glyphsSpelled, families)).length > 0;
+  if (!asked && faced) {
+    await page.addStyleTag({ content: await presetFontFaces(families, glyphs) });
   }
-  if (asked || (await page.evaluate(glyphsSpelled, families)).length) {
-    // An icon face is fetched when a glyph first needs it — after the element rendered, which may be after
-    // `fonts.ready` resolved for the text: load the icon set's two families (as the page's scope resolves them).
-    await page.evaluate(async () => {
-      const style = getComputedStyle(document.documentElement);
-      const families = ['unselected', 'selected'].map((s) => style.getPropertyValue(`--tanrei-sys-icon-family-${s}`).trim());
-      await Promise.all(families.map((family) => document.fonts.load(`24px ${family}`, 'favorite')));
-    });
-    await page.evaluate(facesReady);
-  }
-  await glyphsDrawn(page, families);
+  if (faced) await iconFacesLoaded(page);
+  if (!faced) return glyphsDrawn(page, families);
+  // The faces hold the names the page draws, whoever wrote them (`glyphsWritten()`): a name none of the sources gave —
+  // a glyph a component builds, a name in another case — is added to them by a face cut again, and drawn before the
+  // mount returns. Then a glyph written after the mount is watched for (`watchGlyphs()`).
+  const held = new Set([...(await testGlyphs()).names, ...glyphs]);
+  let cut = glyphs;
+  await glyphsDrawn(page, families, async () => {
+    const uncut: string[] = [];
+    for (const word of await page.evaluate(glyphsWritten, families)) if (!held.has(word) && (await iconSetDraws(word))) uncut.push(word);
+    if (!uncut.length) return;
+    for (const word of uncut) held.add(word);
+    cut = [...cut, ...uncut].sort();
+    await page.addStyleTag({ content: await presetFontFaces(families, cut) });
+    await iconFacesLoaded(page);
+  });
+  await watchGlyphs(page, families, held);
+}
+
+/**
+ * An icon face is fetched when a glyph first needs it — after the element rendered, which may be after `fonts.ready`
+ * resolved for the text: load the icon set's two families (as the page's scope resolves them).
+ */
+async function iconFacesLoaded(page: Page) {
+  await page.evaluate(async () => {
+    const style = getComputedStyle(document.documentElement);
+    const families = ['unselected', 'selected'].map((s) => style.getPropertyValue(`--tanrei-sys-icon-family-${s}`).trim());
+    await Promise.all(families.map((family) => document.fonts.load(`24px ${family}`, 'favorite')));
+  });
+  await page.evaluate(facesReady);
 }
 
 /**
  * Resolves once every glyph the page draws in `families` is one glyph of a loaded face (`glyphsSpelled` finds none),
  * looked at after each frame: the condition, not a time. A glyph a component draws a frame after its faces arrived (an
  * observer's) is waited for; one that is still its name after `GLYPH_FRAMES` frames will not become a glyph — a name
- * the icon set does not have, or a face that failed — and fails the mount, naming each one.
+ * the icon set does not have, or a face that failed — and fails the mount, naming each one. `cover`, run before each
+ * look, gives the page the faces of what it draws (`mountDocument()`).
  */
 const GLYPH_FRAMES = 60;
-export async function glyphsDrawn(page: Page, families: string[]) {
+export async function glyphsDrawn(page: Page, families: string[], cover?: () => Promise<void>) {
   for (let frame = 0; ; frame++) {
+    await cover?.();
     const spelled = await page.evaluate(glyphsSpelled, families);
     if (!spelled.length) return;
     if (frame >= GLYPH_FRAMES) throw new Error(`glyphs drawn as their names, not by the icon face, after ${GLYPH_FRAMES} frames:\n  ${spelled.join('\n  ')}`);
     await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
   }
+}
+
+/**
+ * Runs in the page: the text of every element, in every shadow tree, that is drawn in one of `families`, each once:
+ * what the page's icon faces must draw.
+ */
+export function glyphsWritten(families: string[]): string[] {
+  const words = new Set<string>();
+  const unquote = (family: string) => family.trim().replace(/^["']|["']$/g, '');
+  const visit = (root: Document | ShadowRoot) => {
+    for (const el of root.querySelectorAll<HTMLElement>('*')) {
+      if (el.shadowRoot) visit(el.shadowRoot);
+      if (el.localName === 'style' || el.localName === 'script') continue;
+      const text = [...el.childNodes]
+        .filter((node): node is Text => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.data)
+        .join('')
+        .trim();
+      // Content that is not rendered is not looked into, as `glyphsSpelled` does not: reading its style makes Chromium
+      // lay it out, and a tree's closed rows then report their parent's place.
+      if (text && el.checkVisibility() && families.includes(unquote(getComputedStyle(el).fontFamily.split(',')[0]))) words.add(text);
+    }
+  };
+  visit(document);
+  return [...words];
+}
+
+/** What is watched of a mounted page whose icon faces are cut (`watchGlyphs()`). */
+interface GlyphWatch {
+  families: string[];
+  /** The names its faces hold. */
+  held: Set<string>;
+  /** The test the page was mounted in: a write is that test's to fail, and no other's. */
+  info?: TestInfo;
+  /** The glyphs written after the mount that the faces do not hold, each once: `"<name>" in <where>`. */
+  written: string[];
+  /** The test expects them (`expectUncutGlyphs()`): they are kept here, and fail nothing. */
+  expected: boolean;
+}
+const watchedPages = new WeakMap<Page, GlyphWatch>();
+const watchingPages = new WeakSet<Page>();
+
+/**
+ * Watches a mounted page for a glyph written after its mount under a name its icon faces do not hold — one no source
+ * gives, that the test builds in script — which the page would draw as its letters: the test fails, naming it (a soft
+ * failure: the test runs on, and is failed at its end, as an expectation of its own would be). The page reports every
+ * text written into it, in every shadow tree (a MutationObserver), whose word its faces do not hold; the harness asks the
+ * full icon file whether it is a glyph, and only then the page whether that text is set in an icon family — so text in
+ * the page's own faces costs a lookup and nothing more. A name the icon set does not have is not a glyph the cut left
+ * out: it is drawn as its letters with the full file too, and a test may write one to see that.
+ */
+async function watchGlyphs(page: Page, families: string[], held: Set<string>) {
+  let info: TestInfo | undefined;
+  try {
+    info = test.info();
+  } catch {}
+  watchedPages.set(page, { families, held, info, written: [], expected: false });
+  if (!watchingPages.has(page)) {
+    watchingPages.add(page);
+    await page.exposeBinding('tanreiGlyphWritten', async ({ page: from }, word: string, where?: string) => {
+      const watch = watchedPages.get(from);
+      if (!watch || watch.held.has(word)) return false;
+      if (where === undefined) return iconSetDraws(word);
+      const written = `"${word}" in ${where}`;
+      if (watch.written.includes(written)) return false;
+      watch.written.push(written);
+      if (watch.expected) return false;
+      let running: TestInfo | undefined;
+      try {
+        running = test.info();
+      } catch {}
+      if (!running || running !== watch.info) return false;
+      expect
+        .soft(
+          [written],
+          `a glyph written after the mount that the page's icon faces do not hold is drawn as its name: the faces are cut down to the names the sources give and the page draws at its mount (testGlyphs(), test/harness.ts). Spell the name as a string in the test's file ('${word}'), or write it into the document`,
+        )
+        .toEqual([]);
+      return false;
+    });
+  }
+  await page.evaluate(
+    ({ families, held }) => {
+      // A later mount writes its document into the same one (`document.open()`), which keeps what is set on it and whom
+      // it is observed by: its names are replaced, and its new shadow trees are observed too.
+      type Watched = Document & { tanreiGlyphsHeld?: Set<string>; tanreiGlyphFamilies?: string[]; tanreiGlyphsWatch?: (root: Document | ShadowRoot) => void };
+      const doc = document as Watched;
+      doc.tanreiGlyphsHeld = new Set(held);
+      doc.tanreiGlyphFamilies = families;
+      if (doc.tanreiGlyphsWatch) return doc.tanreiGlyphsWatch(document);
+      const report = (window as unknown as { tanreiGlyphWritten: (word: string, where?: string) => Promise<boolean> }).tanreiGlyphWritten;
+      const unquote = (family: string) => family.trim().replace(/^["']|["']$/g, '');
+      const textOf = (el: Element) =>
+        [...el.childNodes]
+          .filter((node): node is Text => node.nodeType === Node.TEXT_NODE)
+          .map((node) => node.data)
+          .join('')
+          .trim();
+      // The page's own functions, taken now: a test that counts what the page calls (it wraps `getComputedStyle` or the
+      // observer's `observe`: src/frames.test.ts, src/components/search/search.test.ts SRC-42) counts the components'
+      // calls, not this watch's.
+      const style = window.getComputedStyle;
+      const observe = MutationObserver.prototype.observe;
+      const told = new WeakMap<Element, string>();
+      // The words the harness answered are no glyph, so that a word a page writes again and again (a number) is asked once.
+      const words = new Set<string>();
+      const look = (el: Element | null) => {
+        if (!el || el.nodeType !== Node.ELEMENT_NODE || el.localName === 'style' || el.localName === 'script') return;
+        const word = textOf(el);
+        if (!/^[A-Za-z0-9_]{2,}$/.test(word) || doc.tanreiGlyphsHeld!.has(word) || words.has(word) || told.get(el) === word) return;
+        told.set(el, word);
+        // The first answer: whether the icon set draws the word as a glyph; only then is the element's style read.
+        report(word)
+          .then((glyph) => {
+            if (!glyph) words.add(word);
+            if (!glyph || !el.isConnected || textOf(el) !== word || !doc.tanreiGlyphFamilies!.includes(unquote(style.call(window, el).fontFamily.split(',')[0]))) return;
+            const host = (el.getRootNode() as ShadowRoot).host;
+            return report(word, `${host ? `${host.localName} › ` : 'document › '}${el.localName}${el.className ? `.${String(el.className).split(' ')[0]}` : ''}`);
+          })
+          .catch(() => {});
+      };
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type === 'characterData') {
+            look(record.target.parentElement);
+            continue;
+          }
+          look(record.target as Element);
+          for (const node of record.addedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            for (const el of [node as Element, ...(node as Element).querySelectorAll('*')]) {
+              look(el);
+              if (el.shadowRoot) watch(el.shadowRoot);
+            }
+          }
+        }
+      });
+      const watch = (root: Document | ShadowRoot) => {
+        observe.call(observer, root, { subtree: true, childList: true, characterData: true });
+        for (const el of root.querySelectorAll('*')) if (el.shadowRoot) watch(el.shadowRoot);
+      };
+      doc.tanreiGlyphsWatch = watch;
+      watch(document);
+    },
+    { families, held: [...held] },
+  );
+}
+
+/**
+ * For a test of the watch itself: the glyphs written into `page` after its mount that its icon faces do not hold are
+ * kept, and fail nothing. Returns them as they are found (`"<name>" in <where>`).
+ */
+export function expectUncutGlyphs(page: Page): () => string[] {
+  const watch = watchedPages.get(page);
+  if (!watch) throw new Error('expectUncutGlyphs: the page has no icon faces watched; mount a document of fixtures with icons first');
+  watch.expected = true;
+  return () => [...watch.written];
 }
 
 /** Where each stage of a spec's page of all its fixtures begins, as the part of a pixel past a whole one: measured once for a worker, by spec and options. */
@@ -3067,6 +3471,26 @@ export async function resolveToken(page: Page, name: string, kind: 'length' | 'd
       const probe = document.createElement('div');
       probe.style.cssText = k === 'length' ? `position:absolute;visibility:hidden;width:var(${n})` : `transition-duration:var(${n})`;
       document.body.appendChild(probe);
+      const computed = getComputedStyle(probe);
+      const value = k === 'length' ? Number.parseFloat(computed.width) : Number.parseFloat(computed.transitionDuration) * 1000;
+      probe.remove();
+      return value;
+    },
+    [name, kind] as const,
+  );
+}
+
+/**
+ * A length or duration token's value where `within` is drawn, as `resolveToken` reads it on the root. A fixture drawn at
+ * a control height (`controlHeight`) sets the control height and the minimum target on its stage, and the tokens that
+ * read them resolve again there: read them in the stage, not on the root.
+ */
+export async function resolveTokenIn(within: Locator, name: string, kind: 'length' | 'duration' = 'length'): Promise<number> {
+  return within.evaluate(
+    (el, [n, k]) => {
+      const probe = document.createElement('div');
+      probe.style.cssText = k === 'length' ? `position:absolute;visibility:hidden;width:var(${n})` : `transition-duration:var(${n})`;
+      el.appendChild(probe);
       const computed = getComputedStyle(probe);
       const value = k === 'length' ? Number.parseFloat(computed.width) : Number.parseFloat(computed.transitionDuration) * 1000;
       probe.remove();

@@ -5536,6 +5536,18 @@
               },
               "reason": "This preset keeps the tab it drew, where the default system draws a tab at the control height; whether its original draws them so is a fidelity decision for this preset."
             },
+            "tanrei.comp.tabs.track.padding": {
+              "$value": "{tanrei.sys.space.space50}",
+              "reason": "This preset keeps the inset it drew, 4 at every control height, where the default system's inset gives up half of what a small row loses below the control height's reference, 2 at a control height of 32; whether its original insets the selection so is a fidelity decision for this preset."
+            },
+            "tanrei.comp.tabs.primary.underline.thickness": {
+              "derive": {
+                "fn": "mul",
+                "of": "{tanrei.dial.stroke.unit}",
+                "by": 3
+              },
+              "reason": "This preset keeps the primary underline it drew, 3 thick, where the default system's is secondary's; whether its original underlines a selected tab so is a fidelity decision for this preset."
+            },
             "tanrei.comp.tree-view.container.height.medium": {
               "derive": {
                 "fn": "mul",

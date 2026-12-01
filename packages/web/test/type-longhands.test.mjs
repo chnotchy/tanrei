@@ -37,8 +37,11 @@ function files(dir, tests = false) {
 /** The source without its comments (a block comment, or `//` to the end of the line where it does not follow a colon). */
 const code = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
-/** A role's composite, by name: `<role>-font` (or `-${size}-font`, `*-font`), or a private property that holds one. */
-const COMPOSITE = /(?:[\w}*][-_]|--_)font(?![\w-])/g;
+/**
+ * A role's composite, by name: `<role>-font` (or `-${size}-font`, `*-font`), or a private property that holds one — not
+ * a module's file name (`icon-font.js`, the icon cutter the harness imports).
+ */
+const COMPOSITE = /(?:[\w}*][-_]|--_)font(?![\w-]|\.m?[jt]s\b)/g;
 
 /** Every `font` declaration's value, whitespace collapsed; a TypeScript member named `font` is not one. */
 function fontValues(text) {
@@ -119,6 +122,7 @@ test('the checks see the declarations: the composed ones are found and counted',
   // And they refuse what they are for.
   assert.equal(code('a { font: var(--tanrei-comp-x-label-typescale-font); }').match(COMPOSITE)?.length, 1);
   assert.equal(code('`  --_font: ${ref((v) => `${P}-${m}-${v}-font`)};`').match(COMPOSITE)?.length, 2);
+  assert.equal(code("await import('../../tools/src/icon-font.js');").match(COMPOSITE), null);
   assert.equal(composed('var(--a-font-size) var(--a-font-weight)/var(--a-line-height) var(--a-font-family)'), false);
   assert.equal(composed('var(--a-font-weight) var(--a-font-size)/var(--a-line-height) var(--a-font-family)'), true);
 });

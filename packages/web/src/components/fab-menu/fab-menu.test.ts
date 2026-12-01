@@ -1030,7 +1030,42 @@ test.describe('behavior', () => {
     }
   });
 
-  test('FBM-20: the toggle is a button named by label that opens a menu and says whether it is open, and names the menu by aria-controls only while it is open — closed or disabled, the menu is a popover that is not displayed; open, the items are a menu named by label of menu items with their positions; the icons are hidden', async ({ page, browserName }) => {
+  test('FBM-19, MOT-4: an item told a new order keeps the hold its appearance wrote on its box’s transitions from the commit of that update — before any controller is told it updated — and its new order reaches the box', async ({ page }) => {
+    // Before the first paint the appearance holds the box's transitions in its inline style until a frame has drawn it
+    // (src/primitives/motion.ts) while the FAB menu tells each item its order: a render that wrote the whole style
+    // attribute then took the hold away, and a style read before the controller put it back started the entrance. Here
+    // the hold is written as the controller writes it, on a painted page, so that only the item's update can take it off.
+    await mountFixtures(page, spec, { icons: true, fixtures: [fixture('files', { open: true, inline: true })] });
+    const seen = await item(page, 'files', 'Document').evaluate(async (el: HTMLElement) => {
+      const each = el as unknown as { enter(order: number, inPlace?: boolean): void; update(changed: unknown): void; updateComplete: Promise<boolean> };
+      const motion = el.shadowRoot!.querySelector<HTMLElement>('.appear')!;
+      const read = () => ({
+        hold: `${motion.style.getPropertyValue('transition-property')} ${motion.style.getPropertyPriority('transition-property')}`.trim(),
+        order: motion.style.getPropertyValue('--_order').trim(),
+      });
+      motion.style.setProperty('transition-property', 'none', 'important');
+      const before = read();
+      const order = Number(before.order) + 2;
+      // Read as the update's template has been committed (`update()` returns), before the controllers' `hostUpdated()`.
+      let committed: ReturnType<typeof read> | null = null;
+      const update = each.update;
+      each.update = function (this: typeof each, changed: unknown) {
+        update.call(this, changed);
+        committed = read();
+      };
+      each.enter(order, true);
+      await each.updateComplete;
+      Reflect.deleteProperty(each, 'update');
+      const after = read();
+      motion.style.removeProperty('transition-property');
+      return { before, committed, after, order: String(order) };
+    });
+    expect(seen.before.hold).toBe('none important');
+    expect(seen.committed, 'the order changed: the item updated').toEqual({ hold: 'none important', order: seen.order });
+    expect(seen.after, 'and once the update is over').toEqual({ hold: 'none important', order: seen.order });
+  });
+
+  test('FBM-20:the toggle is a button named by label that opens a menu and says whether it is open, and names the menu by aria-controls only while it is open — closed or disabled, the menu is a popover that is not displayed; open, the items are a menu named by label of menu items with their positions; the icons are hidden', async ({ page, browserName }) => {
     await mountFixtures(page, spec, { icons: true, fixtures: [fixture('menu'), fixture('off', { disabled: true, open: true, label: 'Off' })] });
     await wire(page);
     const button = host(page, 'menu').getByRole('button', { name: 'Create' });
