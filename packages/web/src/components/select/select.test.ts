@@ -269,7 +269,7 @@ test.describe('behavior: the trigger', () => {
   });
 
   test('SEL-2, SEL-65: the select holds no token of the box under its own name — its own family is what it alone draws, in the default system and in each preset', async () => {
-    const sheets = [fs.readFileSync(path.join(pkg, 'dist/tokens.css'), 'utf8'), ...SYSTEMS.filter((system): system is Exclude<(typeof SYSTEMS)[number], undefined> => system !== undefined).map((system) => fs.readFileSync(path.join(pkg, `dist/systems/${system}.css`), 'utf8'))];
+    const sheets = [fs.readFileSync(path.join(pkg, 'dist/tokens.css'), 'utf8'), ...SYSTEMS.filter((system): system is Exclude<(typeof SYSTEMS)[number], undefined> => system !== undefined).map((system) => fs.readFileSync(path.join(pkg, `../web-showcase/dist/systems/${system}.css`), 'utf8'))];
     // No copy to hold equal: what the select reads of the box is the one set every input box is drawn from.
     expect(inputBoxCopies(sheets, 'select')).toEqual([]);
     // What stays under the select's name beside the list's and the options': the rows change state over, and are faded by, their own,
@@ -1784,7 +1784,7 @@ test.describe('behavior: the list', () => {
       return rule ? `--tanrei-comp-menu-${own.replace(rule[0], rule[1])}` : null;
     };
     for (const system of SYSTEMS) {
-      const sheet = fs.readFileSync(path.join(pkg, 'dist/tokens.css'), 'utf8') + (system ? fs.readFileSync(path.join(pkg, `dist/systems/${system}.css`), 'utf8') : '');
+      const sheet = fs.readFileSync(path.join(pkg, 'dist/tokens.css'), 'utf8') + (system ? fs.readFileSync(path.join(pkg, `../web-showcase/dist/systems/${system}.css`), 'utf8') : '');
       const menu = new Set(declared(sheet, 'menu'));
       const pairs = declared(sheet, 'select')
         .map((name) => [name, asTheMenu(name)] as const)

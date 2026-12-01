@@ -31,7 +31,7 @@ async function mount(page: Page, body: string, { system }: { system?: string } =
   await page.setContent(`<!doctype html>
 <html lang="en"${system ? ` data-tanrei-system="${system}"` : ''}><head>
   <style>${read('dist/tokens.css')}</style>
-  ${system ? `<style>${read(`dist/systems/${system}.css`)}</style>` : ''}
+  ${system ? `<style>${read(`../web-showcase/dist/systems/${system}.css`)}</style>` : ''}
 </head><body>${body}<script type="module">${read('dist/tanrei.bundle.js')}</script></body></html>`);
   await page.waitForFunction(() => !!customElements.get('tanrei-navigation-bar'));
 }
@@ -128,7 +128,7 @@ test.describe('elements', () => {
     // components a system leaves out is its own to say, and a preset's list has grown before (cupertino came to leave
     // the FAB menu out as well, which this test once mounted as the one it ships).
     const list = (file: string) => [...parseUnavailable(/--tanrei-unavailable: ("[^"]*");/.exec(read(file))?.[1] ?? '')];
-    const [defaults, preset] = [list('dist/tokens.css'), list('dist/systems/cupertino.css')];
+    const [defaults, preset] = [list('dist/tokens.css'), list('../web-showcase/dist/systems/cupertino.css')];
     expect(preset).toContain('navigation-bar:filled');
     const shipped = defaults.find((entry) => !entry.includes(':') && !preset.includes(entry));
     expect(shipped, 'the default system leaves out a component cupertino ships').toBeDefined();
@@ -177,8 +177,8 @@ test.describe('elements', () => {
     // The default system and cupertino do not extend m3-like, where the FAB menu lives: read from their sheets.
     const outside = (file: string) => parseOutside(/--tanrei-unavailable-layer: ("[^"]*");/.exec(read(file))?.[1] ?? '');
     expect(outside('dist/tokens.css').get('fab-menu')).toBe('m3-like');
-    expect(outside('dist/systems/cupertino.css').get('fab-menu')).toBe('m3-like');
-    expect(outside('dist/systems/m3-like.css').size).toBe(0);
+    expect(outside('../web-showcase/dist/systems/cupertino.css').get('fab-menu')).toBe('m3-like');
+    expect(outside('../web-showcase/dist/systems/m3-like.css').size).toBe(0);
     const seen = warnings(page);
     await mount(page, `<tanrei-fab-menu label="Create"></tanrei-fab-menu>`);
     await expect.poll(() => seen.length).toBe(1);
@@ -206,7 +206,7 @@ test.describe('elements', () => {
     await expect.poll(() => seen.length).toBe(1);
     expect(seen[0]).toContain(`<tanrei-segmented-button>: segmented-button is left out of the active design system; it still works, but the system uses ${insteadUse.join(' or ')} instead (availability)`);
     // A preset that leaves out nothing whole declares an empty list of its own, so it names no stand-in it does not have.
-    expect(declared(read('dist/systems/m3-like.css'), '--tanrei-unavailable-replacement')).toEqual([]);
+    expect(declared(read('../web-showcase/dist/systems/m3-like.css'), '--tanrei-unavailable-replacement')).toEqual([]);
   });
 
   test('a use inside a composed component is reported under the component the product wrote, by its name (AVL-1)', async ({ page }) => {

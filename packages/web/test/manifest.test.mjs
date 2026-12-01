@@ -147,32 +147,21 @@ test('the manifest lists no private or protected member, and no styles’ text',
   assert.equal(made.find((declaration) => declaration.name === 'SIZES').default, "['small']");
 });
 
-// `@tanrei/web/custom-elements/<id>.json`: the elements' manifest of what system <id> ships, for a reader that works
-// in one system (scripts/entries.js). Run after the build (`dist/`).
-test('each shipped system has its own elements manifest: the default system’s has neither the FAB menu nor the segmented button', () => {
+// `@tanrei/web/custom-elements/<id>.json`: the elements' manifest of what the default system <id> ships, for a reader
+// that works in one system (scripts/entries.js); every other system's is the showcase package's
+// (packages/web-showcase/test/entries.test.mjs). Run after the build (`dist/`).
+test('the default system has its own elements manifest, with neither the FAB menu nor the segmented button; no other system’s is here', () => {
   const pkg = JSON.parse(read('../package.json'));
   assert.equal(pkg.exports['./custom-elements/*.json'], './dist/custom-elements/*.json');
-  const tagsOf = (id) => {
-    const file = new URL(`../dist/custom-elements/${id}.json`, import.meta.url);
-    assert.ok(fs.existsSync(file), `the build writes dist/custom-elements/${id}.json`);
-    return new Set(JSON.parse(fs.readFileSync(file, 'utf8')).modules.flatMap((module) => (module.declarations ?? []).map((declaration) => declaration.tagName).filter(Boolean)));
-  };
   const config = JSON.parse(read('../../../tanrei.config.json'));
   const tag = (name) => `${config.web.tagPrefix}-${name}`;
-  const tanrei = tagsOf(config.namespace);
-  for (const name of ['fab-menu', 'fab-menu-item', 'segmented-button', 'segment']) assert.equal(tanrei.has(tag(name)), false, `<${tag(name)}>`);
-  assert.ok(tanrei.has(tag('button')), 'the premise: it lists the default system’s elements');
-  const m3 = tagsOf('m3-like');
-  assert.ok(m3.has(tag('fab-menu')) && m3.has(tag('fab-menu-item')) && m3.has(tag('segmented-button')));
-  const cupertino = tagsOf('cupertino');
-  assert.ok(cupertino.has(tag('segmented-button')) && !cupertino.has(tag('fab-menu')));
-  // Each holds the elements of the package but those of the components its system does not ship.
-  const all = new Set(elements.map((element) => element.tagName));
-  for (const id of [config.namespace, 'm3-like', 'cupertino']) {
-    const shipped = JSON.parse(read(`../../../tokens/generated/${id}/components.json`));
-    const tags = tagsOf(id);
-    for (const entry of shipped.omitted) assert.equal(tags.has(tag(entry.name)), false, `${id}: <${tag(entry.name)}>`);
-    for (const component of shipped.components) if (component.web?.tag) assert.ok(tags.has(component.web.tag), `${id}: <${component.web.tag}>`);
-    assert.ok([...tags].every((one) => all.has(one)), id);
-  }
+  const file = new URL(`../dist/custom-elements/${config.namespace}.json`, import.meta.url);
+  assert.ok(fs.existsSync(file), `the build writes dist/custom-elements/${config.namespace}.json`);
+  const tags = new Set(JSON.parse(fs.readFileSync(file, 'utf8')).modules.flatMap((module) => (module.declarations ?? []).map((declaration) => declaration.tagName).filter(Boolean)));
+  for (const name of ['fab-menu', 'fab-menu-item', 'segmented-button', 'segment']) assert.equal(tags.has(tag(name)), false, `<${tag(name)}>`);
+  assert.ok(tags.has(tag('button')), 'the premise: it lists the default system’s elements');
+  const shipped = JSON.parse(read(`../../../tokens/generated/${config.namespace}/components.json`));
+  for (const entry of shipped.omitted) assert.equal(tags.has(tag(entry.name)), false, `<${tag(entry.name)}>`);
+  for (const component of shipped.components) if (component.web?.tag) assert.ok(tags.has(component.web.tag), `<${component.web.tag}>`);
+  assert.deepEqual(fs.readdirSync(new URL('../dist/custom-elements/', import.meta.url)), [`${config.namespace}.json`]);
 });

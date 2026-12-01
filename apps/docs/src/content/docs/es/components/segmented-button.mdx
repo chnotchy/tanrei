@@ -65,7 +65,7 @@ Un botón segmentado recibe sus segmentos como cada plataforma recibe los hijos 
   <TabItem label="React">
     ```tsx
     // El sistema predeterminado deja fuera el botón segmentado: está en las entradas de m3-like y cupertino, y en /all.
-    import { Segment, SegmentedButton } from '@tanrei/react/m3-like';
+    import { Segment, SegmentedButton } from '@tanrei/react-showcase/m3-like';
 
     // detail es { value } para una sola elección y { values } para varias.
     <SegmentedButton label="Intervalo" value={range} onChange={(e) => 'value' in e.detail && setRange(e.detail.value)}>

@@ -360,7 +360,7 @@ test.describe('behavior: the box', () => {
   });
 
   test('NMI-2, NMI-47: the number input holds no token of the box under its own name — its own family is what it alone draws, in the default system and in each preset', async () => {
-    const sheets = [fs.readFileSync(path.join(pkg, 'dist/tokens.css'), 'utf8'), ...SYSTEMS.filter((system): system is Exclude<(typeof SYSTEMS)[number], undefined> => system !== undefined).map((system) => fs.readFileSync(path.join(pkg, `dist/systems/${system}.css`), 'utf8'))];
+    const sheets = [fs.readFileSync(path.join(pkg, 'dist/tokens.css'), 'utf8'), ...SYSTEMS.filter((system): system is Exclude<(typeof SYSTEMS)[number], undefined> => system !== undefined).map((system) => fs.readFileSync(path.join(pkg, `../web-showcase/dist/systems/${system}.css`), 'utf8'))];
     // No copy to hold equal: what the number input reads of the box is the one set every input box is drawn from.
     expect(inputBoxCopies(sheets, 'number-input')).toEqual([]);
     // Its own: where the steppers stand and how a hold repeats (NMI-25, NMI-27).

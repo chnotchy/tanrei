@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Runs a turbo task over the workspace minus the packages of the paused native platforms
-// (packages/tools/paused-platforms.json, the list CI's changes job reads), so the root `pnpm build`, `pnpm test` and
-// `pnpm check` check what CI checks and nothing CI does not. A paused platform is still run on its own:
+// (packages/tools/paused-platforms.json, the list CI's changes job reads), so the root `pnpm validate`, `pnpm build`,
+// `pnpm test` and `pnpm check` check what CI checks and nothing CI does not. A paused platform is still run on its own:
 // `pnpm --filter @tanrei/<platform> test`.
 //
 //   node scripts/run-unpaused.mjs <task> [turbo options…]
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
@@ -27,7 +27,10 @@ for (const p of paused) {
   }
 }
 
-const filters = paused.map((p) => `--filter=!${config.packages.npmScope}/${p}`);
+// A platform's packages: its own, and its showcase where it has one (packages/<platform>-showcase: the presets other
+// than the default system), which depends on it.
+const showcaseOf = (p) => (existsSync(new URL(`packages/${p}-showcase/package.json`, root)) ? [`${config.packages.npmScope}/${p}-showcase`] : []);
+const filters = paused.flatMap((p) => [`${config.packages.npmScope}/${p}`, ...showcaseOf(p)]).map((name) => `--filter=!${name}`);
 if (paused.length > 0) {
   console.log(`Paused, not run: ${paused.join(', ')} (packages/tools/paused-platforms.json; CONTRIBUTING.md#native-ci-is-paused)`);
 }

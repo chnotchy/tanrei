@@ -366,7 +366,7 @@ function omittedLines(site: URL, manifest: ComponentsManifest): string[] {
 function choosing(manifest: ComponentsManifest): string {
   const web = `${config.packages.npmScope}/web`;
   if (manifest.system === ns) return `On the web the default system's tokens are ${code(`${web}/tokens.css`)}.`;
-  return `On the web, ${code(`${web}/tokens.css`)} then ${code(`${web}/systems/${manifest.system}.css`)}, which applies inside an element with ${code(`data-${ns}-system="${manifest.system}"`)}.`;
+  return `On the web, ${code(`${web}/tokens.css`)} then ${code(`${web}-showcase/systems/${manifest.system}.css`)}, which applies inside an element with ${code(`data-${ns}-system="${manifest.system}"`)}.`;
 }
 
 /**

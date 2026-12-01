@@ -31,8 +31,6 @@
   "sideEffects": [
     "./dist/index.js",
     "./dist/all.js",
-    "./dist/m3-like.js",
-    "./dist/cupertino.js",
     "./dist/icons.js",
     "./dist/link.js",
     "./dist/bundled/link.js",
@@ -58,14 +56,6 @@
     "./all": {
       "types": "./dist/all.d.ts",
       "default": "./dist/all.js"
-    },
-    "./m3-like": {
-      "types": "./dist/m3-like.d.ts",
-      "default": "./dist/m3-like.js"
-    },
-    "./cupertino": {
-      "types": "./dist/cupertino.d.ts",
-      "default": "./dist/cupertino.js"
     },
     "./registry": {
       "types": "./dist/registry.d.ts",
@@ -158,7 +148,6 @@
     "./menubar.css": "./dist/menubar.css",
     "./app-bar.css": "./dist/app-bar.css",
     "./cloak.css": "./dist/cloak.css",
-    "./systems/*.css": "./dist/systems/*.css",
     "./systems/*.components.json": "./dist/systems/*.components.json",
     "./systems/*.theme-color.json": "./dist/systems/*.theme-color.json",
     "./components/*": {

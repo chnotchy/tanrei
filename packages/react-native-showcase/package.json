@@ -1,0 +1,44 @@
+{
+  "name": "@tanrei/react-native-showcase",
+  "version": "0.1.0-next.1",
+  "description": "Tanrei design system — the presets other than the default system, as React Native values.",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "https://github.com/chnotchy/tanrei.git", "directory": "packages/react-native-showcase" },
+  "exports": {
+    "./systems/*": {
+      "source": "./src/generated/systems/*.ts",
+      "types": "./lib/typescript/src/generated/systems/*.d.ts",
+      "default": "./lib/module/generated/systems/*.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["src", "lib", "README.md", "NOTICE"],
+  "sideEffects": false,
+  "scripts": {
+    "clean": "node ../tools/src/clean.js lib",
+    "build": "bob build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@tanrei/react-native": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=19.0.0",
+    "react-native": ">=0.78.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "react": "19.3.0",
+    "react-native": "0.87.1",
+    "react-native-builder-bob": "^0.43.1",
+    "typescript": "^7.0.2"
+  },
+  "react-native-builder-bob": {
+    "source": "src",
+    "output": "lib",
+    "targets": [
+      ["module", { "esm": true }],
+      ["typescript", { "project": "tsconfig.build.json" }]
+    ]
+  }
+}

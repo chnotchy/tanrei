@@ -59,7 +59,7 @@ El conmutador se dibuja como un [botón de acción principal](/es/components/mai
 
     <script type="module">
       // El menú FAB vive en la capa m3-like: la entrada de un sistema m3-like lo registra junto con el resto.
-      import '@tanrei/web/m3-like';
+      import '@tanrei/web-showcase/m3-like';
       const fabMenu = document.querySelector('tanrei-fab-menu');
       // El conmutador pide abrir o cerrar; tú defines open.
       fabMenu.addEventListener('toggle', (e) => (fabMenu.open = e.detail.open));
@@ -73,7 +73,7 @@ El conmutador se dibuja como un [botón de acción principal](/es/components/mai
   <TabItem label="React">
     ```tsx
     // El menú FAB vive en la capa m3-like: está en la entrada de m3-like y en /all.
-    import { FabMenu, FabMenuItem } from '@tanrei/react/m3-like';
+    import { FabMenu, FabMenuItem } from '@tanrei/react-showcase/m3-like';
 
     <FabMenu
       className="primary-action"

@@ -26,12 +26,12 @@ const NOT_YET = {
 
 const paused = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages/tools/paused-platforms.json'), 'utf8')).paused;
 
-/** The README of every package a release publishes: not `private`, and not of a paused platform (release.yml's rule). */
+/** The README of every package a release publishes: not `private`, and not of a paused platform, its showcase with it (release.yml's rule). */
 function publishedReadmes() {
   return fs
     .readdirSync(path.join(REPO_ROOT, 'packages'))
     .filter((dir) => fs.existsSync(path.join(REPO_ROOT, 'packages', dir, 'package.json')))
-    .filter((dir) => !JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf8')).private && !paused.includes(dir))
+    .filter((dir) => !JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf8')).private && !paused.includes(dir.replace(/-showcase$/, '')))
     .map((dir) => `packages/${dir}/README.md`);
 }
 

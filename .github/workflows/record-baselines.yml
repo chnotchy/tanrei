@@ -138,7 +138,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: bash scripts/ci/check-playwright-image.sh
-      - run: pnpm --filter @tanrei/web build
+      - run: pnpm --filter @tanrei/web --filter @tanrei/web-showcase build
       # Component baselines come from src/components/<name>/, or, for a component made of CSS alone, from the test file
       # the tools' conventions name for its spec (inline code's is src/styles/code.test.ts); preset baselines from
       # src/systems.test.ts (`snapshot: <name>/<fixture>`), where not every component has a gallery. All are titled

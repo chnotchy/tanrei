@@ -70,12 +70,12 @@ The packed file holds what a release publishes, so everything below works the sa
    ```js
    import '@tanrei/web';
    // on a preset, its entry instead: m3-like or cupertino
-   import '@tanrei/web/m3-like';
+   import '@tanrei/web-showcase/m3-like';
    // or, one element at a time:
    import '@tanrei/web/components/button';
    ```
 
-   `@tanrei/web` registers the components the default system ships and no other, so a product on it cannot reach one its system does not have. A preset's entry, `@tanrei/web/<id>`, registers what that preset ships, and `@tanrei/web/all` every component of the package. A component that only a preset ships, such as the [segmented button](/components/segmented-button/), can still be taken on purpose: include it in your system's layer and import its own module.
+   `@tanrei/web` registers the components the default system ships and no other, so a product on it cannot reach one its system does not have. A preset's entry, `@tanrei/web-showcase/<id>`, registers what that preset ships, and `@tanrei/web/all` every component of the package. A component that only a preset ships, such as the [segmented button](/components/segmented-button/), can still be taken on purpose: include it in your system's layer and import its own module.
 
    The `@tanrei/web/…` specifiers are package exports: a bundler (Vite, webpack, esbuild) resolves them. Without one, a browser cannot resolve a bare specifier in `<link>` or `<script src>`, so serve the package's `dist/` and point at the files — the stylesheets as they are, and `tanrei.bundle.js`, which carries Lit and every element:
 
@@ -117,7 +117,7 @@ The packed file holds what a release publishes, so everything below works the sa
 
 ## The elements' manifest
 
-Editors and coding agents read the package's elements from its [custom elements manifest](https://github.com/webcomponents/custom-elements-manifest), `@tanrei/web/custom-elements.json`: every element with its attributes, properties, events, slots and parts, and nothing a product cannot reach. `@tanrei/web/custom-elements/<id>.json` holds only the elements system `<id>` ships, so a tool that works in one system offers nothing else.
+Editors and coding agents read the package's elements from its [custom elements manifest](https://github.com/webcomponents/custom-elements-manifest), `@tanrei/web/custom-elements.json`: every element with its attributes, properties, events, slots and parts, and nothing a product cannot reach. `@tanrei/web/custom-elements/tanrei.json` / `@tanrei/web-showcase/custom-elements/<id>.json` holds only the elements system `<id>` ships, so a tool that works in one system offers nothing else.
 
 ## Theme and contrast
 

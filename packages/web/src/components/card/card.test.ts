@@ -758,7 +758,7 @@ test.describe('press, feedback, corners and focus style', () => {
 
   test('CRD-9 / CRD-10: the choices follow data-tanrei-system at runtime on the same elements', async ({ page }) => {
     await mountFixtures(page, spec, { system: 'm3-like', fixtures: [...spec.fixtures, fixture('second', { interactive: true, label: 'Second' })] });
-    await page.addStyleTag({ content: fs.readFileSync(new URL('../../../dist/systems/cupertino.css', import.meta.url), 'utf8') });
+    await page.addStyleTag({ content: fs.readFileSync(new URL('../../../../web-showcase/dist/systems/cupertino.css', import.meta.url), 'utf8') });
     // Each press is released where it went down. Moving away with the button held would select the text from the card
     // to the corner of the page — across the cards between — and the next press, landing on that selection, would drag
     // it (a native drag, which engines end differently: after one, WebKit on Linux answered no press at all).

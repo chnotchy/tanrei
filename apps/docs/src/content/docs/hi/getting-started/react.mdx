@@ -73,17 +73,17 @@ export function Toolbar({ onDeploy }: { onDeploy: () => void }) {
 | एंट्री | यह क्या एक्सपोर्ट करती है |
 |---|---|
 | `@tanrei/react` | डिफ़ॉल्ट सिस्टम, Tanrei, के कंपोनेंट। FAB मेन्यू, जो m3-like लेयर में रहता है, और सेगमेंटेड बटन, जिसे Tanrei शामिल नहीं करता, इसमें नहीं हैं; और जिस वेरिएंट को Tanrei शामिल नहीं करता, वह प्रॉप का मान नहीं है: `<TextField variant="outlined">` टाइप जाँच में पास नहीं होता |
-| `@tanrei/react/m3-like`, `@tanrei/react/cupertino` | उस प्रीसेट के कंपोनेंट, उसके वेरिएंट के साथ |
+| `@tanrei/react-showcase/m3-like`, `@tanrei/react-showcase/cupertino` | उस प्रीसेट के कंपोनेंट, उसके वेरिएंट के साथ |
 | `@tanrei/react/advanced` | उन्नत कंपोनेंट, यानी वे हिस्से जिनसे दूसरे कंपोनेंट बनते हैं: `TextInput`, `ModalLayer`, `Combobox` और बाकी। प्रोडक्ट आम तौर पर उनसे बना कंपोनेंट लिखता है: `TextField`, `Dialog`, `ComboboxField` |
 | `@tanrei/react/all` | हर कंपोनेंट, चाहे वह किसी भी सिस्टम में हो: आपके अपने डिज़ाइन सिस्टम के लिए, और नया सिस्टम बनाने के लिए |
 
 ```tsx
 import '@tanrei/web/tokens.css';
-import '@tanrei/web/systems/m3-like.css';
-import { FabMenu, FabMenuItem, TextField } from '@tanrei/react/m3-like';
+import '@tanrei/web-showcase/systems/m3-like.css';
+import { FabMenu, FabMenuItem, TextField } from '@tanrei/react-showcase/m3-like';
 ```
 
-कोई कंपोनेंट हर एंट्री में वही है, इसलिए बंडलर अब भी सिर्फ़ वही रखता है जो आप इंपोर्ट करते हैं। हर एंट्री `setWords`, `missingWords` और `TanreiEvent` टाइप भी एक्सपोर्ट करती है। एंट्रियाँ हर सिस्टम की कंपोनेंट सूची, `@tanrei/web/systems/<id>.components.json`, से बनाई जाती हैं, जिसमें हर कंपोनेंट की एंट्री (`react.import`) लिखी होती है; आपके अपने सिस्टम की सूची, जिसे `tanrei build` लिखता है, `@tanrei/react/all` बताती है।
+कोई कंपोनेंट हर एंट्री में वही है, इसलिए बंडलर अब भी सिर्फ़ वही रखता है जो आप इंपोर्ट करते हैं। हर एंट्री `setWords`, `missingWords` और `TanreiEvent` टाइप भी एक्सपोर्ट करती है। एंट्रियाँ हर सिस्टम की कंपोनेंट सूची, `@tanrei/web/systems/tanrei.components.json` / `@tanrei/web-showcase/systems/<id>.components.json`, से बनाई जाती हैं, जिसमें हर कंपोनेंट की एंट्री (`react.import`) लिखी होती है; आपके अपने सिस्टम की सूची, जिसे `tanrei build` लिखता है, `@tanrei/react/all` बताती है।
 
 ## सर्वर रेंडरिंग
 

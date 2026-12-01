@@ -7,7 +7,7 @@
 //   - an element (`<tanrei-fab-menu>` in HTML, a lit template, JSX, or a string such as createElement's) of a
 //     component the system does not have, or one Tanrei has no component for;
 //   - a React wrapper imported (and then written) of a component the system does not have;
-//   - an import of an entry that does not fit the system (`@tanrei/react/all` or `@tanrei/web/m3-like` in a product of
+//   - an import of an entry that does not fit the system (`@tanrei/react/all` or `@tanrei/web-showcase/m3-like` in a product of
 //     the default system), or of a component's module the system does not have;
 //   - a static `variant="…"` on one of the system's components that the system leaves out, or that does not exist;
 //   - a CSS selector (a stylesheet, `<style>`, lit's css``) that names the element of a component the system does not
@@ -20,12 +20,17 @@
 // systems that have it (`availableIn`), the layer line that takes it into a product (`howToInclude`), the entry to
 // import (`use`) or the variant values the system offers (`values`).
 import { CONFIG } from './config.js';
-import { REACT_ALL, reactEntryOf, webEntryOf } from './components-manifest.js';
+import { REACT_ALL, REACT_SHOWCASE, WEB_SHOWCASE, reactEntryOf, webEntryOf } from './components-manifest.js';
 
 const PREFIX = `${CONFIG.web.tagPrefix}-`;
 const WEB = `${CONFIG.packages.npmScope}/web`;
 const REACT = `${CONFIG.packages.npmScope}/react`;
 const TAG = `${PREFIX}[a-z0-9]+(?:-[a-z0-9]+)*`;
+/** A specifier of a package or of one of its entries. */
+const inPackage = (specifier, name) => specifier === name || specifier.startsWith(`${name}/`);
+/** The web packages (the core one and the showcase), and the React ones. */
+const isWeb = (specifier) => inPackage(specifier, WEB) || inPackage(specifier, WEB_SHOWCASE);
+const isReact = (specifier) => inPackage(specifier, REACT) || inPackage(specifier, REACT_SHOWCASE);
 const pascal = (name) => name.split('-').map((word) => word[0].toUpperCase() + word.slice(1)).join('');
 
 /**
@@ -438,7 +443,7 @@ export function auditText(context, text, { file, kind = textKind(file), near } =
   for (const match of code.matchAll(IMPORT)) {
     const specifier = match[3] ?? match[5] ?? match[7];
     const offset = match.index + match[0].lastIndexOf(specifier);
-    if (specifier === WEB || specifier.startsWith(`${WEB}/`)) {
+    if (isWeb(specifier)) {
       const names = byWebModule.get(specifier);
       if (!names) continue;
       if (webEntries.has(specifier) && ownEntries.size && !ownEntries.has(specifier)) {
@@ -455,7 +460,7 @@ export function auditText(context, text, { file, kind = textKind(file), near } =
       } else if (!webEntries.has(specifier) && unavailable(names).length === names.length) missing(offset, 'import', specifier, names);
       continue;
     }
-    if (specifier !== REACT && !specifier.startsWith(`${REACT}/`)) continue;
+    if (!isReact(specifier)) continue;
     const named = /\{([^}]*)\}/.exec(match[1] ?? '')?.[1];
     if (!named) continue;
     let cursor = match.index + match[0].indexOf('{');

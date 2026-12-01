@@ -46,8 +46,9 @@ describe.each(SHIPPED_SYSTEMS)('structure of the shipped system $id', (system) =
   });
 });
 
-test('SHIPPED_SYSTEMS is every system under src/generated/systems/', () => {
-  const shipped = fs.readdirSync(path.resolve(__dirname, '../generated/systems')).map((file) => file.replace(/\.ts$/, '')).sort();
+test('SHIPPED_SYSTEMS is every system shipped: the default under src/generated/systems/, the presets under the showcase package\'s', () => {
+  const dirs = [path.resolve(__dirname, '../generated/systems'), path.resolve(__dirname, '../../../react-native-showcase/src/generated/systems')];
+  const shipped = dirs.flatMap((dir) => fs.readdirSync(dir)).map((file) => file.replace(/\.ts$/, '')).sort();
   expect(SHIPPED_SYSTEMS.map((system) => system.id).sort()).toEqual(shipped);
 });
 

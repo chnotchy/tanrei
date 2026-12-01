@@ -15,7 +15,11 @@
     "types": ["jest", "node"],
     // A generated product system imports and augments the package BY NAME; the acme test fixture is one.
     // In this repository the name means the sources, not a previously built `lib/`.
-    "paths": { "@tanrei/react-native": ["./src/index.ts"] }
+    // The presets the tests draw under are the showcase package's sources (it depends on this package, not the reverse).
+    "paths": {
+      "@tanrei/react-native": ["./src/index.ts"],
+      "@tanrei/react-native-showcase/systems/*": ["../react-native-showcase/src/generated/systems/*.ts"]
+    }
   },
   "include": ["src"]
 }

@@ -154,9 +154,13 @@ export const harsh: Harsh | undefined =
  */
 export const pressHoldAsRun = (own: number): number => own + (harsh?.pressHold ?? 0);
 
-/** The custom property that holds press-hold, and the token sheets that declare it (the package's generated ones). */
+/**
+ * The custom property that holds press-hold, and the token sheets that declare it: the default system's (this
+ * package's generated one) and every preset's (the showcase package's).
+ */
 const PRESS_HOLD = '--tanrei-sys-motion-duration-press-hold';
 const generated = path.join(here, '..', 'src', 'generated');
+const presetSheets = path.join(here, '..', '..', 'web-showcase', 'src', 'generated', 'systems');
 
 /**
  * Each rule of the generated token sheets (the default system's and every preset's) that declares press-hold: its
@@ -165,7 +169,7 @@ const generated = path.join(here, '..', 'src', 'generated');
  * can declare again as it stands, and throws, naming it, rather than leave that hold at its own length.
  */
 export function pressHoldDeclarations(): { selector: string; value: string }[] {
-  const sheets = [path.join(generated, 'tokens.css'), ...fs.readdirSync(path.join(generated, 'systems')).filter((name) => name.endsWith('.css')).sort().map((name) => path.join(generated, 'systems', name))];
+  const sheets = [path.join(generated, 'tokens.css'), ...fs.readdirSync(presetSheets).filter((name) => name.endsWith('.css')).sort().map((name) => path.join(presetSheets, name))];
   const found: { selector: string; value: string }[] = [];
   for (const sheet of sheets) {
     const open: string[] = [];

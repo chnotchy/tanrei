@@ -251,7 +251,7 @@ for (const engine of ENGINES) {
             assert.deepEqual((await page.locator('[data-docs-preset]').evaluateAll((all) => all.map((node) => node.getAttribute('data-docs-preset')))).sort(), [...presets].sort());
             for (const id of presets) {
               const facts = await page.locator(`[data-docs-preset="${id}"]`).innerText();
-              assert.match(facts, new RegExp(`@tanrei/web/systems/${id}\\.css`), id);
+              assert.match(facts, new RegExp(`@tanrei/web-showcase/systems/${id}\\.css`), id);
               assert.match(facts, new RegExp(`data-tanrei-system="${id}"`), id);
               assert.match(facts, new RegExp(`${manifestOf(id).components.length}\\b`), id);
             }

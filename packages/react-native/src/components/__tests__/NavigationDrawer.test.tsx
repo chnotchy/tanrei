@@ -2,8 +2,8 @@
 // Cases come from specs/navigation-drawer.spec.json; every behaviour id is cited by the test that covers it.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Animated, Dimensions, Easing, I18nManager, PanResponder, View, type PanResponderCallbacks } from 'react-native';
-import { cupertino } from '../../generated/systems/cupertino';
-import { m3Like } from '../../generated/systems/m3-like';
+import { cupertino } from '@tanrei/react-native-showcase/systems/cupertino';
+import { m3Like } from '@tanrei/react-native-showcase/systems/m3-like';
 import { tanrei } from '../../generated/systems/tanrei';
 import type { TanreiNavigationDrawerConditionStateTokens, TanreiNavigationDrawerTokens, TanreiPaint, TanreiScheme, TanreiSystem } from '../../generated/vocabulary';
 import type { InteractionState } from '../../primitives/interaction';

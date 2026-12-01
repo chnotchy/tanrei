@@ -5,6 +5,14 @@
       "docs": "/getting-started/web/",
       "keywords": ["design-system", "design-tokens", "dtcg", "web-components", "custom-elements", "lit", "css-custom-properties", "accessibility", "wcag", "ui-components", "theming", "dark-mode"]
     },
+    "web-showcase": {
+      "docs": "/getting-started/presets/",
+      "keywords": ["design-system", "design-tokens", "web-components", "custom-elements", "css-custom-properties", "theming", "presets"]
+    },
+    "react-showcase": {
+      "docs": "/getting-started/react/",
+      "keywords": ["design-system", "react", "web-components", "ui-components", "theming", "presets"]
+    },
     "cli": {
       "docs": "/getting-started/your-design-system/",
       "keywords": ["design-system", "design-tokens", "dtcg", "theme-generator", "cli", "swiftui", "jetpack-compose", "flutter", "react-native"]

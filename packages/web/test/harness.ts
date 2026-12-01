@@ -829,7 +829,7 @@ export const INPUT_BOX_ROWS_ALSO = ['motion-state-duration', 'motion-state-easin
 
 /**
  * What a reader of the box still declares under its own family that the box declares too, in the default system's
- * sheet and in each preset's (`dist/tokens.css`, `dist/systems/*.css`): nothing, but the names the rows of a list keep.
+ * sheet and in each preset's (`dist/tokens.css`, the showcase package's `dist/systems/*.css`): nothing, but the names the rows of a list keep.
  * A copy of the box cannot come back under a component's own name without being listed here.
  */
 export function inputBoxCopies(sheets: readonly string[], component: string): string[] {
@@ -2802,7 +2802,7 @@ function stageReaches(staging: string, options: DocumentOptions): string {
 }
 
 /** The stylesheet of the mounted preset, as the document embeds it. */
-const systemStyles = (options: DocumentOptions) => (options.system ? (options.systemCss ?? read(`dist/systems/${options.system}.css`)) : '');
+const systemStyles = (options: DocumentOptions) => (options.system ? (options.systemCss ?? read(`../web-showcase/dist/systems/${options.system}.css`)) : '');
 
 /** The icon families the document registers: none unless it was asked for icons (see `iconFamilies`). */
 const documentIconFamilies = (options: DocumentOptions) => (options.icons ? iconFamilies(read('dist/tokens.css'), systemStyles(options)) : Promise.resolve([]));
