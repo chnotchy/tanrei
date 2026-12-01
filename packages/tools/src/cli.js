@@ -175,7 +175,7 @@ function syntax() {
  * each budget down to its file's size, and never raises one.
  */
 function proseBudget() {
-  if (!process.argv.includes('--lower')) return report('prose within its budget (packages/tools/prose-budget.json)', proseBudgetProblems({ root: REPO_ROOT }));
+  if (!process.argv.includes('--lower')) return report('prose within its budget (packages/tools/prose-budget.json)', proseBudgetProblems({ root: REPO_ROOT, staged: STAGED }));
   const changed = lowerBudget(REPO_ROOT);
   console.log(changed.length ? `✔ prose budget lowered:\n${changed.map((line) => `  - ${line}`).join('\n')}` : '✔ prose budget: nothing to lower');
   return true;
