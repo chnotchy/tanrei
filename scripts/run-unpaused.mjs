@@ -6,7 +6,7 @@
 //
 //   node scripts/run-unpaused.mjs <task> [turbo options…]
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
@@ -27,7 +27,10 @@ for (const p of paused) {
   }
 }
 
-const filters = paused.map((p) => `--filter=!${config.packages.npmScope}/${p}`);
+// A platform's packages: its own, and its showcase where it has one (packages/<platform>-showcase: the presets other
+// than the default system), which depends on it.
+const showcaseOf = (p) => (existsSync(new URL(`packages/${p}-showcase/package.json`, root)) ? [`${config.packages.npmScope}/${p}-showcase`] : []);
+const filters = paused.flatMap((p) => [`${config.packages.npmScope}/${p}`, ...showcaseOf(p)]).map((name) => `--filter=!${name}`);
 if (paused.length > 0) {
   console.log(`Paused, not run: ${paused.join(', ')} (packages/tools/paused-platforms.json; CONTRIBUTING.md#native-ci-is-paused)`);
 }

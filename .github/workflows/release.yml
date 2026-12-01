@@ -120,7 +120,8 @@ jobs:
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       # Every workspace package whose package.json is not `private`, so a package added later is staged without an
-      # edit here — except a paused platform's (packages/tools/paused-platforms.json), which is left out and said so.
+      # edit here — except a paused platform's (packages/tools/paused-platforms.json), its showcase package
+      # (<platform>-showcase) with it, which is left out and said so.
       - name: The packages to stage
         id: packages
         env:
@@ -129,8 +130,10 @@ jobs:
           scope=$(node -p "require('./tanrei.config.json').packages.npmScope")
           names=()
           for name in $(pnpm ls -r --depth -1 --json | jq -r '.[] | select(.private != true) | .name'); do
+            platform=${name#"$scope/"}
+            platform=${platform%-showcase}
             case " $PAUSED " in
-              *" ${name#"$scope/"} "*) echo "::warning::$name is not published: its platform is paused." ;;
+              *" $platform "*) echo "::warning::$name is not published: its platform is paused." ;;
               *) names+=("$name") ;;
             esac
           done
