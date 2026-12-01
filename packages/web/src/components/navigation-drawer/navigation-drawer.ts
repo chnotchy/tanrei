@@ -2084,6 +2084,12 @@ export class TanreiNavigationDrawer extends TanreiElement {
   private measured: Record<string, string> = {};
   /** Where a collapsible modal drawer's column is, for its dialog to widen from. */
   private place: Record<string, string> = {};
+  /**
+   * NVD-40: the column was not laid out when its dialog was to be placed over it — the drawer was drawn open in a surface
+   * not shown yet (a dialog, a sheet) — and is watched until it has a size (`columnSized`).
+   */
+  private columnUnsized = false;
+  private readonly columnSizes = new ResizeWatch(() => this.columnSized());
 
   /** NVD-26: variants a design system adds, and a value the active system does not have (src/primitives/axes.ts). */
   private readonly axes = new OpenAxesController(this, { component: 'navigation-drawer', behavior: 'NVD-26', axes: AXES });
@@ -3244,6 +3250,8 @@ export class TanreiNavigationDrawer extends TanreiElement {
     // NVD-57: so does one whose first appearance waits for its items to have a size.
     const scroller = this.scroller;
     if (this.lookUnsized && scroller) this.itemsSizes.watch(scroller);
+    // NVD-40: so does a column whose dialog waits for it to have a size.
+    if (this.columnUnsized) this.columnSizes.watch(this, { box: 'border-box' });
     // What the drawer opens after its first frame takes its motion (NVD-58).
     // NVD-62: until then it is drawn as it is given, without motion (the styles' `data-arriving`).
     // The first frame is the read phase's (src/primitives/read-phase.ts), after its layout and before its paint: the
@@ -3435,8 +3443,10 @@ export class TanreiNavigationDrawer extends TanreiElement {
     this.removeAttribute('data-person-resize');
     this.unwatchWidths();
     cancelPhaseRead(this.firstFrame);
-    // NVD-57: a drawer put back that is still to appear is watched again as it connects.
+    // NVD-57: a drawer put back that is still to appear is watched again as it connects; NVD-40: so is a column still
+    // to be measured.
     this.itemsSizes.stop();
+    this.columnSizes.stop();
     cancelPhaseRead(this.resizeRead);
     cancelPhaseRead(this.sizesRead);
     cancelPhaseRead(this.mainActionRead);
@@ -4935,14 +4945,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
         const active = deepActive();
         this.pendingOpener = (!active || active === document.body) && this.pressedMenu?.isConnected ? this.pressedMenu : modalLayer.opener();
         this.pendingTop = modalLayer.top;
-        const box = this.getBoundingClientRect();
-        const rtl = getComputedStyle(this).direction === 'rtl';
-        const start = rtl ? document.documentElement.clientWidth - box.right : box.left;
-        // NVD-97: it widens from the column as it is drawn — the room its parent gives may hold it narrower than the
-        // column — and the room over the content is reckoned from the column's start (the host's \`--_nvd-from\`, which
-        // the width its rows are laid out at reads there).
-        this.place = { '--_top': `${box.top}px`, '--_start': `${start}px`, '--_height': `${box.height}px`, '--_column-drawn': `${box.width}px` };
-        writeCounted(this.style, { '--_nvd-from': `${start}px` });
+        this.placeColumn();
         this.presented = true;
         // MOT-4: a drawer that appears open before the document's first paint never showed its column: it is drawn open
         // at its full width, scrim and all, from its first frame, and does not widen from the column
@@ -4950,6 +4953,41 @@ export class TanreiNavigationDrawer extends TanreiElement {
         if (!this.hasUpdated && !documentPainted()) this.drawAtOnce();
       }
     }
+  }
+
+  /**
+   * NVD-40: the dialog of a collapsible modal drawer stands over its column. It widens from the column as it is drawn —
+   * the room its parent gives may hold it narrower than the column — and the room over the content is reckoned from the
+   * column's start (the host's `--_nvd-from`, which the width its rows are laid out at reads there). A column that is
+   * not laid out — drawn in a dialog or a sheet that is not shown yet — has no box to stand over: it is measured once it
+   * has a size (`columnSized`), before that frame is painted, and not read as a box of nothing at the window's corner.
+   * Returns whether it was measured.
+   */
+  private placeColumn(): boolean {
+    const box = this.getBoundingClientRect();
+    if (!box.width && !box.height) {
+      this.columnUnsized = true;
+      this.columnSizes.watch(this, { box: 'border-box' });
+      return false;
+    }
+    this.stopColumnWatch();
+    const rtl = getComputedStyle(this).direction === 'rtl';
+    const start = rtl ? document.documentElement.clientWidth - box.right : box.left;
+    this.place = { '--_top': `${box.top}px`, '--_start': `${start}px`, '--_height': `${box.height}px`, '--_column-drawn': `${box.width}px` };
+    writeCounted(this.style, { '--_nvd-from': `${start}px` });
+    return true;
+  }
+
+  /** NVD-40: the column that was not laid out when its dialog was placed over it has a size: the dialog stands over it now. */
+  private columnSized() {
+    if (!this.columnUnsized) return;
+    if (!this.presented || !this.modal || !this.collapses || this.held) this.stopColumnWatch();
+    else if (this.placeColumn()) this.requestUpdate();
+  }
+
+  private stopColumnWatch() {
+    this.columnUnsized = false;
+    this.columnSizes.stop();
   }
 
   protected override updated(changed: PropertyValues<this>) {
