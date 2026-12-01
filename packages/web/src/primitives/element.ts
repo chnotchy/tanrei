@@ -43,7 +43,7 @@ import { Settle } from './motion.js';
 //
 // Where the element's focus goes is `delegateFocus()`: the host's own `focus()` (its shadow root delegates, or it is
 // focusable itself) unless the element overrides it to focus a part it draws. `focus()` itself is written here only
-// (test/kept-focus.test.mjs refuses an override of it elsewhere); an override of `blur()` calls `super.blur()` or
+// (the lint rule `tanrei/kept-focus`, lint/kept-focus.js, refuses an override of it elsewhere); an override of `blur()` calls `super.blur()` or
 // `forgetKeptFocus()`.
 
 /** Whether `inner` is `outer`, or is drawn inside it: in its shadow root, or slotted into it. */

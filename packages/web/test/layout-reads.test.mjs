@@ -5,62 +5,27 @@
 // Held here, by running oxlint as `pnpm --filter @tanrei/web lint` does:
 //   - the components read exactly what the list holds: a read more is refused, and so is a line no read matches;
 //   - every line names a file that is linted (a file gone, or a test, cannot hold a line no run would refuse);
-//   - the package's config refuses a direct read in a file the list holds nothing for;
+//   - the package's config refuses a direct read in a file the list holds nothing for, and holds nothing against the
+//     primitives (src/primitives/), which it lints too;
 //   - a direct read is refused in every form (on any receiver, optional, by a string key, destructured), each time
 //     with a message that names the primitive and says why; reading through the primitive passes.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { tempDir } from '../../tools/src/test-tmp.js';
+import { fileOf, fixture as lintFixture, lint, lintPackage, pkg } from './oxlint.js';
 
-const pkg = fileURLToPath(new URL('..', import.meta.url));
-const oxlint = path.join(pkg, 'node_modules/.bin/oxlint');
-const plugin = path.join(pkg, 'lint/layout-reads.js');
 const ALLOWLIST = path.join(pkg, 'lint/layout-reads.allowlist');
 
-/** Runs oxlint from the package's directory; its JSON report. */
-function lint(args) {
-  const run = spawnSync(oxlint, ['--format', 'json', ...args], { cwd: pkg, encoding: 'utf8' });
-  assert.equal(run.error, undefined, String(run.error));
-  let report;
-  try {
-    report = JSON.parse(run.stdout);
-  } catch {
-    assert.fail(`oxlint printed no report (exit ${run.status}):\n${run.stdout}\n${run.stderr}`);
-  }
-  return { status: run.status, report, diagnostics: report.diagnostics };
-}
-
-/** A directory of components (`components/<name>/<name>.ts`), its own allowlist, and a config that lints them by it. */
-function fixture(sources, allowlist = '') {
-  const dir = tempDir('layout-reads');
-  const root = path.join(dir, 'components');
-  for (const [file, source] of Object.entries(sources)) {
-    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    fs.writeFileSync(path.join(root, file), source);
-  }
-  fs.writeFileSync(path.join(dir, 'allowlist'), allowlist);
-  const config = path.join(dir, 'oxlintrc.json');
-  fs.writeFileSync(
-    config,
-    JSON.stringify({
-      plugins: [],
-      categories: { correctness: 'off' },
-      jsPlugins: [plugin],
-      rules: { 'tanrei/layout-reads': ['error', { root, allowlist: path.join(dir, 'allowlist') }] },
-    }),
-  );
-  return { dir, root, run: () => lint(['-c', config, root]) };
-}
+/** Components of a test's own, linted by this rule alone with an allowlist of their own. */
+const fixture = (sources, allowlist = '') => lintFixture('layout-reads', sources, { allowlist });
 
 /** Each diagnostic as `<file>:<line> <the read named>`, the stale ones as `<file> stale`. */
 const summary = (diagnostics, root) =>
   diagnostics
     .map((d) => {
-      const file = path.relative(root, path.resolve(pkg, d.filename)).split(path.sep).join('/');
+      const file = fileOf(d, root);
       const stale = d.message.includes('than this file makes');
       return stale ? `${file} stale: ${d.message.match(/`[^`]+` in `[^`]+`/)[0]}` : `${file}:${d.labels[0].span.line} ${d.message.match(/reads `(\w+)`/)[1]}`;
     })
@@ -102,10 +67,18 @@ export class TanreiThing extends LitElement {
 `;
 
 test('the components read exactly what lint/layout-reads.allowlist holds: no read more, and no line no read matches', () => {
-  const { status, report, diagnostics } = lint(['src/components']);
-  assert.ok(report.number_of_files > 100, `oxlint linted ${report.number_of_files} files of src/components`);
-  assert.deepEqual(diagnostics.map((d) => `${d.filename}:${d.labels[0]?.span.line}: ${d.message}`), []);
-  assert.equal(status, 0);
+  const { report, diagnostics } = lintPackage();
+  assert.ok(report.number_of_files > 300, `oxlint linted ${report.number_of_files} files of src`);
+  assert.deepEqual(
+    diagnostics.filter((d) => d.code === 'tanrei(layout-reads)').map((d) => `${d.filename}:${d.labels[0]?.span.line}: ${d.message}`),
+    [],
+  );
+});
+
+test('the primitives are linted and not held: they read the layout, and nothing is refused there', () => {
+  const { diagnostics } = lint(['src/primitives']);
+  assert.match(fs.readFileSync(path.join(pkg, 'src/primitives/laid-out.ts'), 'utf8'), /getBoundingClientRect\(/);
+  assert.deepEqual(diagnostics.filter((d) => d.code === 'tanrei(layout-reads)'), []);
 });
 
 test('every line of the allowlist is "<file> <where> <read>" and names a component module that is linted', () => {
