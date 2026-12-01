@@ -201,6 +201,8 @@ interface Measuring {
   own: (value: number) => string;
   margin: number;
   anchor: { x: number; y: number; width: number; height: number };
+  /** Whether the anchor has a box at all: a side taken against one that has none is not kept. */
+  drawn: boolean;
   viewport: { width: number; height: number };
   placement: AnchoredPlacement;
   rtl: boolean;
@@ -400,6 +402,10 @@ export class AnchoredSurfaceController implements ReactiveController {
       const frame = this.frame(surface, style);
       const root = document.documentElement;
       const box = element?.getBoundingClientRect();
+      // An anchor with no box (in a dialog or a sheet not shown yet, under `display: none`) stands nowhere: a side taken
+      // against it says nothing of the room beside it once it is drawn, and is not kept (`measured()`). Only an empty box
+      // is asked whether it is drawn at all: an anchor of some size reads nothing more.
+      const drawn = !!element && !!box && (box.width > 0 || box.height > 0 || element.getClientRects().length > 0);
       // POP-5: the anchor removed, hidden or out of sight — told once each time it goes. (In place there is no window to leave.)
       const gone = !element || !box || (!inline && anchorGone(element, box, { width: root.clientWidth, height: root.clientHeight }));
       // Placed in the window's pixels. Under an ancestor's zoom, which reaches the top layer, the surface's own pixels
@@ -441,14 +447,14 @@ export class AnchoredSurfaceController implements ReactiveController {
           this.arranged = width;
           arranging?.();
         }
-        return () => this.measured({ surface, style, frame, inline, zoom, own, margin, anchor, viewport, placement, rtl, scroller, scrolled, limit }, then);
+        return () => this.measured({ surface, style, frame, inline, zoom, own, margin, anchor, drawn, viewport, placement, rtl, scroller, scrolled, limit }, then);
       };
     };
   }
 
   /** The placement's steps from the surface measured within its limits on (`steps()`). */
   private measured(
-    { surface, style, frame, inline, zoom, own, margin, anchor, viewport, placement, rtl, scroller, scrolled, limit }: Measuring,
+    { surface, style, frame, inline, zoom, own, margin, anchor, drawn, viewport, placement, rtl, scroller, scrolled, limit }: Measuring,
     then?: Then,
   ): Write {
     // Its drawn size, not `offsetWidth` / `offsetHeight`: those are rounded to whole pixels (the box is never transformed).
@@ -502,7 +508,9 @@ export class AnchoredSurfaceController implements ReactiveController {
     const moved = !!scroller && scroller.scrollTop !== scrolled;
     return () => {
       if (moved && scroller) scroller.scrollTop = scrolled;
-      this.side = place.side;
+      // POP-3, POP-5: the side is kept while it has room — the side of an anchor that has a box: one placed against an
+      // anchor not drawn yet takes its side afresh once it is.
+      this.side = drawn ? place.side : null;
       this.at = place;
       // In place the surface's `top` and `left` are counted from the box CSS positions it in (`positionedIn()`): the
       // box it is kept in, or a positioned box of a shadow tree it is slotted through (a Field's frame around a control).

@@ -690,6 +690,18 @@ test.describe('placement', () => {
     await expect.poll(() => log(page)).toEqual(['p:anchor-hidden']);
   });
 
+  test('POP-2, POP-5: a popover written open above its anchor in a dialog the page’s markup writes open — the anchor without a box until the dialog is shown — stands above it once it is: the side taken where the anchor had none is not kept', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 640 });
+    // A document of its own, as a product's page writes it: the dialog and the popover open in the markup.
+    const dialog = { id: 'in-dialog', props: { open: true, headline: 'Storage' }, content: `<tanrei-button id="a" variant="outlined">Storage</tanrei-button>${popover('open placement="top" label="Storage"')}` };
+    await mountFixtures(page, loadSpec('dialog'), { icons: true, fixtures: [dialog] });
+    const gap = await resolveToken(page, T('offset'));
+    // The anchor stands well below the window's top: there is room above it.
+    expect((await rect(page.locator('#a'))).y).toBeGreaterThan(200);
+    await expect.poll(() => surface(page).getAttribute('data-side')).toBe('top');
+    expect((await rect(page.locator('#a'))).y - bottom(await rect(surface(page)))).toBeCloseTo(gap, 1);
+  });
+
   test('POP-5: a popover held in the box of its anchor, which content-visibility hides while it is open, emits close once with the reason anchor-hidden, and is out of the top layer within its exit: nothing of it is drawn there', async ({ page }) => {
     await mount(page, `<div id="box">${anchorAt(300, 200)}${popover('label="Storage"')}</div>`, { reducedMotion: false });
     await open(page);
