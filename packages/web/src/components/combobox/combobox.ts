@@ -513,6 +513,7 @@ export class TanreiCombobox extends TanreiElement {
     anchor: () => this.container,
     inline: () => this.inline,
     gone: () => this.closeList('anchor-hidden'),
+    waiting: (waiting) => this.waitForContainer(waiting),
   });
   /** CMB-30: Escape pressed elsewhere, a press outside and focus arriving elsewhere (src/primitives/dismiss.ts). */
   private readonly dismiss = new DismissController(this, {
@@ -1229,6 +1230,21 @@ export class TanreiCombobox extends TanreiElement {
     // Not cancelled when the list closes: the frame reads whether it is shown then.
     requestAnimationFrame(() => (this.spoken = this.presented));
     // CMB-23: the whole of the chosen option is in view when the list opens.
+    this.list.reveal();
+    if (!this.inline && !this.anchored.waiting) this.dismiss.start();
+  }
+
+  /**
+   * CMB-22, CMB-23, CMB-30: the list shown while the container has not been drawn (in a dialog not shown yet) waits for it,
+   * and nothing closes it then; shown beside the container at last, it hears the person, and the chosen option is
+   * brought into view.
+   */
+  private waitForContainer(waiting: boolean) {
+    if (waiting) {
+      this.dismiss.stop();
+      return;
+    }
+    if (!this.presented) return;
     this.list.reveal();
     if (!this.inline) this.dismiss.start();
   }

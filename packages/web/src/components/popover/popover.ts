@@ -505,6 +505,12 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     scroller: () => this.find('.content'),
     shade: () => this.find('.shade'),
     gone: () => this.requestClose('anchor-hidden'),
+    // POP-5: shown while its anchor has not been drawn (in a dialog not shown yet), it waits for it, and nothing closes
+    // it then; beside its anchor at last, it hears the person.
+    waiting: (waiting) => {
+      if (waiting) this.dismiss.stop();
+      else if (this.presentedAs === 'anchored' && !this.inline) this.dismiss.start();
+    },
     arrange: () => this.readArrangement(),
     placed: () => this.readScroll(),
     depends: () => getComputedStyle(this).getPropertyValue(ARROW_PROPERTY).trim(),

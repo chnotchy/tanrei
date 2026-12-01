@@ -376,6 +376,7 @@ export class TanreiSelect extends TanreiElement {
     anchor: () => this.container,
     inline: () => this.inline,
     gone: () => this.closeList('anchor-hidden'),
+    waiting: (waiting) => this.waitForContainer(waiting),
   });
   /** SEL-27, SEL-28: Escape, a press outside and focus leaving (src/primitives/dismiss.ts); Tab closes at once. */
   private readonly dismiss = new DismissController(this, {
@@ -653,6 +654,21 @@ export class TanreiSelect extends TanreiElement {
       if (this.presented) this.spoken = true;
     });
     // SEL-25: the whole of the chosen option is in view when the list opens.
+    this.list.reveal();
+    if (!this.inline && !this.anchored.waiting) this.dismiss.start();
+  }
+
+  /**
+   * SEL-24, SEL-25, SEL-27: the list shown while the container has not been drawn (in a dialog not shown yet) waits for it,
+   * and nothing closes it then; shown beside the container at last, it hears the person, and the chosen option is
+   * brought into view.
+   */
+  private waitForContainer(waiting: boolean) {
+    if (waiting) {
+      this.dismiss.stop();
+      return;
+    }
+    if (!this.presented) return;
     this.list.reveal();
     if (!this.inline) this.dismiss.start();
   }
