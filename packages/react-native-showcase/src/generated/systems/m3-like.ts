@@ -1,13 +1,13 @@
 // GENERATED FILE — DO NOT EDIT.
 // Source: tokens/ (DTCG 2025.10). Regenerate with `pnpm generate`.
-// The "m3-like" design system as values. Types: ../vocabulary.ts.
+// The "m3-like" design system as values. Types: @tanrei/react-native.
 // Lengths are density-independent pixels, durations are milliseconds.
 
-import { seriesStep } from '../../theme/lookup';
-import type { TanreiSystem, TanreiTypography } from '../vocabulary';
+import { seriesStep } from '@tanrei/react-native';
+import type { TanreiSystem, TanreiTypography } from '@tanrei/react-native';
 
 // Color roles declared by this system's palettes (not core vocabulary).
-declare module '../vocabulary' {
+declare module '@tanrei/react-native' {
   interface TanreiColorRoleRegistry {
     onTertiary: true;
     onTertiaryContainer: true;
@@ -20,7 +20,7 @@ declare module '../vocabulary' {
 // Typed keys for what its layers declare under `vocabulary`, so product code names them with full typing:
 // a color role, a step of a series (optional on `TanreiSystem`: only this system is known to have it), a
 // value of a component axis. The values themselves are ordinary members of the system object below.
-declare module '../vocabulary' {
+declare module '@tanrei/react-native' {
   interface TanreiColorRoleRegistry {
     background: true;
     onBackground: true;

@@ -84,15 +84,15 @@ test('m3-like lists both; cupertino lists the segmented button and not the FAB m
     const fab = find(manifest, 'fab-menu');
     assert.ok(fab, id);
     assert.equal(fab.layer, 'm3-like');
-    assert.deepEqual(fab.web, { tag: `${CONFIG.web.tagPrefix}-fab-menu`, import: `${WEB}/${id}`, module: `${WEB}/components/fab-menu` }, 'registered by the system’s entry, not the main one');
-    assert.equal(find(manifest, 'segmented-button').web.import, `${WEB}/${id}`, 'and so is the segmented button, which the main entry does not register');
-    assert.equal(find(manifest, 'button').web.import, `${WEB}/${id}`, 'a system’s entry registers every component it ships');
+    assert.deepEqual(fab.web, { tag: `${CONFIG.web.tagPrefix}-fab-menu`, import: `${WEB}-showcase/${id}`, module: `${WEB}/components/fab-menu` }, 'registered by the system’s entry, not the main one');
+    assert.equal(find(manifest, 'segmented-button').web.import, `${WEB}-showcase/${id}`, 'and so is the segmented button, which the main entry does not register');
+    assert.equal(find(manifest, 'button').web.import, `${WEB}-showcase/${id}`, 'a system’s entry registers every component it ships');
     assert.equal(omitted(manifest, 'fab-menu'), undefined);
     assert.deepEqual(find(manifest, 'text-field').variants, ['stacked', 'filled', 'outlined'], 'the preset does not inherit the default system’s choices');
     assert.deepEqual(find(manifest, 'navigation-bar').variants, ['tonal']);
   }
   const cupertino = committed('cupertino');
-  assert.equal(find(cupertino, 'segmented-button').web.import, `${WEB}/cupertino`);
+  assert.equal(find(cupertino, 'segmented-button').web.import, `${WEB}-showcase/cupertino`);
   assert.equal(find(cupertino, 'fab-menu'), undefined);
   assert.deepEqual(omitted(cupertino, 'fab-menu'), { name: 'fab-menu', title: 'FAB menu', providedBy: 'm3-like', ...fabMenuOutside });
 });
@@ -104,16 +104,18 @@ test('each name comes from tanrei.config.json and from what the platforms genera
       assert.ok(component.web, `${component.name} has a web name`);
       assert.match(component.web.tag ?? component.web.class, tag);
       assert.ok(component.web.import.startsWith(`${CONFIG.packages.npmScope}/web`), component.web.import);
-      // React: the system's own entry (the main one for the default system), and the building blocks' in every system.
-      const entry = component.listing === 'advanced' ? 'advanced' : id === DEFAULT_SYSTEM ? null : id;
-      if (component.react) assert.equal(component.react.import, `${CONFIG.packages.npmScope}/react${entry ? `/${entry}` : ''}`, `${id}: ${component.name}`);
+      // React: the system's own entry (the main one for the default system, the showcase's for another), and the
+      // building blocks' in every system.
+      const react = `${CONFIG.packages.npmScope}/react`;
+      const entry = component.listing === 'advanced' ? `${react}/advanced` : id === DEFAULT_SYSTEM ? react : `${react}-showcase/${id}`;
+      if (component.react) assert.equal(component.react.import, entry, `${id}: ${component.name}`);
     }
   }
   const tanrei = committed(DEFAULT_SYSTEM);
   // An element has its own module and a React wrapper; a class is a stylesheet of the package, with no wrapper.
   assert.deepEqual(find(tanrei, 'text-field').react, { name: 'TextField', import: `${CONFIG.packages.npmScope}/react` });
   assert.deepEqual(find(tanrei, 'text-input').react, { name: 'TextInput', import: `${CONFIG.packages.npmScope}/react/advanced` }, 'a building block');
-  assert.deepEqual(find(committed('m3-like'), 'fab-menu').react, { name: 'FabMenu', import: `${CONFIG.packages.npmScope}/react/m3-like` });
+  assert.deepEqual(find(committed('m3-like'), 'fab-menu').react, { name: 'FabMenu', import: `${CONFIG.packages.npmScope}/react-showcase/m3-like` });
   assert.deepEqual(find(tanrei, 'link').web, { class: `${CONFIG.web.tagPrefix}-link`, import: `${CONFIG.packages.npmScope}/web/link.css` });
   assert.equal(find(tanrei, 'link').react, undefined);
 });
@@ -167,14 +169,14 @@ test('a variant value a layer adds to an axis is listed for every component that
 
 test('a product on a preset takes the preset’s entry for what the preset ships, and the manifest needs the shipped systems', () => {
   const acme = productManifest({ id: 'acme', name: 'Acme', extends: 'm3-like', components: { omit: { carousel: { reason: 'Acme shows one thing at a time.' } } } });
-  assert.equal(find(acme, 'segmented-button').web.import, `${WEB}/m3-like`);
-  assert.equal(find(acme, 'fab-menu').web.import, `${WEB}/m3-like`);
-  assert.equal(find(acme, 'button').web.import, `${WEB}/m3-like`);
+  assert.equal(find(acme, 'segmented-button').web.import, `${WEB}-showcase/m3-like`);
+  assert.equal(find(acme, 'fab-menu').web.import, `${WEB}-showcase/m3-like`);
+  assert.equal(find(acme, 'button').web.import, `${WEB}-showcase/m3-like`);
   assert.throws(() => componentsManifest(layerChain(DEFAULT_SYSTEM, read), catalog, held), /name the shipped systems/);
 });
 
 test('every stylesheet names what its system uses instead of what it does not have, from its manifest’s `insteadUse`', () => {
-  const sheetOf = (id) => fs.readFileSync(path.join(REPO_ROOT, id === DEFAULT_SYSTEM ? 'packages/web/src/generated/tokens.css' : `packages/web/src/generated/systems/${id}.css`), 'utf8');
+  const sheetOf = (id) => fs.readFileSync(path.join(REPO_ROOT, id === DEFAULT_SYSTEM ? 'packages/web/src/generated/tokens.css' : `packages/web-showcase/src/generated/systems/${id}.css`), 'utf8');
   const listed = (sheet) => /--tanrei-unavailable-replacement: "([^"]*)";/.exec(sheet)?.[1];
   for (const id of shipped) {
     const expected = committed(id).omitted.filter((entry) => entry.insteadUse).map((entry) => `${entry.name}=${entry.insteadUse.join(',')}`).join(' ');
