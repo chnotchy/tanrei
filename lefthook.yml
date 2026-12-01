@@ -10,6 +10,10 @@ pre-commit:
       glob: "{tokens,specs}/**"
       # The tools checks read what is being committed (TANREI_CHECK_STAGED), like parity.
       run: node packages/tokens-build/src/cli.js validate && TANREI_CHECK_STAGED=1 node packages/tools/src/cli.js validate
+    prose-budget:
+      # `validate` above runs for tokens and specs only; the prose budget is held on every commit that touches text.
+      glob: ["*.md", "**/*.md", "packages/tools/prose-budget.json"]
+      run: TANREI_CHECK_STAGED=1 node packages/tools/src/cli.js prose-budget
     parity:
       # What is being committed, not the working tree (TANREI_CHECK_STAGED reads the git index).
       run: TANREI_CHECK_STAGED=1 node packages/tools/src/cli.js parity
