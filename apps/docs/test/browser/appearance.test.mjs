@@ -373,8 +373,15 @@ for (const engine of ENGINES) {
     });
 
     test('the next page is drawn in a gallery example from its first frame: the look’s stylesheet is in before anything is drawn', LIMIT, async () => {
-      // The look kept by a page before, as the reader's choice is kept (`kept`): the next page is the first one loaded.
-      const context = await browser.newContext({ viewport: WIDE, reducedMotion: 'reduce', colorScheme: 'light', storageState: kept({ look: 'cupertino' }) });
+      // The page before: the reader chooses the look in the panel, and that page puts its stylesheet in. What the next
+      // page is about to draw is then a file in the context's cache, as it is for a reader; a context that only kept
+      // the choice would fetch the sheet on the next page, which a loaded machine can keep past the page's own reveal
+      // limit (`REVEAL_AFTER`): that page is a late one, drawn in the default system by design (tested above).
+      const { context, page: before } = await open({}, '/foundations/accessibility/');
+      const panel = await openPanel(before);
+      await panel.getByRole('option', { name: SHOWCASE, exact: true }).click();
+      await bounded(`${engine}: the look’s stylesheet in on the page before`, before.waitForFunction((id) => Boolean(document.getElementById(id)?.sheet), LOOK_SHEET_ID, { timeout: 60_000 }));
+      assert.equal((await root(before)).stored.look, SHOWCASE, 'the premise: the look kept');
       const next = await context.newPage();
       // Each frame until the first one that draws the page (its body there, the page not hidden): what the root's
       // tokens say then, and whether the look's sheet is in.
