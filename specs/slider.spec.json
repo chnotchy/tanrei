@@ -440,6 +440,32 @@
         "disabled": true,
         "label": "Brightness"
       }
+    },
+    {
+      "id": "continuous-control-height-32",
+      "props": {
+        "value": 40,
+        "label": "Volume"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "medium-control-height-32",
+      "props": {
+        "size": "medium",
+        "value": 40,
+        "label": "Volume"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "large-control-height-32",
+      "props": {
+        "size": "large",
+        "value": 40,
+        "label": "Volume"
+      },
+      "controlHeight": 32
     }
   ],
   "platforms": {

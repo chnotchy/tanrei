@@ -36,7 +36,7 @@ import { TanreiEmbeddedTextInput } from '../embedded-text-input/embedded-text-in
 import '../text-input/text-input.js';
 import '../button/button.js';
 import type { TanreiTextInput } from '../text-input/text-input.js';
-import { adopt, adoptUnlessDrawn } from '../../primitives/sheets.js';
+import { adoptUnlessDrawn, writeValues } from '../../primitives/sheets.js';
 import { TanreiLightElement } from '../../primitives/element.js';
 import { holdsProductName, nameHost, namedByProduct } from '../../primitives/delegated-aria.js';
 import { TYPE_LONGHANDS } from '../../styles/type.js';
@@ -175,7 +175,6 @@ const PARTS = '.tanrei-icon, [data-supporting-text], [data-trailing], [data-trai
 /** What an item says: a change of any is read again. */
 const ITEM_ATTRIBUTES = ['data-open', 'data-value', 'data-disabled', 'data-loading', 'data-expandable'];
 
-type Root = Document | ShadowRoot;
 type Item = HTMLLIElement;
 /** An open edit field (TRV-46): the `<li>` it stands in, the item it renames (null in a new row), and for a new row what `create` will say (TRV-48). */
 interface Editing {
@@ -218,13 +217,13 @@ function treeLengths(tree: Element): { indent: number; target: number } {
 }
 
 /**
- * TRV-41: a size a design system added — the default's rules, read from that size's tokens — for a tree that sets it
- * and for one that takes it from its container (TRV-73: the custom state that carries the size the tree draws).
+ * TRV-41: what a size a design system added draws — the default's members, read from that size's tokens, each falling
+ * back to the default's — for a tree that sets it and for one that takes it from its container (TRV-73). Written in
+ * the element's own style (`writeValues`), never as a rule added to the page: a rule added to the page has the engine
+ * build every rule of the page again.
  */
-const sizeRules = (size: string) =>
-  `@layer tanrei.components { :where(${TAG}[size='${size}'], ${TAG}:state(size-${size})) { ${SIZE_MEMBERS.map(
-    ([name, token]) => `${name}: var(${PREFIX}-${token.replace('*', size)}, var(${PREFIX}-${token.replace('*', DEFAULT_SIZE)}));`,
-  ).join(' ')} } }`;
+const sizeValues = (size: string): [`--${string}`, string][] =>
+  SIZE_MEMBERS.map(([name, token]) => [name as `--${string}`, `var(${PREFIX}-${token.replace('*', size)}, var(${PREFIX}-${token.replace('*', DEFAULT_SIZE)}))`]);
 
 /** Writes an attribute only when it differs: what is written here may be observed, and must settle. */
 function mark(element: Element, name: string, value: string | null) {
@@ -470,6 +469,8 @@ export class TanreiTreeView extends TanreiLightElement {
 
   /** TRV-41: the size last read for a value the core does not have. */
   private sizeRead = DEFAULT_SIZE;
+  /** TRV-41: the names written in the element's style for a size a design system added (`readSize`). */
+  private sizeWritten: string[] = [];
 
   /** Where a parent's chevron stands: start (before the icon), end (after the trailing content), none (a parent opens by its icon, its open icon showing the state, and by the arrow keys). */
   chevron: TanreiTreeViewChevron = 'start';
@@ -630,7 +631,9 @@ export class TanreiTreeView extends TanreiLightElement {
    * stylesheet sets on it (src/primitives/sheets.ts).
    */
   private adoptSheet() {
-    adoptUnlessDrawn(this, sheet('tree-view', () => TREE_VIEW_CSS), '--_trv-gap');
+    // The mark is a name tree-view.css sets on every tree and the element never writes: a size a design system added
+    // is written in the element's own style (`readSize`), which would answer for a root without the rules.
+    adoptUnlessDrawn(this, sheet('tree-view', () => TREE_VIEW_CSS), '--_trv-target');
   }
 
   protected override willUpdate() {
@@ -941,18 +944,20 @@ export class TanreiTreeView extends TanreiLightElement {
       this.labelled.delete(row);
       row.removeAttribute('aria-label');
     }
-    if (!DEBUG) return;
-    this.checkChevronless(item);
-    // TRV-6: a label written as the row's own text cannot be cut with an ellipsis: it wraps. Said once a tree.
-    if (!this.labelWrap && !this.bareReported && [...row.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && !!node.nodeValue?.trim())) {
-      this.bareReported = true;
-      report(this, 'TRV-6', 'a row’s label is the row’s own text: it wraps instead of being cut to one line; put the label in its element (a <bdi> or a <span>)');
+    // What only a debug build reads and says: inside the guard, so that a production bundle leaves out all it uses.
+    if (DEBUG) {
+      this.checkChevronless(item);
+      // TRV-6: a label written as the row's own text cannot be cut with an ellipsis: it wraps. Said once a tree.
+      if (!this.labelWrap && !this.bareReported && [...row.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && !!node.nodeValue?.trim())) {
+        this.bareReported = true;
+        report(this, 'TRV-6', 'a row’s label is the row’s own text: it wraps instead of being cut to one line; put the label in its element (a <bdi> or a <span>)');
+      }
+      // TRV-32: an item with no label. TRV-6: a row holds no control.
+      if (!labelOf(item) && !row.getAttribute('aria-label') && !row.hasAttribute('aria-labelledby')) report(item, 'TRV-32', 'the item has no accessible name; give its row a label');
+      let control: Element | null = null;
+      for (const child of row.children) control ??= child.classList.contains('ripple') ? null : findInteractive(child);
+      if (control) report(item, 'TRV-6', `the row holds a control (<${control.localName}>): a row is one item of the tree and holds no control; answer change, or put the action beside the tree`);
     }
-    // TRV-32: an item with no label. TRV-6: a row holds no control.
-    if (!labelOf(item) && !row.getAttribute('aria-label') && !row.hasAttribute('aria-labelledby')) report(item, 'TRV-32', 'the item has no accessible name; give its row a label');
-    let control: Element | null = null;
-    for (const child of row.children) control ??= child.classList.contains('ripple') ? null : findInteractive(child);
-    if (control) report(item, 'TRV-6', `the row holds a control (<${control.localName}>): a row is one item of the tree and holds no control; answer change, or put the action beside the tree`);
   }
 
   /**
@@ -1024,11 +1029,16 @@ export class TanreiTreeView extends TanreiLightElement {
     if (DEBUG && count > 1) report(this, 'TRV-15', `${count} items carry the value "${name}"; each is drawn as selected, and a value should be unique within the tree`);
   }
 
-  /** TRV-41: a size the core does not have was added by a design system, or is unknown to the active one. */
+  /**
+   * TRV-41: a size the core does not have was added by a design system — what it draws is written in the element's
+   * style, falling back to the default's tokens, and taken off again for a size of the core — or is unknown to the
+   * active one, which a debug build says.
+   */
   private readSize(value: string) {
-    if (CORE_SIZES.includes(value)) return;
     const known = KEY.test(value);
-    if (known) adopt(this.getRootNode() as Root, sheet(`size:${value}`, () => sizeRules(value)));
+    const added = known && !CORE_SIZES.includes(value);
+    if (added || this.sizeWritten.length) this.sizeWritten = writeValues(this, this.sizeWritten, added ? sizeValues(value) : []);
+    if (CORE_SIZES.includes(value)) return;
     if (DEBUG && (!known || getComputedStyle(this).getPropertyValue(`${PREFIX}-container-height-${value}`).trim() === '')) {
       report(this, 'TRV-41', `size "${value}" is not a value of the active design system; it is drawn as "${DEFAULT_SIZE}"`);
     }
@@ -1036,13 +1046,14 @@ export class TanreiTreeView extends TanreiLightElement {
 
   /** What a debug build says about a tree it still draws, once what changed has settled (TRV-13). */
   private check() {
-    if (!DEBUG || this.checking) return;
-    this.checking = true;
-    queueMicrotask(() => {
-      this.checking = false;
-      if (!this.isConnected) return;
-      if (this.querySelector(`li[${LOADING}]`) && this.words.lacks('loadingLabel', this.loadingLabel)) report(this, 'TRV-13', 'an item is loading and the tree has no loading-label: the loading indicator has no name');
-    });
+    if (DEBUG && !this.checking) {
+      this.checking = true;
+      queueMicrotask(() => {
+        this.checking = false;
+        if (!this.isConnected) return;
+        if (this.querySelector(`li[${LOADING}]`) && this.words.lacks('loadingLabel', this.loadingLabel)) report(this, 'TRV-13', 'an item is loading and the tree has no loading-label: the loading indicator has no name');
+      });
+    }
   }
 
   /** The icon of a parent whose chevron is none: a press on it opens and closes the parent (TRV-44). Null otherwise. */
@@ -1088,18 +1099,19 @@ export class TanreiTreeView extends TanreiLightElement {
 
   /** TRV-3: a level whose indent takes more than half of the tree's width is drawn where the deepest one that fits begins; a debug build says the depth, once. Read when the user first acts: it reads the layout. */
   private checkDepth() {
-    if (this.depthChecked || !DEBUG) return;
-    this.depthChecked = true;
-    const step = treeLengths(this).indent;
-    const width = this.clientWidth;
-    if (!(step > 0) || !(width > 0)) return;
-    let deepest = 0;
-    for (const list of this.querySelectorAll('ul[role="group"], ol[role="group"]')) {
-      let depth = 1;
-      for (let above = list.parentElement?.closest('ul, ol'); above && this.contains(above); above = above.parentElement?.closest('ul, ol')) depth += 1;
-      deepest = Math.max(deepest, depth);
+    if (DEBUG && !this.depthChecked) {
+      this.depthChecked = true;
+      const step = treeLengths(this).indent;
+      const width = this.clientWidth;
+      if (!(step > 0) || !(width > 0)) return;
+      let deepest = 0;
+      for (const list of this.querySelectorAll('ul[role="group"], ol[role="group"]')) {
+        let depth = 1;
+        for (let above = list.parentElement?.closest('ul, ol'); above && this.contains(above); above = above.parentElement?.closest('ul, ol')) depth += 1;
+        deepest = Math.max(deepest, depth);
+      }
+      if (deepest * step > width / 2) report(this, 'TRV-3', `the tree is ${deepest + 1} levels deep and ${Math.round(width)} wide: the levels past ${Math.floor(width / 2 / step) + 1} begin where that one does, so that names keep half of the width`);
     }
-    if (deepest * step > width / 2) report(this, 'TRV-3', `the tree is ${deepest + 1} levels deep and ${Math.round(width)} wide: the levels past ${Math.floor(width / 2 / step) + 1} begin where that one does, so that names keep half of the width`);
   }
 
   // ── What the observer saw ─────────────────────────────────────────────────────────────────────────────────────
@@ -2315,8 +2327,14 @@ export class TanreiTreeView extends TanreiLightElement {
     const box = this.scroller;
     const max = Math.floor(this.stickyMax);
     if (!box || !box.isConnected || !this.stickyParents || !(max > 0)) return this.unpin();
+    // A scrolling box that is not rendered (itself or an ancestor `display: none`) lays nothing out: every row reads at
+    // its top, which would say that nothing scrolled under it. The rows pinned stay pinned, as the box keeps its scroll:
+    // a change of the tree's items while it was hidden unpinned them, and nothing pinned them again once it was shown
+    // until the box was scrolled. (The box's rects are what is read for its top: one box where it is rendered.)
+    const [frame] = box.getClientRects();
+    if (!frame) return;
     // (A pinned row sticks to the box's content edge: inside its padding.)
-    const edge = box.getBoundingClientRect().top + box.clientTop + (Number.parseFloat(getComputedStyle(box).paddingTop) || 0);
+    const edge = frame.top + box.clientTop + (Number.parseFloat(getComputedStyle(box).paddingTop) || 0);
     // TRV-54: the filter field and the gap under it stay at the top: the pinned rows stand under them.
     const field = this.filterBox?.hasAttribute('data-tanrei-sticky') ? this.filterBox : null;
     const head = field ? field.offsetHeight : 0;

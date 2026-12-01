@@ -1,5 +1,6 @@
 // Every element of this package draws its first frames at rest (MOT-3, docs/architecture/motion.md): it settles from
-// each time it is connected until two frames after its first update, and nothing in it starts a transition meanwhile.
+// each time it is connected until two frames after its first update (and again from the first frame it is drawn in,
+// where it was connected undrawn), and nothing in it starts a transition meanwhile.
 // That is written once, in the two base classes of src/primitives/element.ts, so an element has it by extending one of
 // them — and a class that extends Lit's own does not. An element that draws in the light DOM has its rules in the
 // document's stylesheet, so the build writes the settling rule into that stylesheet (`settleRule()`, scripts/build.js):
@@ -45,7 +46,10 @@ test('there are elements that draw in the light DOM to look at', () => {
 
 const built = fs.existsSync(path.join(pkg, 'dist/tanrei.bundle.js'));
 const quiet = (name) => `:where(tanrei-${name}):is([data-tanrei-settling], [data-tanrei-still-pointer]:hover)`;
-const settles = (text, name) => text.includes(`${quiet(name)}:not([data-tanrei-appear])`) && text.includes(`${quiet(name)} :not([data-tanrei-appear])`);
+// The element's own copy is printed without the whitespace that changes nothing (scripts/build.js, `carried()`): a
+// selector list's `, ` is `,` there. Both are read the same way.
+const tight = (text) => text.replace(/,\s+/g, ',');
+const settles = (text, name) => [`${quiet(name)}:not([data-tanrei-appear])`, `${quiet(name)} :not([data-tanrei-appear])`].every((rule) => tight(text).includes(tight(rule)));
 
 test('the stylesheet of each element that draws in the light DOM settles it: the page\'s copy, a system\'s copy and the element\'s own', { skip: !built && 'run the build first' }, () => {
   const missing = [];

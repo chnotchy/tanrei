@@ -23,6 +23,9 @@ import { clickCentre, heldPress } from '../../../test/watched-press.js';
 import { motionCount, motionEnded, settledCss } from '../../../test/motions.js';
 import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { mountForAppearing, shownAfterMountedHidden } from '../../../test/first-frame.js';
+import { expectFirstFrameAtRest } from '../../../test/frames.js';
+import { shownAgain } from '../../../test/shown-again.js';
 
 const spec = loadSpec('segmented-button');
 type P = Page;
@@ -507,6 +510,17 @@ test.describe('layout', () => {
     expect(await css(seg(page, 'icon-only', 1).locator('.icon'), 'color')).toBe(await resolveColor(page, T('selected-icon-color')));
   });
 
+  test('SEG-16, MOT-3: a set mounted where the page draws nothing (a hidden container) is drawn at rest in the first frame it is shown — its selected segment’s check is not grown in from the size it measured while hidden', async ({ page }) => {
+    // Hidden, the set measures its check probe at 0 and draws no check; shown, it measures it again in the first
+    // frame. Its elements settle from that frame, not from their first update.
+    await mountForAppearing(page, spec, { fixtures: spec.fixtures.filter((f) => ['single', 'multiple'].includes(f.id)) });
+    for (const id of ['single', 'multiple']) {
+      const seen = await shownAfterMountedHidden(page, id);
+      expect(seen.motions, `${id}: no transition runs`).toEqual([]);
+      expectFirstFrameAtRest(seen);
+    }
+  });
+
   test('SEG-16: a selected segment with a drawn label shows the check before it, in place of its icon, at the check size in the selected icon color; an icon-only one keeps its icon; check size 0 draws none and reserves no room; the change takes the selection motion, at once where motion is reduced', async ({ page }) => {
     await mountFixtures(page, spec, { icons: true });
     const shown = (id: string, n: number, part: string) => css(seg(page, id, n).locator(part), 'opacity').then(Number);
@@ -554,6 +568,21 @@ test.describe('layout', () => {
     const [cb, cl] = [await bounds(btn(page, 'single', 1)), await bounds(seg(page, 'single', 1).locator('.label'))];
     expect(cl.x - cb.x).toBeCloseTo(cb.x + cb.width - (cl.x + cl.width), 0);
     expect(await shown('icons', 1, '.icon')).toBe(1);
+  });
+
+  test('SEG-16: a set that is not rendered (an ancestor `display: none`) keeps the check of its selected segments, and draws it from the frame it is shown again in — a probe of nothing does not read as a size that draws no check, to grow in from', async ({ page }) => {
+    const ids = ['single', 'multiple'];
+    await mountFixtures(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => ids.includes(f.id)) });
+    const opened = (id: string) => segs(page, id).evaluateAll((all) => all.map((segment) => !!segment.shadowRoot?.querySelector('.container.lead-open')));
+    for (const id of ids) {
+      const before = await opened(id);
+      expect(before, id).toContain(true);
+      const seen = await shownAgain(page.locator(`[data-fixture="${id}"]`), {
+        whileHidden: async () => expect(await opened(id), `${id}: the checks while the set is not rendered`).toEqual(before),
+      });
+      expect(seen.motions.map((motion) => `${motion.name} on ${motion.on}`), `${id}: what moves once the set is shown again`).toEqual([]);
+      expectFirstFrameAtRest(seen);
+    }
   });
 
   test('SEG-16: the check is the icon set’s check, in the selected family and fill at comp.segmented-button.check.weight (heavier than sys.icon.weight in the default system), never mirrored — under acme in its selected family; no mark of its own', async ({ page }) => {
@@ -777,7 +806,8 @@ test.describe('states, press, target, corners and focus style', () => {
     const pointer = await resolveToken(page, '--tanrei-sys-target-pointer');
     expect(pointer).toBe(48);
     const b = await bounds(btn(page, 'icon-only', 1));
-    expect(b.height).toBeCloseTo(await resolveToken(page, T('container-height-medium')), 1);
+    // A segment is the set's height less set.padding above and below (SEG-13, SEG-32).
+    expect(b.height).toBeCloseTo((await resolveToken(page, T('container-height-medium'))) - 2 * (await resolveToken(page, T('set-padding'))), 1);
     expect(b.width).toBeGreaterThanOrEqual(pointer - 0.5);
     const target = await btn(page, 'icon-only', 1).evaluate((el) => {
       const r = getComputedStyle(el, '::before');

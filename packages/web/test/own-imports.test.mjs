@@ -19,6 +19,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { moduleOf } from '../scripts/bundled-forms.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const relative = (file) => path.relative(root, file).split(path.sep).join('/');
@@ -85,7 +86,8 @@ function entries() {
   return [...targets, ...components].sort();
 }
 
-const source = (built) => path.join(root, 'src', path.relative(path.join(root, 'dist'), built).replace(/\.js$/, '.ts'));
+// A bundled form (scripts/bundled-forms.js), which a browser bundler takes in place of its module, has the module's source.
+const source = (built) => path.join(root, 'src', path.relative(path.join(root, 'dist'), moduleOf(built)).replace(/\.js$/, '.ts'));
 
 test('the manifest names a defining module for every `customElements.define` in the sources', () => {
   // The check below reads the definitions from the manifest; this keeps it honest about the sources.

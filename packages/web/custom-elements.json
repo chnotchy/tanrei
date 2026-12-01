@@ -9570,7 +9570,7 @@
             "text": "['comment', 'keyword', 'string', 'constant', 'function', 'type', 'tag', 'property', 'punctuation']"
           },
           "default": "['comment', 'keyword', 'string', 'constant', 'function', 'type', 'tag', 'property', 'punctuation']",
-          "description": "The syntax roles a run may name (COD-18), besides `plain`: the values of the token axis `comp.code-block.syntax`,\nas every design system has them. Data, not selectors: each is drawn by ONE rule from the two tokens that carry its\nname — `syntax.color.<role>` and `syntax.emphasis.<role>`, a step of weight added to the code's own. The list is\nheld to the generated tokens twice: the build refuses to write `code.css` while it differs from the roles\n`src/generated/tokens.css` names (scripts/build.js), and a role a layer ADDS to the axis gets the same\nrule from `roleRule` — in the build of a product's own stylesheet, and in the element when it first meets a run of\nthat role whose tokens the cascade has."
+          "description": "The syntax roles a run may name (COD-18), besides `plain`: the values of the token axis `comp.code-block.syntax`,\nas every design system has them. Data, not selectors: each is drawn by ONE rule from the two tokens that carry its\nname — `syntax.color.<role>` and `syntax.emphasis.<role>`, a step of weight added to the code's own. The list is\nheld to the generated tokens: the build refuses to write `code.css` while it differs from the roles\n`src/generated/tokens.css` names (scripts/build.js). A role a layer ADDS to the axis has no rule of its own (a rule\nadded to the page at run time has the engine build every rule of the page again, and one added to the element's own\nsheet is never seen on a page that loads `code.css`, where that sheet is not adopted): its run carries the same two\nvalues in its own style (`addedRoleValues`, written by the element), which ONE rule reads (`ADDED_ROLE_RULE`)."
         },
         {
           "kind": "function",
@@ -9583,6 +9583,32 @@
               }
             }
           ]
+        },
+        {
+          "kind": "variable",
+          "name": "RUN_VALUES",
+          "type": {
+            "text": "readonly `--${string}`[]"
+          },
+          "default": "[RUN_COLOR, RUN_WEIGHT]"
+        },
+        {
+          "kind": "function",
+          "name": "addedRoleValues",
+          "return": {
+            "type": {
+              "text": "(readonly [`--${string}`, string])[]"
+            }
+          },
+          "parameters": [
+            {
+              "name": "role",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "description": "The two values of a run of `role`, a role a design system added: what `roleRule` would draw it with, as values."
         },
         {
           "kind": "variable",
@@ -9700,6 +9726,22 @@
           "name": "roleRule",
           "declaration": {
             "name": "roleRule",
+            "module": "src/components/code-block/code-block.light.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "RUN_VALUES",
+          "declaration": {
+            "name": "RUN_VALUES",
+            "module": "src/components/code-block/code-block.light.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "addedRoleValues",
+          "declaration": {
+            "name": "addedRoleValues",
             "module": "src/components/code-block/code-block.light.ts"
           }
         },
@@ -15259,7 +15301,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "Presents what is known about one thing as named facts — a quiet term and the value that answers it — with the terms\nin one column beside their values, above them, or under a large figure. An order, a file, an account, a component;\nthe few numbers a screen opens with. It is laid out by its own width and is never a control.\n\nContract: specs/description-list.spec.json. The element has **no shadow root**: it is the box around the product's\nown native `<dl>`, which stays in the document and is never given a role — the description list a screen reader, a\ncrawler and a page without script meet is the browser's own.\n\n```html\n<tanrei-description-list layout=\"stacked\" columns=\"3\">\n  <dl>\n    <div><dt>Category</dt><dd>Actions</dd></div>\n    <div><dt>Owners</dt><dd>Aiko Tanaka</dd><dd>Samir Haddad</dd></div>\n    <div><dt>Status</dt><dd><tanrei-tag size=\"small\" status=\"success\" label=\"Stable\"></tanrei-tag></dd></div>\n  </dl>\n</tanrei-description-list>\n```\n\nA fact is a `<div>` around one `<dt>` and its `<dd>`s. The term and each value hold text or any view of the\nproduct's; a fact may have several values, and a value may be empty. A `<dl>` without groups — `<dt>` and `<dd>` as\nits children, as some Markdown renderers write it — is drawn in one column, inline or stacked; `columns` and the\nstat layout need the groups.\n\nEverything drawn is `@tanrei/web/description-list.css` — every value a `--tanrei-comp-description-list-*` token —\nwhich draws the list before and without this script; the element adds the same sheet to the root it is connected\nto, so it also works inside another component's shadow root. The script adds the one thing a stylesheet cannot say:\nan inline list whose values would be left less than `comp.description-list.column.min-width` draws its terms above\ntheir values. The element measures the widest term and writes that width as a container query of the list, so the\nbrowser itself draws the other form as the list is resized. Without the script such a list wraps its terms instead.\nThe list takes no input and emits no event.",
+          "description": "Presents what is known about one thing as named facts — a quiet term and the value that answers it — with the terms\nin one column beside their values, above them, or under a large figure. An order, a file, an account, a component;\nthe few numbers a screen opens with. It is laid out by its own width and is never a control.\n\nContract: specs/description-list.spec.json. The element has **no shadow root**: it is the box around the product's\nown native `<dl>`, which stays in the document and is never given a role — the description list a screen reader, a\ncrawler and a page without script meet is the browser's own.\n\n```html\n<tanrei-description-list layout=\"stacked\" columns=\"3\">\n  <dl>\n    <div><dt>Category</dt><dd>Actions</dd></div>\n    <div><dt>Owners</dt><dd>Aiko Tanaka</dd><dd>Samir Haddad</dd></div>\n    <div><dt>Status</dt><dd><tanrei-tag size=\"small\" status=\"success\" label=\"Stable\"></tanrei-tag></dd></div>\n  </dl>\n</tanrei-description-list>\n```\n\nA fact is a `<div>` around one `<dt>` and its `<dd>`s. The term and each value hold text or any view of the\nproduct's; a fact may have several values, and a value may be empty. A `<dl>` without groups — `<dt>` and `<dd>` as\nits children, as some Markdown renderers write it — is drawn in one column, inline or stacked; `columns` and the\nstat layout need the groups.\n\nEverything drawn is `@tanrei/web/description-list.css` — every value a `--tanrei-comp-description-list-*` token —\nwhich draws the list before and without this script; the element adds the same sheet to the root it is connected\nto, so it also works inside another component's shadow root. The script adds the one thing a stylesheet cannot say:\nan inline list whose values would be left less than `comp.description-list.column.min-width` draws its terms above\ntheir values. The element measures the widest term and writes that width on the list, which a container query of the\nstylesheet compares with the list's width, so the browser itself draws the other form as the list is resized.\nWithout the script such a list wraps its terms instead.\nThe list takes no input and emits no event.",
           "name": "TanreiDescriptionList",
           "slots": [
             {
@@ -22248,7 +22290,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "One link drawn as a block: the destination's title, a sentence about it, its picture and the site it is on — from\nvalues the card is given and never loads. The host under the text is always computed from `href`.\n\nContract: specs/link-card.spec.json. The element has **no shadow root**: it is the box around the product's own\nanchor, which stays in the document — a link before any script runs, for a crawler, a reader mode and the browser's\nown menu (LKC-1).\n\n```html\n<tanrei-link-card>\n  <a href=\"https://example.com/articles/designing-with-tokens\">\n    <span data-part=\"body\">\n      <span data-part=\"title\" dir=\"auto\">Designing with tokens</span>\n      <span data-part=\"description\" dir=\"auto\">How a handful of dials becomes a whole system.</span>\n      <span data-part=\"site\">\n        <img data-part=\"site-icon\" src=\"/link-pictures/icon.png\" alt=\"\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">\n        <span data-part=\"site-name\"><span dir=\"auto\">Example Journal</span></span>\n        <span data-part=\"address\"><bdi data-part=\"host\" dir=\"ltr\">example.com</bdi></span>\n      </span>\n    </span>\n    <img data-part=\"media\" src=\"/link-pictures/picture.png\" alt=\"\" width=\"1200\" height=\"630\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">\n  </a>\n</tanrei-link-card>\n```\n\nThat markup is what `linkCardToNodes()` / `linkCardToHtml()` of `@tanrei/web/links/node` write where a site is built;\n`@tanrei/web/link-card.css` draws all of it before and without this script, so a page of link cards does not move\nwhen the script arrives (LKC-36). The script adds what a document cannot hold: the host computed anew from `href`\n(one written in the document that differs is replaced, and reported), the title as the link's name and the other\nparts as its description, `data-external` where the page was not marked, a picture that fails taken away, the\nshared press primitive, and the debug reports.\n\n**A card the element builds.** A `<tanrei-link-card>` that holds no anchor is given one from its attributes —\n`href`, `headline`, `description`, `image`, `image-alt`, `site-name`, `site-icon`, `target`, `target-label`,\n`external`, `external-label` — each value cleaned and written as text, never as markup (LKC-15). That form is drawn\nwhen the element is defined, not before. Where the element holds the product's own anchor, an attribute that is\ngiven is written over that anchor's part and one that is not leaves the markup as it is.\n\n**It requests nothing about the destination** (LKC-14): no address is derived from `href`, and the only requests are\nthe two pictures it was given, each an `<img>` asked for without the page's address.",
+          "description": "One link drawn as a block: the destination's title, a sentence about it, its picture and the site it is on — from\nvalues the card is given and never loads. The host under the text is always computed from `href`.\n\nContract: specs/link-card.spec.json. The element has **no shadow root**: it is the box around the product's own\nanchor, which stays in the document — a link before any script runs, for a crawler, a reader mode and the browser's\nown menu (LKC-1).\n\n```html\n<tanrei-link-card>\n  <a href=\"https://example.com/articles/designing-with-tokens\">\n    <span data-part=\"body\">\n      <span data-part=\"title\" dir=\"auto\">Designing with tokens</span>\n      <span data-part=\"description\" dir=\"auto\">How a handful of dials becomes a whole system.</span>\n      <span data-part=\"site\">\n        <img data-part=\"site-icon\" src=\"/link-pictures/icon.png\" alt=\"\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">\n        <span data-part=\"site-name\"><span dir=\"auto\">Example Journal</span></span>\n        <span data-part=\"address\"><bdi data-part=\"host\" dir=\"ltr\">example.com</bdi></span>\n      </span>\n    </span>\n    <img data-part=\"media\" src=\"/link-pictures/picture.png\" alt=\"\" width=\"1200\" height=\"630\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">\n  </a>\n</tanrei-link-card>\n```\n\nThat markup is what `linkCardToNodes()` / `linkCardToHtml()` of `@tanrei/web/links/node` write where a site is built;\n`@tanrei/web/link-card.css` draws all of it before and without this script, so a page of link cards does not move\nwhen the script arrives (LKC-36). The script adds what a document cannot hold: the host computed anew from `href`\n(one written in the document that differs is replaced, and reported), the title as the link's name and the other\nparts as its description, `data-external` where the page was not marked, a picture that fails taken away,\n`data-drawn` on the media `<img>` once it has drawn that picture (LKC-37), the shared press primitive, and the debug\nreports.\n\n**A card the element builds.** A `<tanrei-link-card>` that holds no anchor is given one from its attributes —\n`href`, `headline`, `description`, `image`, `image-alt`, `site-name`, `site-icon`, `target`, `target-label`,\n`external`, `external-label` — each value cleaned and written as text, never as markup (LKC-15). That form is drawn\nwhen the element is defined, not before. Where the element holds the product's own anchor, an attribute that is\ngiven is written over that anchor's part and one that is not leaves the markup as it is.\n\n**It requests nothing about the destination** (LKC-14): no address is derived from `href`, and the only requests are\nthe two pictures it was given, each an `<img>` asked for without the page's address.",
           "name": "TanreiLinkCard",
           "slots": [
             {
@@ -40708,7 +40750,7 @@
         },
         {
           "kind": "class",
-          "description": "Lets people choose one option, or several, from two to five related options drawn side by side as the joined\nsegments of one control.\n\nContract: specs/segmented-button.spec.json. `<tanrei-segment>` children are the segments, in order. The selection is\nthe set's: `value` names the selected segment while `selection` is `single` (`null` selects none), and\n`values` the selected segments while it is `multiple`. The set sets them itself when a segment is activated — by\npointer, touch, Enter, Space, or (single) the arrow keys, which select the segment they reach — and then fires\n`change`, as a native control does.\n\nEvery visual value comes from `--tanrei-comp-segmented-button-*` tokens: the set's fill, outline, corners and\npadding, the dividers, per size the segments' height, paddings, gap, label style, icon and check sizes, and per\ncondition (unselected, selected) and state each segment's colors and elevation. How a press is answered and how\nkeyboard focus is drawn are the system's choices of kind (`--tanrei-sys-behavior-*`), read from the cascade.",
+          "description": "Lets people choose one option, or several, from two to five related options drawn side by side as the joined\nsegments of one control.\n\nContract: specs/segmented-button.spec.json. `<tanrei-segment>` children are the segments, in order. The selection is\nthe set's: `value` names the selected segment while `selection` is `single` (`null` selects none), and\n`values` the selected segments while it is `multiple`. The set sets them itself when a segment is activated — by\npointer, touch, Enter, Space, or (single) the arrow keys, which select the segment they reach — and then fires\n`change`, as a native control does.\n\nEvery visual value comes from `--tanrei-comp-segmented-button-*` tokens: the set's fill, outline, corners and\npadding, the dividers, per size the set's height and a segment's paddings, gap, label style, icon and check sizes,\nand per condition (unselected, selected) and state each segment's colors and elevation. How a press is answered and\nhow keyboard focus is drawn are the system's choices of kind (`--tanrei-sys-behavior-*`), read from the cascade.",
           "name": "TanreiSegmentedButton",
           "cssParts": [
             {
@@ -47543,6 +47585,101 @@
           "declaration": {
             "name": "TanreiTableOfContents",
             "module": "src/components/table-of-contents/table-of-contents.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/components/table/table.positions.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "SHIPPED_POSITIONS",
+          "type": {
+            "text": "number"
+          },
+          "default": "16",
+          "description": "How many column positions — and column counts, for the surplus cells — table.css has rules for."
+        },
+        {
+          "kind": "function",
+          "name": "columnRules",
+          "return": {
+            "type": {
+              "text": "string[]"
+            }
+          },
+          "parameters": [
+            {
+              "name": "position",
+              "type": {
+                "text": "number"
+              }
+            }
+          ],
+          "description": "The rules of one column position (TBL-3, TBL-7): its cells take the alignment and the wrapping the column's header\ncell names — which the element writes on the wrapper as lists of positions — unless a cell names its own."
+        },
+        {
+          "kind": "function",
+          "name": "surplusRule",
+          "return": {
+            "type": {
+              "text": "string"
+            }
+          },
+          "parameters": [
+            {
+              "name": "columns",
+              "type": {
+                "text": "number"
+              }
+            }
+          ],
+          "description": "TBL-14: a row draws only as many cells as the table has columns."
+        },
+        {
+          "kind": "function",
+          "name": "shippedPositionRules",
+          "return": {
+            "type": {
+              "text": "string"
+            }
+          },
+          "description": "The rules table.css holds: every position and every column count up to SHIPPED_POSITIONS (scripts/build.js)."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "SHIPPED_POSITIONS",
+          "declaration": {
+            "name": "SHIPPED_POSITIONS",
+            "module": "src/components/table/table.positions.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "columnRules",
+          "declaration": {
+            "name": "columnRules",
+            "module": "src/components/table/table.positions.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "surplusRule",
+          "declaration": {
+            "name": "surplusRule",
+            "module": "src/components/table/table.positions.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "shippedPositionRules",
+          "declaration": {
+            "name": "shippedPositionRules",
+            "module": "src/components/table/table.positions.ts"
           }
         }
       ]
@@ -54536,7 +54673,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "An element of this package with a shadow root: MOT-3's settling, its rule composed last in the element's styles, and\na `focus()` called before it (or what holds it) has drawn kept until it has.",
+          "description": "An element of this package with a shadow root: MOT-3's settling, its rule composed last in the element's styles, and\na `focus()` called before it (or what holds it) has drawn kept until it has. It tells when it is connected and\ndisconnected, as a light-DOM element does (src/primitives/host-roots.ts): what the product slots into it stays in the\nproduct's shadow root, so a `.tanrei-icon` in a dialog's body or a button's label is marked to mirror in\nright-to-left, and a `.tanrei-link` there is given what the Link's script adds. Not in the shadow root of another\nelement of the package, whose content the package draws itself (an app bar's buttons).",
           "name": "TanreiElement",
           "members": [],
           "superclass": {
@@ -54547,7 +54684,7 @@
         },
         {
           "kind": "class",
-          "description": "An element of this package that draws in the light DOM: MOT-3's settling; its stylesheet carries the rule\n(`settleRule()`). It tells when it is connected and disconnected, so that what the product puts in it is read in a\nshadow root too, as it is in the document, whose observers cannot see into one (src/primitives/light-hosts.ts): a\n`.tanrei-icon` in an accordion's header or a tree view's row is marked to mirror in right-to-left, and a\n`.tanrei-link` (an app shell's skip link) is given what the Link's script adds, its label's own direction among it.",
+          "description": "An element of this package that draws in the light DOM: MOT-3's settling; its stylesheet carries the rule\n(`settleRule()`). It tells when it is connected and disconnected, so that what the product puts in it is read in a\nshadow root too, as it is in the document, whose observers cannot see into one (src/primitives/host-roots.ts): a\n`.tanrei-icon` in an accordion's header or a tree view's row is marked to mirror in right-to-left, and a\n`.tanrei-link` (an app shell's skip link) is given what the Link's script adds, its label's own direction among it.",
           "name": "TanreiLightElement",
           "superclass": {
             "name": "ReactiveElement",

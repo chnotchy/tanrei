@@ -7600,7 +7600,7 @@ export const cupertino = {
       itemIconIndicatorShape: 9999,
       itemIconIndicatorWidth: 24,
       itemIconSize: 24,
-      itemLabelTypescale: "caption",
+      itemLabelTypescale: "captionSmall",
       motionFeedbackDuration: 450,
       motionSelectionDuration: 250,
       motionSelectionEasing: [0.2, 0, 0, 1],
@@ -8254,8 +8254,8 @@ export const cupertino = {
         },
       },
       sizes: {
-        medium: { containerGap: 4, itemContainerHeight: 48, itemPaddingInline: 12, itemPaddingBlock: 4, itemNestIndent: 36, itemIconSize: 20, itemIconIndicatorWidth: 20, itemIconIndicatorHeight: 20, itemLabelTypescale: "bodyLarge", itemTrailingIconSize: 20, collapsedContainerWidth: 72, collapsedItemContainerWidth: 48, collapsedItemContainerPaddingBlock: 12, headingHeight: 36 },
-        small: { containerGap: 2, itemContainerHeight: 32, itemPaddingInline: 8, itemPaddingBlock: 2, itemNestIndent: 24, itemIconSize: 16, itemIconIndicatorWidth: 16, itemIconIndicatorHeight: 16, itemLabelTypescale: "label", itemTrailingIconSize: 16, collapsedContainerWidth: 56, collapsedItemContainerWidth: 32, collapsedItemContainerPaddingBlock: 8, headingHeight: 28 },
+        medium: { containerGap: 4, itemContainerHeight: 48, itemPaddingInline: 12, itemPaddingBlock: 4, itemNestIndent: 36, itemIconSize: 20, itemIconIndicatorWidth: 20, itemIconIndicatorHeight: 20, itemLabelTypescale: "bodyLarge", itemTrailingIconSize: 20, collapsedContainerWidth: 72, collapsedItemContainerWidth: 48, collapsedItemContainerPaddingBlock: 12, headingHeight: 40 },
+        small: { containerGap: 2, itemContainerHeight: 32, itemPaddingInline: 8, itemPaddingBlock: 2, itemNestIndent: 24, itemIconSize: 16, itemIconIndicatorWidth: 16, itemIconIndicatorHeight: 16, itemLabelTypescale: "label", itemTrailingIconSize: 16, collapsedContainerWidth: 56, collapsedItemContainerWidth: 32, collapsedItemContainerPaddingBlock: 8, headingHeight: 32 },
       },
     },
     numberInput: { motionRepeatDelay: 500, motionRepeatInterval: 100, motionRepeatIntervalFast: 50, stepperGap: 0, stepperInset: 4 },
@@ -9233,8 +9233,8 @@ export const cupertino = {
       setPadding: 2,
       setShape: 8,
       sizes: {
-        small: { containerHeight: 28, containerPaddingInline: 12, containerPaddingBlock: 4, containerGap: 8, labelTypescale: "labelSmall", iconSize: 16, checkSize: 0, motionStateDuration: 200 },
-        medium: { containerHeight: 32, containerPaddingInline: 14, containerPaddingBlock: 6, containerGap: 8, labelTypescale: "labelSmall", iconSize: 16, checkSize: 0, motionStateDuration: 250 },
+        small: { containerHeight: 28, containerPaddingInline: 12, containerPaddingBlock: 2, containerGap: 8, labelTypescale: "labelSmall", iconSize: 16, checkSize: 0, motionStateDuration: 200 },
+        medium: { containerHeight: 32, containerPaddingInline: 14, containerPaddingBlock: 4, containerGap: 8, labelTypescale: "labelSmall", iconSize: 16, checkSize: 0, motionStateDuration: 250 },
         large: { containerHeight: 40, containerPaddingInline: 16, containerPaddingBlock: 6, containerGap: 8, labelTypescale: "bodySubhead", iconSize: 16, checkSize: 0, motionStateDuration: 250 },
       },
       conditions: {

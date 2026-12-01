@@ -6,7 +6,7 @@ import { LINK_KEYS } from '../../primitives/link.js';
 import type { TanreiTableOfContentsSizeRegistry } from '../../registry.js';
 import { ownDirection } from '../../styles/product-text.js';
 import { styles } from './table-of-contents.styles.js';
-import { adopt, adoptUnlessDrawn, awaitsSheet } from '../../primitives/sheets.js';
+import { adoptUnlessDrawn, awaitsSheet, writeValues } from '../../primitives/sheets.js';
 import { documentPainted } from '../../primitives/first-paint.js';
 import { cancelPhaseRead, readInPhase } from '../../primitives/read-phase.js';
 import { TanreiElement } from '../../primitives/element.js';
@@ -75,6 +75,13 @@ const SLACK = 0.5;
  * time between two `scroll` events of one glide is a frame, and this is several.
  */
 const STILL_MS = 150;
+/**
+ * TOC-12: what the person moves the view by their own hand with. Heard while the element is connected, and read only
+ * while a hold has arrived: WebKit keeps in every element's style whether the page listens for the wheel, so a `wheel`
+ * listener added to the window or taken off it has the next read of a style restyle the whole document (40–47 ms on a page
+ * of 3,000 rows and 200 buttons) — once when the view stopped at the chosen target, and again at the person's scrolling.
+ */
+const OWN_SCROLLING = ['wheel', 'touchmove', 'keydown', 'pointerdown', 'mousedown'] as const;
 /** The keys that scroll a view (TOC-12: "a key"). */
 const SCROLL_KEYS: readonly string[] = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
@@ -110,13 +117,13 @@ function sheet(id: string, text: () => string): CSSStyleSheet | null {
 }
 
 /**
- * TOC-39: a size a design system added — the default's rules, read from that size's tokens — for a table of contents
- * that sets it and for one that takes it from its container (TOC-42: the custom state that carries the size it draws).
+ * TOC-39: what a size a design system added draws — the default's members, read from that size's tokens, each falling
+ * back to the default's — for a table of contents that sets it and for one that takes it from its container (TOC-42).
+ * Written in the element's own style (`writeValues`), never as a rule added to the page: a rule added to the page has
+ * the engine build every rule of the page again.
  */
-const sizeRules = (size: string) =>
-  `@layer tanrei.components { :where(${TAG}[size='${size}'], ${TAG}:state(size-${size})) { ${SIZE_MEMBERS.map(
-    ([name, token]) => `${name}: var(${PREFIX}-${token.replace('*', size)}, var(${PREFIX}-${token.replace('*', DEFAULT_SIZE)}));`,
-  ).join(' ')} } }`;
+const sizeValues = (size: string): [`--${string}`, string][] =>
+  SIZE_MEMBERS.map(([name, token]) => [name as `--${string}`, `var(${PREFIX}-${token.replace('*', size)}, var(${PREFIX}-${token.replace('*', DEFAULT_SIZE)}))`]);
 
 /** Writes an attribute only when it differs: what is written here may be observed, and must settle. */
 function mark(element: Element, name: string, value: string | null) {
@@ -266,6 +273,8 @@ export class TanreiTableOfContents extends TanreiElement {
 
   /** TOC-39: the size last read for a value the core does not have. */
   private sizeRead = DEFAULT_SIZE;
+  /** TOC-39: the names written in the element's style for a size a design system added (`readSize`). */
+  private sizeWritten: string[] = [];
 
   /** In the compact presentation, whether the list is shown below the row. The element sets it when the user opens, closes or chooses. Ignored in the list presentation. */
   open = false;
@@ -333,10 +342,13 @@ export class TanreiTableOfContents extends TanreiElement {
 
   override connectedCallback() {
     super.connectedCallback();
-    adoptUnlessDrawn(this, sheet('table-of-contents', () => LIST_CSS), '--_toc-row-height');
+    // The mark is a name table-of-contents.css sets on every table of contents and the element never writes: a size a
+    // design system added is written in the element's own style (`readSize`), which would answer for a root without the rules.
+    adoptUnlessDrawn(this, sheet('table-of-contents', () => LIST_CSS), '--_toc-row-floor');
     this.addEventListener('click', this.onClick);
     this.addEventListener('keydown', this.onKeyDown);
     for (const [type, listener] of this.pressListeners) this.addEventListener(type, listener, true);
+    for (const type of OWN_SCROLLING) window.addEventListener(type, this.onOwnScrolling, { capture: true, passive: true });
     this.mutations?.observe(this, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['href'] });
     this.itemsStale = true;
     if (this.hasUpdated) this.requestUpdate();
@@ -347,6 +359,7 @@ export class TanreiTableOfContents extends TanreiElement {
     this.removeEventListener('click', this.onClick);
     this.removeEventListener('keydown', this.onKeyDown);
     for (const [type, listener] of this.pressListeners) this.removeEventListener(type, listener, true);
+    for (const type of OWN_SCROLLING) window.removeEventListener(type, this.onOwnScrolling, { capture: true });
     this.mutations?.disconnect();
     this.unwatch();
     this.release({ decide: false });
@@ -669,7 +682,7 @@ export class TanreiTableOfContents extends TanreiElement {
 
   /** TOC-12: `href` stays current while the view moves to its target and after, until the person next scrolls. */
   private hold(href: string) {
-    this.unlistenForScrolling();
+    clearTimeout(this.stillTimer);
     this.held = href;
     this.arrived = false;
     this.stillSoon();
@@ -684,16 +697,10 @@ export class TanreiTableOfContents extends TanreiElement {
   private readonly still = () => {
     if (this.held === null || this.arrived) return;
     this.arrived = true;
-    for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown', 'mousedown']) window.addEventListener(type, this.onOwnScrolling, { capture: true, passive: true });
   };
 
-  private unlistenForScrolling() {
-    clearTimeout(this.stillTimer);
-    for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown', 'mousedown']) window.removeEventListener(type, this.onOwnScrolling, { capture: true });
-  }
-
   private release({ decide = true } = {}) {
-    this.unlistenForScrolling();
+    clearTimeout(this.stillTimer);
     this.held = null;
     this.arrived = false;
     if (decide) this.schedule();
@@ -701,6 +708,8 @@ export class TanreiTableOfContents extends TanreiElement {
 
   /** A wheel, a drag, a scrolling key or a press on the scroll bar: the person moves the view by their own hand (TOC-12). */
   private readonly onOwnScrolling = (event: Event) => {
+    // Before the view has stopped at the chosen target, the move is still the element's (or no item is held).
+    if (this.held === null || !this.arrived) return;
     if (event instanceof KeyboardEvent) {
       const on = event.target instanceof Element ? event.target : null;
       // Space on a control is that control's; a key in a field is the field's.
@@ -1080,11 +1089,16 @@ export class TanreiTableOfContents extends TanreiElement {
     if (now.length !== (list ? 1 : 0) || (list && now[0] !== list)) row.ariaControlsElements = list ? [list] : null;
   }
 
-  /** TOC-39: a size the core does not have was added by a design system — its rules are added to the root — or is unknown to the active one, which a debug build says. */
+  /**
+   * TOC-39: a size the core does not have was added by a design system — what it draws is written in the element's
+   * style, falling back to the default's tokens, and taken off again for a size of the core — or is unknown to the
+   * active one, which a debug build says.
+   */
   private readSize(size: string) {
-    if (CORE_SIZES.includes(size)) return;
     const known = KEY.test(size);
-    if (known) adopt(this.getRootNode() as Root, sheet(`table-of-contents:size:${size}`, () => sizeRules(size)));
+    const added = known && !CORE_SIZES.includes(size);
+    if (added || this.sizeWritten.length) this.sizeWritten = writeValues(this, this.sizeWritten, added ? sizeValues(size) : []);
+    if (CORE_SIZES.includes(size)) return;
     if (DEBUG && (!known || getComputedStyle(this).getPropertyValue(`${PREFIX}-row-height-${size}`).trim() === '')) {
       report(this, 'TOC-39', `size "${size}" is not a value of the active design system; it is drawn as "${DEFAULT_SIZE}"`);
     }

@@ -869,7 +869,14 @@ export class TanreiNumberInput extends TanreiElement {
     const field = this.renderRoot.querySelector<HTMLElement>('.field');
     const box = this.renderRoot.querySelector<HTMLElement>('.steppers');
     if (!field) return undefined;
-    const length = box ? `${Math.round(box.getBoundingClientRect().width * 100) / 100}px` : '';
+    // A field that is not rendered (itself or an ancestor `display: none`) lays nothing out: the steppers read 0 wide,
+    // and the label, given their room back, moved its end (a transition) from there in the frame it was shown again in.
+    // It keeps the length it had, and is measured again when the steppers' observer reports them laid out. Steppers
+    // that are not drawn take no room, rendered or not. The steppers' rects are what is read: one box (a flex
+    // container) where they are rendered, none where they are not — a rendered field reads nothing more.
+    const rects = box?.getClientRects();
+    if (rects && !rects.length) return undefined;
+    const length = rects ? `${Math.round(rects[0]!.width * 100) / 100}px` : '';
     if (field.style.getPropertyValue('--_steppers') === length) return undefined;
     return () => {
       if (length) field.style.setProperty('--_steppers', length);
@@ -887,7 +894,14 @@ export class TanreiNumberInput extends TanreiElement {
     const body = this.renderRoot.querySelector<HTMLElement>('.body');
     const steppers = this.renderRoot.querySelector<HTMLElement>('.steppers');
     if (!field || !body) return undefined;
-    const wrapped = !!steppers && steppers.getBoundingClientRect().top >= body.getBoundingClientRect().bottom - 0.5;
+    // A field that is not rendered (itself or an ancestor `display: none`) lays nothing out: every box reads 0, which
+    // would say the steppers stand below the line. It keeps what it had, and is read again when it is shown — a frame
+    // late, in the next read phase: written now, the frame it is shown in drew the steppers on a row of their own.
+    // One read gives both: `.body` is a flex container (number-input.styles.ts), a single box, so its one client rect
+    // is its bounding rect.
+    const bodyBox = body.getClientRects()[0];
+    if (!bodyBox) return undefined;
+    const wrapped = !!steppers && steppers.getBoundingClientRect().top >= bodyBox.bottom - 0.5;
     if (field.hasAttribute('data-wrapped') === wrapped) return undefined;
     return () => field.toggleAttribute('data-wrapped', wrapped);
   };

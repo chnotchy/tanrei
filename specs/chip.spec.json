@@ -587,6 +587,26 @@
         "targetLabel": "opens in a new tab"
       },
       "content": "event"
+    },
+    {
+      "id": "action-small-control-height-32",
+      "props": {
+        "kind": "action",
+        "size": "small",
+        "label": "Add to calendar"
+      },
+      "content": "event",
+      "controlHeight": 32
+    },
+    {
+      "id": "action-outlined-control-height-32",
+      "props": {
+        "kind": "action",
+        "variant": "outlined",
+        "label": "Add to calendar"
+      },
+      "content": "event",
+      "controlHeight": 32
     }
   ],
   "platforms": {

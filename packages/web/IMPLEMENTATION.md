@@ -125,7 +125,11 @@ And in every engine, whatever is registered:
 
   `setTokens(tokens, { on })` of `@tanrei/web` (`src/set-tokens.ts`) writes the tokens this way: each write also adds or
   takes off names of its own (`--tanrei-tokens-written-<n>`), so the number of names always changes and an element holds
-  a few at most. 2,000 elements: 0.08 s with it, 9.9 s without. (A write that itself adds a name the root did not declare, or takes
+  a few at most. 2,000 elements: 0.08 s with it, 9.9 s without. Each name it adds is one never written before, on any
+  element: the number compared is each element's own, what it holds and what it inherits, and a name added on the root
+  that an element below already held of its own leaves that element's number — and that of everything it holds — as it
+  was (the app shell writes on the root, on itself and on its navigation region: with the same few names on each, one
+  header height in three took 6.9 s on a page of 17,000 elements). (A write that itself adds a name the root did not declare, or takes
   one off, changes the number already: toggling a second name with it can leave the number as it was. The package's
   own tests set every root token through one helper, `rootTokens()` in `test/harness.ts`, which adds a new name of its
   own with each write, and one more for each name it takes off.) A component token can also be set one element lower
@@ -7914,12 +7918,13 @@ The width its parts are laid out at (`--_nvd-w`, read in the drawer's own shadow
 `min(container.width, the window − where it starts − the start inset − sys.target.touch)`, where it starts being the
 window's start edge for a drawer that slides in and the start of its column's box for one that widens from it or that an
 app shell holds (`--_nvd-from`, measured where it opens, as its place is). The window is the window's own box — the
-containing block of what is fixed to it, which the panel and its scrim are laid out in — less a scroll bar that takes
-room in it or the gutter kept for one (`--_nvd-window`): while the drawer is over the content, a resize observer of the
-root element's border box — which changes with the window's width, and with a scroll bar that comes, goes, or gives its
-room to the root's padding while the page's scroll is held — reads the width of an element fixed across the window for
-the instant it is measured (`windowBox()`, as the scroll hold reads it) and writes it on the host in the frame it
-changes; until then, and without script, it is `100vw`. Not `100vw` itself: that counts a classic scroll bar, or the
+containing block of what is fixed to it, which the panel and its scrim are laid out in: `100vw` less what `100vw` counts
+that the box does not, a scroll bar that takes room in it or the gutter kept for one (`--_nvd-bar`). While the drawer is
+over the content, a resize observer of the root element's border box — which changes with the window's width, and with
+a scroll bar that comes, goes, or gives its room to the root's padding while the page's scroll is held — reads the
+width of an element fixed across the window for the instant it is measured, and the width `100vw` resolves to in the
+same instant (`windowBox()`, as the scroll hold reads it), and writes their difference on the host where it changed;
+until then, and without script, it is none. Not `100vw` alone: that counts a classic scroll bar, or the
 gutter the scroll hold keeps (Chromium on Linux and Windows), as the window's, and the rows were laid out that much wider
 than the panel and cut at their ends — while the drawer was open where the gutter is kept, and through its slide out
 where the hold pads the root instead (WebKit; Chromium on macOS), since the hold gives the bar back as the slide begins —
@@ -7929,7 +7934,19 @@ measured it while the scroll was held (the window resized under the open drawer,
 surface) laid its rows out a bar's width wider than the panel. Where the hold keeps a gutter, the root's box and the
 window's own box both stay as they were, so the observer has nothing to answer. Never the drawer: the drawer's width
 follows the room; a root given a width of its own, which a window's resize does not change, is not followed until
-something else changes its box. A custom property cannot hold a percentage of the window
+something else changes its box. The window's width itself is never written: every element of the drawer inherits what
+its host holds, and in WebKit a name written there restyles each of them with the whole token set it inherits. Written
+as it was — held, from the width where the window no longer holds the rows narrower than `container.width`, to that
+width — every width below that one restyled the whole drawer. A width of the window changes `100vw`, which only the
+parts whose own width or inset reads it resolve again, and the bar's room changes as a scroll bar comes or goes, not as
+the window's width does. On a page of 12,600 elements whose modal drawer holds 1,970 (90 rows), eight widths below that
+one took 1.25 s in WebKit with the width written (the longest frame 0.1 s) and 0.98 s with `100vw` (0.075 s), where
+the same widths with the drawer's rows held still take 0.78 s; in Chromium 0.54 s (0.05 s) and 0.47 s (0.033 s). An app
+shell's closed drawer on the same page: 1.27 s and 0.93 s in WebKit, 0.54 s and 0.52 s in Chromium. Above that width,
+where nothing was written, `100vw` costs nothing to measure: 0.81 s for eight widths, written or not, open or closed.
+And a token changed by script while the drawer is open over the content is followed in the frame it is drawn, with no
+width to read again. What the drawer writes on its host, its dialog or its panel goes through `writeCounted()`
+(`src/set-tokens.ts`), so that the number of custom properties changes with each write. A custom property cannot hold a percentage of the window
 for parts in other boxes, so the panel itself — the dialog, and the held panel that slides in, both `position: fixed` — is
 also held to `100%` of its containing block less the same, which is the window exactly, so that the strip stays whole
 whatever the rows are laid out at. The slide is `translate` by the panel's own width, so it starts and ends wholly outside
@@ -8876,7 +8893,9 @@ the text fields' heights, the lists' stacked controls); a direction is asked wit
 (`DirectionController`). A read that is not of a size an observer can report — a scroll position, a computed style, a
 box after a change of the element's own — and whose answer the first frame painted must show is asked of the frame's
 read phase, `readInPhase(owner, read)` (`src/primitives/read-phase.ts`): after the frame's layout and before its paint,
-every read of every element first and then the writes they return, so it costs nothing, where a microtask of the turn
+every read of every element first and then the writes they return, so it costs nothing (its moment is the report of the
+page's first resize observer, `src/primitives/first-observer.ts`, which settling shares to ask its question of an
+element first drawn with the same reads), where a microtask of the turn
 still styles the page once for every module of a loading page that defines its elements in a task of its own (the
 tables' sizes, the app bar's window width and scroll, the navigation drawer's first frame and pinned rows). It is a
 frame later than the turn: not for what a script that waits for `updateComplete` must find, nor for a read the
@@ -8889,12 +8908,25 @@ only if it lies deeper than every box reported before it in that frame. A write 
 already reported, or of one above it, leaves that box undelivered. The browser then raises "ResizeObserver loop
 completed with undelivered notifications" wherever nothing above the element changes size, as in a box of fixed size.
 Prefer a layout the browser keeps by itself: a text area sized by its text (`field-sizing: content`, the text input's
-auto height), a row that wraps by itself (`flex-wrap`, the number input's steppers). Where something must still be
-written, the report only asks the read phase (`readInPhase()`), whose observer watches the root element, so its writes
-are reported in the same frame. The frame after the change then draws what was there before: say which part in the
-code. Ask the read phase as well when the element first observes, so the first frame painted is already right (the
-number input's wrapping, `FloatingLabelController`, the text input's label). The tests put the element in a box of
-fixed size, change its width and expect no error (NMI-36, TXI-37).
+auto height and `AutoHeight`, whose report then only reads the lines), a row that wraps by itself (`flex-wrap`, the
+number input's steppers). A layout the browser keeps must still give the size the written one gave: Chromium lays a
+line out as tall as its line height rounded to the layout unit (1/64 px) but a length cut down to it, so a text area
+sized by its text alone was 44 px where two lines given as a length are 43.984 (cupertino's line, 17 px × 1.2941, is no
+whole number of units), and what lay below it moved; the text input rounds it back to whole lines of the length
+(`calc-size()`, where the browser has it). Where script must decide in the report, so that the frame of the change draws it, watch
+what the decision reads, never what it changes, and watch it on a box above everything the decision changes: the
+decision's writes are then reported again in the same frame. The chat composer watches its capsule's width on a child
+of the capsule that has no height (`.width`), which its layout cannot change, and not the capsule, whose height the
+layout changes; and it observes only the parts it did not observe yet, since an element observed again is reported
+again, as a new box no deeper than the last one reported. Where neither is possible, the report only asks the read
+phase (`readInPhase()`), whose observer watches the root element, so its writes are reported in the same frame: the
+frame after the change then draws what was there before, which a person sees as a jump on every change of width: say
+which part in the code. Ask the read phase as well when the element first observes, so the first frame painted is
+already right (the number input's wrapping, `FloatingLabelController`, the text input's label). The tests put the
+element in a box of fixed size, change its width and expect no error (NMI-36, TXI-37); `src/resize-loop.test.ts` does the same for every
+component that measures with an observer of its own or a shared one, and expects every change drawn whole in its own
+frame — the snackbar and the popover, which still lay out in the report what changes the boxes they watch, are marked
+there as known to fail.
 
 Every interactive component composes the same pieces from `src/primitives/` (and `src/styles/shape.ts`), each with its
 own selectors and its own `--tanrei-comp-<name>-*` tokens — nothing in them knows which component uses them:
@@ -8935,7 +8967,7 @@ own selectors and its own `--tanrei-comp-<name>-*` tokens — nothing in them kn
 | `playFromThisFrame(animation)` (`motion.ts`) | plays a held motion on from where it is held, dated from the frame being drawn (in a task, the frame drawn last), with nothing left pending. Every motion a component holds (`pause()`) and plays on goes through it, never `play()`: played with `play()` from a frame's rendering steps — a frame callback, a resize observer's report, or the pointer events Chromium sends there (a mouse's moves, entering and leaving) — Chromium never gave a start time to a motion it had been waiting to start since before it was held (begun or played in an earlier task or frame, held in a later task, no frame drawn between) where it was held at the time that wait began, and the motion stood there for good. `startFromNextFrame`, the marquee's passes (MRQ-9) and the carousel's fill (CRL-36) use it | the animation, held (or running); where the timeline has no time it is played as usual |
 | `TanreiElement`, `TanreiLightElement` (`element.ts`) | the base of every element: `TanreiElement` for one with a shadow root, `TanreiLightElement` for one that draws in the light DOM (a tree view, a table). Each settles (`Settle`, below) from each connection; `TanreiElement` composes `settleStyles` after the element's own styles, and the build writes `settleRule('<tag>')` at the end of a light-DOM element's stylesheet (`scripts/build.js`). `test/settling.test.mjs` refuses a class that extends `LitElement` or `ReactiveElement` itself, and a light-DOM stylesheet without the rule | nothing: extend the base |
 | `reducedMotion(rules)` (`src/styles/motion.ts`), `motionReduced()`, `watchMotionReduced(changed)` (`motion.ts`) | MOT-6, reduced by the person (`prefers-reduced-motion: reduce`) or by the product (`data-tanrei-motion="reduce"` on the root, which the root's tokens say as `--tanrei-motion: reduce`, beside the media query): `reducedMotion()` writes the component's reduced rules under the media query and again under `@container style(--tanrei-motion: reduce)`, in place; `motionReduced()` answers for a motion played from script (the media query or the attribute, read with no style to work out); `watchMotionReduced()` calls back when the answer changes (one media query listener and one observer of the root's attribute for every watcher). A light-DOM stylesheet writes its reduced form under the media query as plain CSS, and the build writes it again under the style query (`writeReducedMotion()`, `scripts/build.js`). A browser without style container queries answers the media query alone, so there the attribute reduces only what script plays. `test/reduced-motion.test.mjs` refuses the media query written anywhere else, and a light-DOM block without its twin | the rules that are the component's own, as a `css` template inside a `css` stylesheet (it is minified with it) and as text inside text; `motionReduced()` where script plays a motion, never `matchMedia` |
-| `Settle` (`motion.ts`), `settleStyles`, `settleRule(host)` (`src/styles/motion.ts`) | MOT-3: `data-tanrei-settling` on the host from each connection until the second frame after its first update, and no transition in it meanwhile — `transition-property: none`, so a delayed transition does not start either and the press-hold carrier keeps its delay — except on the element that appears (`data-tanrei-appear`: an overlay's surface, so an overlay mounted open, or opened, right after it was connected still enters) | nothing beyond the base class; `data-tanrei-appear` on the element a surface's entrance moves, until `AppearController` writes it. It makes a late state arrive without a motion, not on time: the first state is still written where the element renders. `src/first-frame-all.test.ts` holds every fixture of every spec to its first frame at rest |
+| `Settle` (`motion.ts`), `settleStyles`, `settleRule(host)` (`src/styles/motion.ts`) | MOT-3: `data-tanrei-settling` on the host from each connection until the second frame after its first update — and, where the page does not draw it then (`display: none` on it or an ancestor, a subtree `content-visibility` skips; the box watched is the last element without one up its flat tree, before the nearest that has one, so a host of `display: contents` is drawn with its container; whether it is drawn is asked as the batch is let go, from the root of its flat tree down, of what the page draws only — each element's `display` and `content-visibility`, once for the batch, nothing below an element of `display: none`, one no slot takes, a closed `<details>` or a box whose `content-visibility` is not `visible`, so a host found drawn is watched by nothing; the others are given to the page's first resize observer, which asks no element's style; a host that observer has not reported by the next frame is in content the page skips — a closed `<details>`, a box of `content-visibility: auto` far from the view — and carries `data-tanrei-skipped`, which `settleStyles` / `settleRule()` hold as they hold settling, until it is first drawn), again from the first frame it is drawn in, which a resize observer of that box tells in the round where the component's own observers measure it, until the second frame after it, unless a transition already runs in it then, begun by what showed it (the focus or the states a surface's opening gives it), which plays on as on every later showing (MBR-49; the question is asked by the page's first resize observer, `first-observer.ts`, which the read phase shares, told before the components' own and with the phase's reads, before any write) — and no transition in it meanwhile — `transition-property: none`, so a delayed transition does not start either and the press-hold carrier keeps its delay — except on the element that appears (`data-tanrei-appear`: an overlay's surface, so an overlay mounted open, or opened, right after it was connected still enters) | nothing beyond the base class; `data-tanrei-appear` on the element a surface's entrance moves, until `AppearController` writes it. It makes a late state arrive without a motion, not on time: the first state is still written where the element renders. `src/first-frame-all.test.ts` holds every fixture of every spec to its first frame at rest |
 | `holdStillPointer(surface)` (`motion.ts`), `STILL_POINTER` (`src/styles/motion.ts`) | MOT-3 for a surface that opens under a pointer at rest: every element of this package in the surface's flat tree (slotted content included, and one connected there before the person acts) carries `data-tanrei-still-pointer` until the person next acts — a `pointermove`, `pointerdown`, `wheel` or `keydown`, heard in the capturing phase — and `settleStyles` / `settleRule()` start no transition in a marked element while it is `:hover`. The engines hover what opened under the pointer some frames late, each on its own clock (Chromium one frame after the opening frame, Firefox two, WebKit about eight, and after a sheet's slide), so two frames of settling do not cover it; held in the style, the hover is drawn at once whenever it comes. A marked element that is not hovered moves as always, the motion element (`data-tanrei-appear`) is never held, and every hover change after the person's next act moves. The surface itself carries the mark too, so that a component that draws rows in its own shadow root holds them with a rule of its own (the search's `.option` rows under `:is(.view, .full)[data-tanrei-still-pointer]`). `src/still-pointer.test.ts` | nothing: `openModal()` and `AppearController` call it as a surface opens; a surface that opens otherwise (the search's docked view, a popover of its own) calls it in the task that opens it, before its first frame; a surface whose rows change under a pointer the person has not moved calls it again then (the search, as the product answers a key: `holdNewRows()`) |
 | `arcStyles` | a ring of SVG circles: center, radius `(ring − stroke) / 2`, stroke, `--_c` (circumference), turned to start at the top; `ring-turn` and `pulse` | `--_ring` and `--_stroke` on an ancestor of the `<svg>` |
 | `delegatesAria(Class, { owns, sentence, instead })`, `delegatedAria(host, own)`, `ariaAttribute(element, name)`, `asComponent(write)`, `ownedNames(Class)` (`delegated-aria.ts`); `fieldDelegatesAria(Class, Control, sentence)` (`composed.ts`) | the product's `aria-*` on the host — React's `aria-*` props, a badge's or a tooltip's `aria-description` on its anchor, a field's `aria-invalid` — moved to `data-aria-*` (the host is no second node) and exposed on the element that carries the role, beside the component's own. Only `removeAttribute()` and `toggleAttribute()` of a moved name, and the setter of its ARIA property, are overridden, so that a framework's removal of the `aria-*` it set, or `host.ariaX = null`, takes the moved value away (a relationship's setter keeps the elements it is given until the move, which Firefox runs after it returns, and the move clears the engine's own list); `getAttribute('aria-X')` and the getters are the platform's and read null. An id reference is resolved in the host's tree and drawn by ARIA element reflection, followed while the host names elements (added later, removed, renamed, text changed); `aria-errormessage` joins the description while invalid and is never written inside; for Playwright, whose computation does not follow reflected references, a reflected `aria-labelledby` is also written as its text in `aria-label`, and a description is a hidden copy of its text in the control's shadow root that `aria-describedby` names by id (a new copy under the other of two ids for each new text). `ariaAttribute()` reads what a product gave an element whether or not it moves it, for code that takes back what it wrote on an element it does not know. An owned name set on the host is reported once in a debug build (`report()`, citing `sentence` — the id of the component's spec sentence that states this rule, "WHERE the platform has ARIA attributes (the web)…", which every call names — with `instead`, what to write in its place), unless a Tanrei component wrote it: what a component writes on another element (`hostAria()`, a Field's `giveAttributes()`, a badge's or a tooltip's description, this directive on a member) runs inside `asComponent()`. On a member that moves the product's ARIA itself (a composed field's control, a Copy button's Button, a search's icon Button) the directive writes on the member's host as a product writes, and the member moves and exposes it. A composed field owns its name, its disabled state and what its control owns (`ownedNames()`) (`fieldDelegatesAria()`) | the names the class owns, after the class is written; on the element that carries the role, `${delegatedAria(this, { 'aria-label': this.label, … })}` — the component's own values (an id of its shadow root for a relationship; `null` for a relationship it keeps the product's out of), and no binding of a moved name beside it |
@@ -8990,27 +9022,39 @@ Parcel and esbuild define it for the browser by themselves, `"production"` in a 
 build tells the developer is guarded by the constant `DEBUG` (`src/primitives/debug.ts`) where it starts, never by a
 call, so that a production bundle leaves out the message with the code that makes it:
 
-- `if (DEBUG && <condition>) report(…)`, `if (DEBUG) report(…)`, `DEBUG ? <read> : ''` — `DEBUG` first. esbuild (the
-  bundler the budgets measure with) puts the constant of another module in place only after it has merged nested `if`s
-  into one `&&` chain and decided what code is used, so a guard in the middle of a chain (`if (a) { if (DEBUG && b) … }`
-  is `a && false && b`) keeps what follows it: write the guard into the outermost condition.
+- `if (DEBUG && <condition>) report(…)`, `if (DEBUG) report(…)`, `DEBUG ? <read> : ''`.
 - A missing word's report is `this.words.missing(key, DEBUG && { id, effect })`: the key is recorded for
   `missingWords()` in every build, the words of the report only in a debug one. A condition that records something
   (`this.words.lacks(…)`) is evaluated in every build, before the guard: `const lacks = … && this.words.lacks(…); if
   (DEBUG && lacks) report(…)`.
-- `report()` and `wordMissing()` check `DEBUG` again, for a call written without the guard; such a call still ships
-  its message.
+- Debug-only code that follows other work in a function is written inside `if (DEBUG) { … }`, never after an
+  `if (!DEBUG) return;`: esbuild counts what follows an early return as used (it learns that the return is taken only
+  after it has read the rest), so the call it makes keeps `report()` and all it uses.
+- `report()` and `wordMissing()` check `DEBUG` again, for a call written without the guard; such a call makes no report
+  in production, but ships its message and keeps `report()`, so every call of `report()` is guarded
+  (`test/debug-code.test.mjs` finds the function in no production bundle).
 
 How the constant reaches each build: `debug.ts` reads `process` in a try (the module a page loads without a bundler,
 and Node's), so there it is a value at run time — true where there is no `process`, so reports stay on, and
-`dist/tanrei.bundle.js` is built as a development bundle. The package's `browser` field maps it onto
-`debug.bundled.ts`, whose constant is the bare `process.env.NODE_ENV !== 'production'`: a bundler that builds for the
-browser takes that module and replaces it (a tool that reads the `browser` field and defines nothing would leave
-`process` unguarded there; esbuild, webpack, Vite and Parcel all define it). A bundler that does not read the `browser` field (Rollup without `@rollup/plugin-node-resolve`'s
-`browser: true`) keeps `debug.ts`: every report stays in the bundle, and in production makes none. What a production bundle still carries: a function or method that only reports (a `check()`, a message
-builder such as `unavailableMessage()`) — a bundler decides that it is used before it replaces the constant, so it stays
-though nothing calls it — and the code before a guard that only makes its message. `test/debug-code.test.mjs` bundles
-`@tanrei/web/all` both ways and looks for a sample of reports in each.
+`dist/tanrei.bundle.js` is built as a development bundle. A bundler cannot drop what that value guards in another
+module: esbuild (the bundler the budgets measure with) puts a constant imported from another module in place only after
+it has decided what code is used, so the guarded call folds away when it is printed while everything it uses stays —
+`report()`'s body, the lists a check compares with, the functions only a check calls (on average 0.4 kB gzip of each
+element's bundle, 4 kB of `@tanrei/web/all`, before the bundled forms). So a bundler that builds for the browser never
+reads `debug.ts`: beside every compiled module that imports `DEBUG`, and beside every element's module, the build
+writes its **bundled form**, `dist/bundled/<its path>` (`scripts/bundled-forms.js`) — the same module with the constant
+written in place as the bare `(process.env.NODE_ENV !== 'production')`, which the bundler replaces while it reads the
+module, so the dead code and all it alone uses are left out; its relative imports name the forms of the modules that
+have one, and it keeps its module's file name, so a product's bundler names a chunk of it as it names one of the
+module. The bundler takes the form by the package's `browser` field (a module
+another one imports: the field lists every form) and by the `browser` condition of `exports` (a module a product names:
+`./components/*`, `./link`, `./steps`, `./timeline`, `./previous-next-links`), and `sideEffects` names the form of each
+module it names. A tool that reads the `browser` field and defines nothing would leave `process` unguarded in a form;
+esbuild, webpack, Vite and Parcel all define it. A bundler that reads neither (Rollup without
+`@rollup/plugin-node-resolve`'s `browser: true`) keeps the modules as they are: every report stays in the bundle, and in
+production makes none. `test/debug-code.test.mjs` holds the package's fields to the forms, and bundles `@tanrei/web/all`
+and each element's module as a product names them: each production bundle must be, character for character, the bundle
+of the same modules with `DEBUG` written as `false` in each.
 
 ## Icons
 
@@ -9056,7 +9100,7 @@ and everything vertical are not. Which names mirror is a fact about the icon set
 | Where the glyph is | What mirrors it |
 |---|---|
 | a component's own glyph (search's back arrow) and a glyph in a component's icon slot (`<span slot="icon">arrow_forward</span>`, a `.tanrei-icon`) | the component: it reads the name and marks the element (`data-tanrei-mirrored`); its icon styles mirror the mark under `:dir(rtl)` |
-| a bare `<span class="tanrei-icon">arrow_back</span>` | the observer `@tanrei/web` installs when it loads — `import '@tanrei/web/icons'` is that script alone, for a page that uses `icons.css` without the components. The document's observer cannot see into a shadow root: in a shadow root of yours that holds an element drawn in the light DOM (an accordion, a tree view, a table…), the element tells when it is connected and disconnected (`TanreiLightElement`, `src/primitives/light-hosts.ts`) and the same script observes that root while one is there (`observeIconsWhereUsed()`), so a `.tanrei-icon` in its header or row mirrors as in the document. `observeIcons(root)` does the same for a shadow root of your own that holds none; its function lets go of the root, which is observed until every caller has let go |
+| a bare `<span class="tanrei-icon">arrow_back</span>` | the observer `@tanrei/web` installs when it loads — `import '@tanrei/web/icons'` is that script alone, for a page that uses `icons.css` without the components. The document's observer cannot see into a shadow root: in a shadow root of yours that holds an element of the package — drawn in the light DOM (an accordion, a tree view, a table…) or in a shadow root of its own (a button, a dialog…) — the element tells when it is connected and disconnected (`TanreiLightElement`, `TanreiElement`, `src/primitives/host-roots.ts`) and the same script observes that root while one is there (`observeIconsWhereUsed()`), so a `.tanrei-icon` in an accordion's header, a tree view's row, a button's label or a dialog's body mirrors as in the document. An element in the shadow root of another element of the package does not tell: what is there the package draws itself. `observeIcons(root)` does the same for a shadow root of your own that holds none; its function lets go of the root, which is observed until every caller has let go |
 | a page with no script at all | nothing reads the names: write `data-mirror="always"` yourself on each glyph that shows a direction |
 | an `<svg>`, an `<img>` or any element of yours in a slot | never mirrored for you — Tanrei cannot know what a picture shows. `data-mirror="always"` on it mirrors it |
 | a glyph a light-DOM stylesheet draws itself as generated content (a tree view's start chevron, a row's `::before`) | the element, on its own box: a pseudo-element can carry no mark, so `GeneratedGlyphMirror` asks the same question of the set — for the family the stylesheet draws it with, `sys.icon.family.unselected` — when the element is connected and when the system is switched, and the element writes its answer on itself (`data-tanrei-chevron-unmirrored` where the set does not mark `chevron_right`). Every set Tanrei ships marks it, so the stylesheet mirrors it where that mark is absent, before the element is defined too; under a product layer's own set it is drawn, and turned while open, as in left-to-right |
@@ -9242,9 +9286,12 @@ a moment later; load the stylesheet where the table should be drawn in the first
 
 A **column** is a `<th scope="col">` in the one `<thead>` row: `data-align="start | center | end"` and
 `data-wrap="false"` on it are the column's. The element writes the positions of such columns on itself
-(`data-columns-end="2 3"`, `-center`, `-nowrap`) and one rule per position, in a sheet it adds, places their cells —
-**no cell is written to**, so a table of several hundred rows costs what its header row costs. Without script (or to
-have the first frame right), write the same two attributes on each cell; a cell's own attribute always wins. A
+(`data-columns-end="2 3"`, `-center`, `-nowrap`) and one rule per position, which the stylesheet holds for the first
+16 positions, places their cells — **no cell is written to**, so a table of several hundred rows costs what its header
+row costs, and **no rule is added to the page**: a rule added from script has the browser build every rule of the page
+again (in WebKit about a quarter of a second on a long page, for each one). Only a table of more than 16 columns adds,
+once for the page, the rules of the positions beyond. Without script (or to have the first frame right), write the
+same attributes on the element yourself, or the same two on each cell; a cell's own attribute always wins. A
 Markdown renderer's `align="left | center | right"` is read too, left and right as start and end. A **row** is a
 `<tr>`, a footer row a `<tr>` in `<tfoot>`, a **cell** a `<td>` holding text, any element of yours, or nothing. A
 header row whose every cell is empty is not drawn. A row with more cells than the table has columns draws only as many
@@ -9521,12 +9568,14 @@ Good to know:
 - **A size taken from a container** (TBL-62) is drawn once the element is defined: it carries the size it draws as
   the custom state `size-<name>`, which the stylesheet matches beside the `size` attribute. Without script a table is
   drawn at the size it sets, or at `medium`. The table passes no size to what its cells hold.
-- **A size a design system adds** gets its rules from the element, falling back to `medium`'s tokens;
-  without script it is drawn as `medium`.
-- **The rules the element writes are in no cascade layer** — a column's alignment and wrapping by position, the cells
-  after the last column, an added size — so that they win over a copy of the stylesheet you load into a layer of
-  your own (a later layer wins whatever the rules are, and the copy says `text-align: start` of every cell). Unlayered
-  CSS of yours still wins by one class.
+- **A size a design system adds** is written by the element in its own style, as the size's private custom
+  properties read from that size's tokens, each falling back to `medium`'s; without script it is drawn as `medium`.
+- **The rules by column position are the stylesheet's own** — a column's alignment and wrapping, the cells after the
+  last column — the last rules of its layer, so they win over every other rule of the table that styles a cell, also
+  in a copy of the stylesheet you load into a layer of your own. The rules of the positions beyond the 16th, which the
+  element adds for a wider table, are in no cascade layer, so that they too win over such a copy (a later layer wins
+  whatever the rules are, and the copy says `text-align: start` of every cell). Unlayered CSS of yours still wins by
+  one class.
 - **What the element writes, it writes once, and every table of a page together.** Its attributes (`data-columns`,
   the positions, the name) are written when it is defined and when its table changes, and the layout is read once for
   all the tables that wrote in that task, then `role`, `tabindex` and the edge lines are written for all of them. A
@@ -9708,7 +9757,8 @@ Good to know:
 - **A browser without style container queries** draws the separation the tokens name when the element reads the
   figure (`data-separation` on the `<figure>`); the attribute is exact everywhere.
 - **A variant a design system adds** gets its fill from the element (`comp.figure.<variant>.container.color`),
-  with the outlined look's edge; without script it is drawn as `outlined`.
+  with the outlined look's edge, written in the element's own style — and the ground a pattern is drawn on in the
+  stage's — never as a rule added to the page; without script it is drawn as `outlined`.
 - **In prose** the element is an island: prose spaces it as a block at its full width, and keeps its caption — and a
   bare `<figure>`'s — to the measure (PRS-18).
 - Corner smoothing follows `sys.shape.corner-smoothing` through the shared rule; the stage's focus ring takes the
@@ -9769,7 +9819,7 @@ How it is built, and what follows from it:
 - **A heading in a summary** keeps its role and its level in the document. What a screen reader does with a heading inside a button differs; see the docs page.
 - **A label of bare text takes the layout direction.** A stylesheet cannot give a text node a direction of its own: wrap a label that may be written in the other direction in a `<span>`.
 - **A size taken from a container** (ACC-37) is drawn once the element is defined: it carries the size it draws as the custom state `size-<name>`, which the stylesheet matches beside the `size` attribute. Without script an accordion is drawn at the size it sets, or at medium.
-- **A size or a variant a design system adds** gets its rules from the element, read from that value's tokens with the default's as fallbacks.
+- **A size or a variant a design system adds** is written by the element in its own style, as the value's private custom properties read from that value's tokens with the default's as fallbacks, and taken off again for a value of the core — never as a rule added to the page, which would have the browser build every rule of the page again.
 - **Without `::details-content`** an item opens and closes at once, inset by the item's own padding.
 
 ## `<tanrei-table-of-contents>` (`table-of-contents.css`)
@@ -9830,7 +9880,7 @@ How it is built, and what follows from it:
 - **The compact form's height** is its layout's: give the element a `max-block-size` (or hold it in a flex or grid track) and the list scrolls inside while the row stays.
 - **`select` and focus in the compact form.** The list closes after the browser has taken the navigation, and nothing is focused: the next Tab continues from the chosen heading, as after any link to a place on the page.
 - **A size taken from a container** (TOC-42) is drawn once the element is defined: it carries the size it draws as the custom state `size-<name>`, which table-of-contents.css matches beside the `size` attribute.
-- **A size a design system adds** gets its rules from the element, read from that size's tokens with the default's as fallbacks.
+- **A size a design system adds** is written by the element in its own style, as the size's private custom properties read from that size's tokens with the default's as fallbacks, and taken off again for a size of the core — never as a rule added to the page.
 - **Inside a shadow root** the element adds the stylesheet to that root. Targets are looked up in the document.
 
 ## `<tanrei-app-shell>` (`app-shell.css`)
@@ -9994,6 +10044,14 @@ Good to know:
   element's content width (`--_aps-window`, which the element measures with the resize observer it already runs) —
   less the main region's least width (its start inset, a touch target, its end inset) and, in an expanded window, the
   aside's width (`aside.width`, or a side sheet's as the element measures it in every frame it slides, `--_aps-aside`).
+  Both are written on the navigation region, the one box that reads them, so that a window resized or a sheet that
+  slides restyles that region and not the page; the window's width only where it differs from `100vw`, so that a
+  window without a scrollbar that takes room is written nothing. Every write the frame makes — these, the footer's
+  height on itself and the four lengths on the root (APS-17) — goes through `setTokens()`'s write (`writeCounted()`),
+  which changes the number of the element's custom properties with it: an element below the root or the frame holds
+  the whole token set, and a write that left the number as it was had WebKit compare it value by value for every
+  element (see "A single token set on the root from script is slow in WebKit": the window's top inset written alone on
+  a documentation page held WebKit for 30 s, its bottom inset 110 s).
   A navigation drawer reads it as the room its parent gives it (NVD-97). Not `100vw`: that counts a scrollbar that
   takes room in the window (a classic one, or the gutter `scrollbar-gutter: stable` keeps) as the row's, and the main
   region got that much less than its least width. The root, not the frame itself: in a box as wide as its content
@@ -10069,7 +10127,9 @@ Good to know:
 - **No tracking in scripts a tracked word falls apart in** (PGH-4): the title and the eyebrow take `letter-spacing: 0`
   under `:lang()` of Japanese, Chinese, Korean, Arabic, Persian, Urdu, Hindi and the like — set `lang`.
 - **An empty head** (no element child) is `display: none`; one built by script appears when its parts are written.
-- **A size a design system adds** gets its rules from the element, falling back to `medium`'s tokens.
+- **A size a design system adds** is written by the element in its own style, as the size's private custom properties
+  read from its tokens, each falling back to `medium`'s, and taken off again for a size of the core — never as a rule
+  added to the page.
 - **In prose** the element is an island (PRS-16): prose's heading and paragraph rules do not reach its `h1` and `p`.
 - `text-wrap: balance`: Chromium 114, Firefox 121, Safari 17.5 (lines break as usual before). Container queries:
   Chromium 105, Firefox 110, Safari 16.
@@ -10443,7 +10503,7 @@ the whole hierarchy as the nested list it is, every level shown and no chevron d
 | `selection` | `none` \| `single` \| `multiple` | `none` | whether items are chosen |
 | `value` | text \| `null` | `null` | the chosen item's `data-value` (single); set by the tree at a choice, with `change` |
 | `values` | a JSON array (attribute), `string[]` (property) | `[]` | the chosen items' values (multiple) |
-| `size` | `small` \| `medium` (a design system may add values) | the size its nearest container sets, else `medium` | 48 rows with the body text, or 36 rows (the minimum target) with the small one; without script a tree is drawn at the size it sets, or at medium |
+| `size` | `small` \| `medium` (a design system may add values) | the size its nearest container sets, else `medium` | 48 rows with the body text, or 36 rows (the minimum target) with the small one; without script a tree is drawn at the size it sets, or at medium; a size a design system adds is written by the element in its own style, as the size's private custom properties (never a rule added to the page) |
 | `guides` | boolean | off | a hairline down from each open parent beside the rows it holds |
 | `loading-label` / `loadingLabel` | text | `''` | the words of a loading row |
 
@@ -10539,7 +10599,7 @@ at the element's name or at the class. The element carries the same text and add
 | `decorative` | the `decorative` attribute. |
 | `showDelay` | the `show-delay` attribute, in milliseconds. `show-delay="0"` is read by the stylesheet; any other number is the element's (before it is defined the token's delay runs, and what is left of the number is counted on from there). |
 | a placeholder's `shape` | `data-shape="text"` (the default, and what a missing or unknown value draws), `block` or `circle`. |
-| `lines` | `data-lines`. The stylesheet reads 1 to 24; the element writes the rule of any other value (more lines, or a value that is not a whole number of at least 1). |
+| `lines` | `data-lines`. The stylesheet reads 1 to 24; for any other value (more lines, or a value that is not a whole number of at least 1) the element writes the lines in the placeholder's own style (`--_skl-lines`, and past 24 the list of shadows, `--_skl-shadows`) — never a rule added to the page, which would have the browser build every rule of the page again. |
 | `inlineSize`, `blockSize` | the CSS properties `inline-size` and `block-size`, in the element's `style` or by a rule of yours: a number of the spec is that many CSS pixels; any other length, a percentage, a share of a row or an `aspect-ratio` is a size your layout gives. |
 
 **The box (SKL-1, SKL-6).** The skeleton is a plain block with no padding, edge or fill: what stands in it is laid out
@@ -10653,10 +10713,11 @@ text, with no white space between them** (a space there is drawn, and widens the
 **The stylesheet alone** draws the whole look and every state, including the press: `:active` is the overlay, held for
 `sys.motion.duration.press-hold`. **The script** — `@tanrei/web` loads it; `@tanrei/web/link` is the script alone;
 `observeLinks(root)` for a shadow root of your own — adds, through listeners on the document, what a stylesheet
-cannot. The document's listeners cannot see into a shadow root: in a shadow root of yours that holds an element drawn
-in the light DOM (an app shell, whose skip link is a `.tanrei-link`; a table, an accordion…), the element tells when it
-is connected and disconnected (`TanreiLightElement`, `src/primitives/light-hosts.ts`) and the same script observes that
-root while one is there, so a link in it is read as in the document. `observeLinks(root)` does the same for a shadow
+cannot. The document's listeners cannot see into a shadow root: in a shadow root of yours that holds an element of
+the package — drawn in the light DOM (an app shell, whose skip link is a `.tanrei-link`; a table, an accordion…) or in
+a shadow root of its own (a dialog, whose body is yours) — the element tells when it is connected and disconnected
+(`TanreiLightElement`, `TanreiElement`, `src/primitives/host-roots.ts`) and the same script observes that root while
+one is there, so a link in it is read as in the document. `observeLinks(root)` does the same for a shadow
 root of yours that holds none; its function lets go of the root, which is observed until every caller has let go. What
 it adds: the shared press primitive (`data-pressed`: overlay, ripple, dim, none — on pointer down and Enter, never
 Space), `noopener` on a link that opens a new context, the refusals of LNK-21 (the address is taken off the anchor, so
@@ -11131,10 +11192,14 @@ Events: `copied` (`detail.text`) and `copyfailed` (`detail.reason`). Parts: `con
   - *Roles* are the values of the token axis `comp.code-block.syntax`: `SYNTAX_ROLES` in `code-block.light.ts` is
     held to the roles `src/generated/tokens.css` names by the build (it refuses to write `code.css` while they
     differ), and each is one rule from `--tanrei-comp-code-block-syntax-color-<role>` and `…-emphasis-<role>`. A role
-    a design system **adds** to the axis is recognized by its color token in the cascade and gets the
-    same rule in the adopted sheet the first time a run names it; a role no token carries is drawn plain and
-    reported (COD-19). Where constructed stylesheets are missing, an added role needs its rule in the product's own
-    stylesheet.
+    a design system **adds** to the axis has no rule of its own: each run of it carries its color and its weight in
+    its own style (`--_code-block-run-color: var(--tanrei-comp-code-block-syntax-color-<role>)` and
+    `--_code-block-run-weight`, the code's weight plus `…-emphasis-<role>`), written by the element on the runs it
+    writes and on the runs the document gives, and taken off a run that names a role of the core again; one rule of
+    the light-DOM rules (`code.css` and the adopted sheet alike) reads them — never a rule added to the page, which
+    would have the browser build every rule of the page again, and which a page that loads `code.css` (whose block
+    adopts no sheet) would never see. A role no token carries is drawn plain, and reported in a debug build (COD-19).
+    Without script a run of an added role is drawn plain.
   - *The seam.* `TanreiCodeBlock.highlighter` is undefined by default (Tanrei's module). A function
     `(code, language, signal) => runs | null | Promise<…>` set there is asked instead and the module is never
     loaded; `null` turns every block's own highlighting off. Set it in the task that defines the element. `signal`
@@ -11635,7 +11700,15 @@ registers the icon faces the mounted system names, so fixtures whose content is 
 text. A page that draws a glyph without asking is given the faces all the same, and `mountFixtures` returns only when
 every glyph on the page, in every shadow tree, is one glyph of a face the page loaded (`glyphsDrawn`): never its name in
 a fallback face, nor a copy of the font installed on the machine — the Linux recorder has none. A glyph that stays its
-name (a name the icon set does not have) fails the mount, naming it. Baselines: `snapshots/`; record with
+name (a name the icon set does not have) fails the mount, naming it. The icon faces are cut down to the glyphs the
+tests draw (`testGlyphs()`: `src/generated/glyphs.json`, every spec fixture as staged, the forms `packages/tools/src/glyphs.js`
+reads in the tests' own sources), what the document's markup writes, every string the running test's file spells
+outside its comments, titles and expected values (`fileGlyphs()`: a name it writes in script after the mount), and
+whatever the mounted page draws in an icon family (a component's own glyph, a name in another case — `Reply` draws
+`reply`), with every axis kept whole, so they draw as the full file does, to the pixel, and a page embeds under 300 KB
+of fonts instead of 5.4 MB (`src/icon-cut.test.ts`). A glyph written after the mount under a name none of these holds
+— one a test builds in script — fails the test, naming it (`watchGlyphs()`): it is never drawn as its letters
+unnoticed. Baselines: `snapshots/`; record with
 `TANREI_SNAPSHOT_REASON="…" pnpm --filter @tanrei/web test:update` and look at the images. They are recorded and
 verified on Linux, in Microsoft's Playwright image pinned to the lockfile's Playwright (CI's `web` job): an image
 recorded on macOS does not match, so record with the **Record baselines** workflow, or in that image

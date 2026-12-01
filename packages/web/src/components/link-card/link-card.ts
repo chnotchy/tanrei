@@ -2,7 +2,7 @@ import type { PropertyDeclarations, PropertyValues } from 'lit';
 import { type TanreiLinkCardNode, displayHost, hostNodes, isExternal, pictureAddress, plainText, repeatsHost } from '../../links/index.js';
 import { AvailabilityController, LINK_KEYS, PressController, SETTLING, linkRel, motionReduced, readDestination, readTarget, report, syncFocusStyle, watchWords, wordFor } from '../../primitives/index.js';
 import type { TanreiLinkCardVariantRegistry } from '../../registry.js';
-import { adopt, adoptUnlessDrawn } from '../../primitives/sheets.js';
+import { adoptUnlessDrawn, writeValues } from '../../primitives/sheets.js';
 import { TanreiLightElement } from '../../primitives/element.js';
 import { DEBUG } from '../../primitives/debug.js';
 
@@ -25,7 +25,6 @@ const LINK_CARD_CSS: string = (() => {
   }
 })();
 
-const TAG = 'tanrei-link-card';
 const PREFIX = '--tanrei-comp-link-card';
 const CORE_VARIANTS: readonly string[] = ['outlined', 'filled'];
 const DEFAULT_VARIANT = 'outlined';
@@ -59,6 +58,11 @@ const MOVING_PARTS = ':scope > [data-part="body"] > :is([data-part="title"], [da
 const ARRIVING = 'data-tanrei-arriving';
 /** LKC-13: while the picture's box folds away or opens again, link-card.css draws its room in the fill and clips. */
 const FOLDING = 'data-tanrei-folding';
+/**
+ * LKC-37: on the product's own media picture, once the card has drawn it (its fade begun, or drawn at once), at the
+ * address it has; the file item's mark of a picture it has drawn. The stylesheet does not read it: it draws nothing.
+ */
+const DRAWN = 'data-drawn';
 /** LKC-13: the height of the text's box while the box above it moves (a length the element measured, not a design value). */
 const TEXT_BLOCK = '--_lc-text-block';
 
@@ -70,7 +74,6 @@ interface DrawnBox {
   height: number;
 }
 
-type Root = Document | ShadowRoot;
 
 const sheets = new Map<string, CSSStyleSheet>();
 /** A stylesheet of the page, made once and shared by every root that needs it. */
@@ -90,11 +93,12 @@ function sheet(id: string, text: () => string): CSSStyleSheet | null {
 }
 
 /**
- * LKC-27: a look a design system added — each paint from that look's tokens, falling back to the default's.
- * In no cascade layer, so that it also wins over a copy of link-card.css a page loads into a layer of its own.
+ * LKC-27: what a look a design system added draws — each paint from that look's tokens, falling back to the default's.
+ * Written in the element's own style (`writeValues`), never as a rule added to the page: a rule added to the page has
+ * the engine build every rule of the page again.
  */
-const variantRules = (variant: string) =>
-  `:where(${TAG}[variant='${variant}']) { ${STATES.flatMap((state) => PAINTS.map((paint) => `--_lc-${state}${paint}: var(${PREFIX}-${variant}-${state}${paint}-color, var(${PREFIX}-${DEFAULT_VARIANT}-${state}${paint}-color));`)).join(' ')} }`;
+const variantValues = (variant: string): [`--${string}`, string][] =>
+  STATES.flatMap((state) => PAINTS.map((paint): [`--${string}`, string] => [`--_lc-${state}${paint}`, `var(${PREFIX}-${variant}-${state}${paint}-color, var(${PREFIX}-${DEFAULT_VARIANT}-${state}${paint}-color))`]));
 
 /** Writes an attribute only when it differs: what is written here is observed, and must settle. */
 function mark(element: Element, name: string, value: string | null) {
@@ -155,8 +159,9 @@ let cards = 0;
  * `@tanrei/web/link-card.css` draws all of it before and without this script, so a page of link cards does not move
  * when the script arrives (LKC-36). The script adds what a document cannot hold: the host computed anew from `href`
  * (one written in the document that differs is replaced, and reported), the title as the link's name and the other
- * parts as its description, `data-external` where the page was not marked, a picture that fails taken away, the
- * shared press primitive, and the debug reports.
+ * parts as its description, `data-external` where the page was not marked, a picture that fails taken away,
+ * `data-drawn` on the media `<img>` once it has drawn that picture (LKC-37), the shared press primitive, and the debug
+ * reports.
  *
  * **A card the element builds.** A `<tanrei-link-card>` that holds no anchor is given one from its attributes —
  * `href`, `headline`, `description`, `image`, `image-alt`, `site-name`, `site-icon`, `target`, `target-label`,
@@ -234,6 +239,8 @@ export class TanreiLinkCard extends TanreiLightElement {
   private readonly given = new Set<string>();
   private wroteExternal: string | null = null;
   private wroteTarget = false;
+  /** LKC-27: the names written in the element's style for a look a design system added (`readVariant`). */
+  private variantWritten: string[] = [];
   /** The words part and the host part this element wrote: what the document holds otherwise is the product's. */
   private ownWords: string | null = null;
   private productWords = '';
@@ -247,6 +254,10 @@ export class TanreiLinkCard extends TanreiLightElement {
    */
   private readonly seen = new WeakSet<HTMLImageElement>();
   private readonly held = new WeakSet<HTMLImageElement>();
+  /** LKC-37: the media picture marked drawn, and the address it was drawn from. */
+  private drawn: { picture: HTMLImageElement; src: string } | null = null;
+  /** LKC-37: the card is read as it comes back into the page, where it could hear no picture's `load`. */
+  private returning = false;
   /** LKC-13: the fade of a picture that has arrived, while it runs. */
   private arrival: Animation | null = null;
   /** LKC-13: the motion of the picture's box folding away (no picture) or opening again (the new one), while it runs. */
@@ -273,12 +284,21 @@ export class TanreiLinkCard extends TanreiLightElement {
 
   override connectedCallback() {
     super.connectedCallback();
-    adoptUnlessDrawn(this, sheet('link-card', () => LINK_CARD_CSS), '--_lc-container');
+    // The mark is a name link-card.css sets on every card and the element never writes: a look a design system added
+    // is written in the element's own style (`readVariant`), which would answer for a root without the rules.
+    adoptUnlessDrawn(this, sheet('link-card', () => LINK_CARD_CSS), '--_lc-media-fill');
     this.mutations?.observe(this, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['href', 'target', 'src', 'data-external'] });
     for (const [type, listener] of this.listeners) this.addEventListener(type, listener, true);
     linkSettings().reread?.add(this.reread);
     this.unwatchWords = watchWords(this.reread);
-    if (this.hasUpdated) this.read();
+    if (this.hasUpdated) {
+      this.returning = true;
+      try {
+        this.read();
+      } finally {
+        this.returning = false;
+      }
+    }
   }
 
   override disconnectedCallback() {
@@ -329,14 +349,16 @@ export class TanreiLinkCard extends TanreiLightElement {
   }
 
   /**
-   * LKC-27: a look the core does not have was added by a design system — its rule is added to the root, falling back
-   * to the default's tokens — or is unknown to the active one, which a debug build says.
+   * LKC-27: a look the core does not have was added by a design system — what it draws is written in the element's
+   * style, falling back to the default's tokens, and taken off again for a look of the core — or is unknown to the
+   * active one, which a debug build says.
    */
   private readVariant() {
     const variant = String(this.variant ?? '');
-    if (CORE_VARIANTS.includes(variant)) return;
     const known = KEY.test(variant);
-    if (known) adopt(this.getRootNode() as Root, sheet(`variant:${variant}`, () => variantRules(variant)));
+    const added = known && !CORE_VARIANTS.includes(variant);
+    if (added || this.variantWritten.length) this.variantWritten = writeValues(this, this.variantWritten, added ? variantValues(variant) : []);
+    if (CORE_VARIANTS.includes(variant)) return;
     if (DEBUG && (!known || getComputedStyle(this).getPropertyValue(`${PREFIX}-${variant}-container-color`).trim() === '')) {
       report(this, 'LKC-27', `variant "${variant}" is not a value of the active design system; it is drawn as "${DEFAULT_VARIANT}"`);
     }
@@ -523,6 +545,7 @@ export class TanreiLinkCard extends TanreiLightElement {
       // Not a link and not drawn as a card: the title as text. It asks for nothing, so its pictures are taken away.
       this.endArrival();
       this.endSizing();
+      this.undraw();
       for (const picture of anchor.querySelectorAll('img[data-part="media"], img[data-part="site-icon"]')) picture.remove();
       for (const attribute of ['aria-labelledby', 'aria-describedby', 'target', 'rel']) if (this.given.delete(attribute) || attribute === 'target') mark(anchor, attribute, null);
       if (this.wroteExternal !== null) mark(anchor, 'data-external', null);
@@ -645,7 +668,12 @@ export class TanreiLinkCard extends TanreiLightElement {
     }
 
     // LKC-10, LKC-11, LKC-13, LKC-14: the pictures — decoration, asked for as pictures, without the page's address.
-    const media = this.readPicture(anchor.querySelector<HTMLImageElement>(':scope > img[data-part="media"]'), 'image', 'LKC-13');
+    const found = anchor.querySelector<HTMLImageElement>(':scope > img[data-part="media"]');
+    // LKC-37: the mark stands only on the media picture drawn, at the address it was drawn from: a picture taken out of
+    // the anchor, or given another address, is no longer the one drawn, and a mark the card did not write is taken off.
+    if (this.drawn && (this.drawn.picture !== found || this.drawn.src !== (found?.getAttribute('src') ?? ''))) this.undraw();
+    if (found && this.drawn?.picture !== found) mark(found, DRAWN, null);
+    const media = this.readPicture(found, 'image', 'LKC-13');
     this.readPicture(site?.querySelector<HTMLImageElement>(':scope > img[data-part="site-icon"]') ?? null, 'siteIcon', 'LKC-10');
     // Removing a failed icon may have emptied the site line.
     if (site && !site.firstElementChild) {
@@ -719,10 +747,15 @@ export class TanreiLinkCard extends TanreiLightElement {
       this.failed(picture, prop, failure);
       return null;
     }
-    // LKC-13: a media picture whole when the card first sees it was already held by the browser: it is drawn at once.
-    if (prop === 'image' && !this.seen.has(picture)) {
+    // LKC-13: a media picture whole when the card first sees it was already held by the browser: it is drawn at once,
+    // and so is one that arrived while the card was out of the page, where it could not hear its `load`. LKC-37: either
+    // is marked drawn as it is drawn.
+    if (prop === 'image' && (!this.seen.has(picture) || this.returning)) {
       this.seen.add(picture);
-      if (picture.complete && picture.naturalWidth > 0) this.held.add(picture);
+      if (picture.complete && picture.naturalWidth > 0 && this.drawn?.picture !== picture) {
+        this.held.add(picture);
+        this.draw(picture);
+      }
     }
     return picture;
   }
@@ -738,6 +771,8 @@ export class TanreiLinkCard extends TanreiLightElement {
     const drawn = prop === 'image' && anchor && picture.parentElement === anchor ? this.drawnBox(anchor, picture) : null;
     if (picture === this.sizing?.picture) this.sizing.picture = null;
     if (prop === 'image') this.endArrival();
+    // LKC-37: a picture that cannot be loaded is no picture drawn.
+    if (picture === this.drawn?.picture) this.undraw();
     picture.remove();
     if (anchor && drawn) this.resize(anchor, drawn, null);
     if (DEBUG) report(this, behavior, `its ${prop} "${src.length > 96 ? `${src.slice(0, 96)}…` : src}" cannot be loaded or decoded: the card is drawn without it`);
@@ -863,6 +898,20 @@ export class TanreiLinkCard extends TanreiLightElement {
     motion.finished.then(done, done);
   }
 
+  /** LKC-37: the media picture is drawn, at the address it now has. */
+  private draw(picture: HTMLImageElement) {
+    if (this.drawn && this.drawn.picture !== picture) this.undraw();
+    this.drawn = { picture: picture, src: picture.getAttribute('src') ?? '' };
+    mark(picture, DRAWN, '');
+  }
+
+  /** LKC-37: no picture is marked drawn. */
+  private undraw() {
+    const drawn = this.drawn;
+    this.drawn = null;
+    if (drawn) mark(drawn.picture, DRAWN, null);
+  }
+
   /** LKC-13: the picture whole, and nothing drawn beneath it. */
   private endArrival() {
     const motion = this.arrival;
@@ -886,7 +935,10 @@ export class TanreiLinkCard extends TanreiLightElement {
     // LKC-13: read first — a picture the card first sees whole, as it loads, is one it cannot tell from a picture the
     // browser held, and is drawn at once.
     this.read();
-    if (event.type === 'load' && part === 'media') this.arrive(picture);
+    if (event.type !== 'load' || part !== 'media' || picture.parentElement !== this.anchor()) return;
+    this.arrive(picture);
+    // LKC-37: marked once its fade has begun, or it is drawn at once — never before what its arrival starts.
+    this.draw(picture);
   };
 
   private readonly release = (event?: Event) => {

@@ -2,7 +2,8 @@
  * Choices of kind. The value of `--tanrei-sys-behavior-*` is the choice's NAME, inherited into the shadow
  * tree from whatever ancestor carries the active system — so a style container query reads it with no script, follows
  * a runtime switch of `data-tanrei-system`, and never leaks between two systems on one page. Script reads it with
- * `choice()` at the moment of the interaction, never cached.
+ * `choice()` at the moment of the interaction, never cached — but for a press, whose answer is kept for its scope while
+ * nothing that could change it has changed, and read again before the press's first frame (src/primitives/press-answer.ts).
  */
 export const BEHAVIOR = '--tanrei-sys-behavior';
 

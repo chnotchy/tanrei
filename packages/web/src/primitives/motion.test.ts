@@ -23,6 +23,8 @@ import { type Frames, type Probe, expectAnchored, expectAnimated, expectFirstFra
 import { resolveToken, rootTokens } from '../../test/harness.js';
 import { EVERY_ANIMATION } from '../../test/motions.js';
 import { holdClock } from '../../test/page-clock.js';
+import { rewrite } from '../../test/frame-asked.js';
+import { restyle } from '../../test/restyle.js';
 
 const pkg = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file: string) => fs.readFileSync(path.join(pkg, file), 'utf8');
@@ -180,6 +182,10 @@ customElements.define('x-settle', class extends Late {
 });
 customElements.define('x-unsettled', class extends Late {
   static styles = [late];
+});
+customElements.define('x-settle-focus', class extends Late {
+  static styles = [late, css\`:host(:focus) .mark { background: rgb(0, 0, 255); }\`, settleStyles];
+  settle = new Settle(this);
 });
 `;
 
@@ -901,6 +907,175 @@ test.describe('Settle', () => {
     await expect(host.locator('.mark')).toHaveCSS('background-color', 'rgb(255, 0, 0)');
   });
 
+  test('MOT-3: a host connected where the page draws nothing — display: none on an ancestor or on itself, a closed details, a host of display: contents in a hidden container — is let go with the others, carrying nothing while it is not drawn, settles again from the first frame it is drawn in until two frames after it, and what it writes in that frame starts no transition', async ({ page }) => {
+    await open(page, '<div id="stage"></div>');
+    await painted(page);
+    const cases = {
+      'hidden ancestor': { markup: '<div id="hide" style="display: none"><x-settle></x-settle></div>', show: 'ancestor' },
+      'hidden itself': { markup: '<div id="hide"><x-settle style="display: none"></x-settle></div>', show: 'host' },
+      'closed details': { markup: '<details id="hide"><summary>s</summary><x-settle></x-settle></details>', show: 'details' },
+      'display: contents in a hidden container': { markup: '<div id="hide" style="display: none"><x-settle style="display: contents"></x-settle></div>', show: 'ancestor' },
+    } as const;
+    for (const [name, { markup, show }] of Object.entries(cases)) {
+      const seen = await page.locator('#stage').evaluate(
+        async (stage, { markup, show }) => {
+          const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          stage.innerHTML = markup;
+          const el = stage.querySelector('x-settle') as HTMLElement & { updateComplete: Promise<unknown>; runs: string[] };
+          await el.updateComplete;
+          // Far longer than settling from the first update lasts.
+          for (let i = 0; i < 6; i++) await nextFrame();
+          const whileHidden = el.hasAttribute('data-tanrei-settling');
+          const mark = el.shadowRoot!.querySelector('.mark')!;
+          // What the element measures as it is first drawn is written there: a resize observer's first report of a
+          // box it has, as a component's own would be.
+          let written = false;
+          const watch = new ResizeObserver(() => {
+            if (written || mark.getBoundingClientRect().height === 0) return;
+            written = true;
+            mark.removeAttribute('data-on');
+          });
+          watch.observe(mark);
+          // Shown in a task of its own, as a product shows a panel (a click's), not in the frame callback the wait
+          // above ended in: that frame would be the first drawn, before any callback asked for below.
+          await new Promise<void>((resolve) => setTimeout(resolve));
+          const hide = stage.querySelector('#hide') as HTMLElement;
+          if (show === 'ancestor') hide.style.removeProperty('display');
+          else if (show === 'host') el.style.removeProperty('display');
+          else (hide as HTMLDetailsElement).open = true;
+          // In each of the next four frames, whether it settles as the frame is drawn: read by a resize observer, which
+          // is told after every frame callback of the frame (where settling ends), of a probe the frame callback resizes.
+          const drawn: boolean[] = [];
+          const probe = document.body.appendChild(document.createElement('div'));
+          // At no width until the first frame resizes it: the observer's first report, of the probe as it is, reads nothing.
+          probe.style.width = '0px';
+          const reader = new ResizeObserver(() => {
+            if (probe.offsetWidth > 0) drawn.push(el.hasAttribute('data-tanrei-settling'));
+          });
+          reader.observe(probe);
+          for (let i = 1; i <= 4; i++) {
+            requestAnimationFrame(() => (probe.style.width = `${i}px`));
+            await nextFrame();
+          }
+          await nextFrame();
+          reader.disconnect();
+          probe.remove();
+          watch.disconnect();
+          return { whileHidden, written, drawn, runs: [...el.runs], color: getComputedStyle(mark).backgroundColor };
+        },
+        { markup, show },
+      );
+      expect(seen.whileHidden, `${name}: not settling while not drawn`).toBe(false);
+      expect(seen.written, `${name}: the state was written as it was first drawn`).toBe(true);
+      // The frame it is first drawn in settles, and the next (where what it measured there is written); the third is
+      // drawn without it.
+      expect(seen.drawn, `${name}: settling, frame by frame from the first frame drawn`).toEqual([true, true, false, false]);
+      expect(seen.runs, `${name}: no transition started`).toEqual([]);
+      expect(seen.color, name).toBe('rgb(255, 0, 0)');
+    }
+    // Settled, a change moves again.
+    const host = page.locator('x-settle');
+    await rewrite(host, (el) => el.shadowRoot!.querySelector('.mark')!.setAttribute('data-on', ''));
+    await expect.poll(() => runs(host)).toEqual(['mark:background-color']);
+  });
+
+  test('MOT-3, MOT-1, MOT-2: a host connected where the page draws nothing is not held again as it is first drawn where a transition already runs in it then, begun by what showed it — the focus or a state a surface that opens gives it — and that transition plays on, not cut; one beside it in which nothing moves is held', async ({ page }) => {
+    await open(page, '<div id="stage"><div id="hide" style="display: none"><x-settle-focus id="focused" tabindex="0"></x-settle-focus><x-settle-focus id="given"></x-settle-focus><x-settle-focus id="still"></x-settle-focus></div></div>');
+    await painted(page);
+    const seen = await page.locator('#stage').evaluate(async (stage) => {
+      const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      type Kept = HTMLElement & { updateComplete: Promise<unknown>; runs: string[] };
+      const hosts = Object.fromEntries(['focused', 'given', 'still'].map((id) => [id, stage.querySelector(`#${id}`) as Kept]));
+      await Promise.all(Object.values(hosts).map((host) => host.updateComplete));
+      // Far longer than settling from the first update lasts.
+      for (let i = 0; i < 6; i++) await nextFrame();
+      const whileHidden = Object.values(hosts).some((host) => host.hasAttribute('data-tanrei-settling'));
+      const cancelled: string[] = [];
+      for (const [id, host] of Object.entries(hosts)) {
+        host.runs.length = 0;
+        host.shadowRoot!.addEventListener('transitioncancel', (event) => cancelled.push(`${id} ${(event.target as Element).classList[0]}:${(event as TransitionEvent).propertyName}`));
+      }
+      const mark = (id: string) => hosts[id]!.shadowRoot!.querySelector('.mark')!;
+      await new Promise<void>((resolve) => setTimeout(resolve));
+      // Shown and styled, then given focus and a state in the same task, as a surface that opens places itself, moves
+      // focus and gives its controls their states.
+      (stage.querySelector('#hide') as HTMLElement).style.removeProperty('display');
+      void document.documentElement.offsetWidth;
+      hosts.focused!.focus();
+      mark('given').removeAttribute('data-on');
+      // In the frame after the first one drawn, where they are told they are drawn.
+      await nextFrame();
+      await nextFrame();
+      const settling = Object.fromEntries(Object.entries(hosts).map(([id, host]) => [id, host.hasAttribute('data-tanrei-settling')]));
+      for (let i = 0; i < 3; i++) await nextFrame();
+      const moving = Object.fromEntries(Object.keys(hosts).map((id) => [id, mark(id).getAnimations().map((animation) => `${(animation as CSSTransition).transitionProperty}:${animation.playState}`)]));
+      const runs = Object.fromEntries(Object.entries(hosts).map(([id, host]) => [id, [...host.runs]]));
+      return { whileHidden, settling, runs, cancelled, moving };
+    });
+    expect(seen.whileHidden, 'not settling while not drawn').toBe(false);
+    expect(seen.settling, 'a host the showing moves is not held as it is first drawn; one in which nothing moves is').toEqual({ focused: false, given: false, still: true });
+    expect(seen.runs, 'the focused colors and the state given move; nothing moves in the other').toEqual({ focused: ['mark:background-color'], given: ['mark:background-color'], still: [] });
+    expect(seen.cancelled, 'nothing the showing began is cut').toEqual([]);
+    expect(seen.moving, 'still moving five frames on').toEqual({ focused: ['background-color:running'], given: ['background-color:running'], still: [] });
+  });
+
+  test('MOT-3: a host hidden itself in a container that is shown first is let go again undrawn, and settles from the first frame it is drawn in itself — however many containers it waits behind', async ({ page }) => {
+    await open(page, '<div id="stage"><div id="outer" style="display: none"><div id="inner" style="display: none"><x-settle id="s" style="display: none"></x-settle></div></div></div>');
+    await painted(page);
+    const seen = await page.locator('#stage').evaluate(async (stage) => {
+      const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const el = stage.querySelector('x-settle') as HTMLElement & { updateComplete: Promise<unknown>; runs: string[] };
+      await el.updateComplete;
+      const settlingAfter = async () => {
+        // Far longer than settling lasts.
+        for (let i = 0; i < 6; i++) await nextFrame();
+        return el.hasAttribute('data-tanrei-settling');
+      };
+      const waits = [await settlingAfter()];
+      // Each shown in a task of its own, the host last; what the host writes as it is drawn, written in that frame.
+      for (const shown of ['#outer', '#inner']) {
+        await new Promise<void>((resolve) => setTimeout(resolve));
+        (stage.querySelector(shown) as HTMLElement).style.removeProperty('display');
+        waits.push(await settlingAfter());
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve));
+      el.style.removeProperty('display');
+      let held = false;
+      const mark = el.shadowRoot!.querySelector('.mark')!;
+      const watch = new ResizeObserver(() => {
+        if (held || mark.getBoundingClientRect().height === 0) return;
+        held = el.hasAttribute('data-tanrei-settling');
+        mark.removeAttribute('data-on');
+      });
+      watch.observe(mark);
+      const settled = await settlingAfter();
+      watch.disconnect();
+      return { waits, held, settled, runs: [...el.runs], color: getComputedStyle(mark).backgroundColor };
+    });
+    expect(seen.waits, 'not settling while it is not drawn, a container shown or not').toEqual([false, false, false]);
+    expect(seen.held, 'held as it is itself first drawn').toBe(true);
+    expect(seen.settled, 'and let go').toBe(false);
+    expect(seen.runs, 'what it wrote there started no transition').toEqual([]);
+    expect(seen.color).toBe('rgb(255, 0, 0)');
+  });
+
+  test('MOT-3: a host taken out of the page while it waits to be drawn waits no more, and settles as always where it is connected again', async ({ page }) => {
+    await open(page, '<div id="stage"><div id="hide" style="display: none"><x-settle id="s"></x-settle></div></div><div id="elsewhere"></div>');
+    await painted(page);
+    const host = page.locator('#s');
+    await frames(page);
+    await expect(host).not.toHaveAttribute('data-tanrei-settling');
+    expect(await rewrite(host, (el) => {
+      document.querySelector('#elsewhere')!.append(el);
+      return el.hasAttribute('data-tanrei-settling');
+    })).toBe(true);
+    await expect(host).not.toHaveAttribute('data-tanrei-settling');
+    // Shown, the container it left lets nothing go that is no longer its.
+    await restyle(page.locator('#hide'), { display: '' });
+    await frames(page);
+    await expect(host).not.toHaveAttribute('data-tanrei-settling');
+  });
+
   test('connected again, the host settles again', async ({ page }) => {
     await open(page, '<div id="stage"><x-settle id="s"></x-settle></div><div id="elsewhere"></div>');
     await painted(page);
@@ -1011,5 +1186,40 @@ test.describe('startFromNextFrame', () => {
       if (!how.endsWith('held again')) expect(first, `${how}: at its start in the first frame after the task`).toMatch(/^running(, pending)? at 0 ms$/);
       expect(later, `${how}: it moves in the frames after it`).toMatch(/^(finished|started, moved)$/);
     }
+  });
+
+  test('under a page clock held at a time ahead of the document’s timeline, a motion held from the next frame plays in the first frame callback the clock runs, not one callback later', async ({ page }) => {
+    // A page clock runs the frame callbacks as timers at its own time, and `performance.now()` with them, while the
+    // document's timeline keeps the engine's time. A frame is held back as drawn late when it is drawn longer after
+    // its date than its date is after the frame before the task; read against the timeline, `performance.now()` of a
+    // clock held ahead made every callback it ran late, and the motion stood at its start until a second one — a
+    // snackbar measured at rest after one callback was measured at the start of its entrance. Here the clock is held a
+    // minute ahead of the timeline, and the motion is held and the one callback run with no frame drawn between.
+    await open(page, '<div id="stage"><div id="m" class="item"></div></div>', {
+      head: '<style>.item { block-size: 20px; background: rgb(255, 0, 0); transition: background-color var(--tanrei-sys-motion-role-state-default) linear; } .item[data-on] { background: rgb(0, 128, 0); }</style>',
+    });
+    await painted(page);
+    await holdClock(page);
+    await page.clock.runFor(60_000);
+    const state = () => page.evaluate(() => {
+      const motion = (window as unknown as { motion: Animation }).motion;
+      return `${motion.playState} at ${Math.round(Number(motion.currentTime))} ms`;
+    });
+    const ahead = await page.evaluate(async () => {
+      const { startFromNextFrame } = (await import('/motion.js' as string)) as { startFromNextFrame(motions: readonly Animation[]): void };
+      const item = document.querySelector('#m')!;
+      item.toggleAttribute('data-on');
+      const [motion] = item.getAnimations();
+      if (!motion) throw new Error('the change began no motion');
+      (window as unknown as { motion: Animation }).motion = motion;
+      startFromNextFrame([motion]);
+      return performance.now() - Number(document.timeline.currentTime);
+    });
+    expect(ahead, 'the page clock stands ahead of the timeline').toBeGreaterThan(30_000);
+    expect(await state(), 'held at its start until a frame callback').toBe('paused at 0 ms');
+    // The clock's next frame callback is due within 16 ms, and the one after it 16 ms after that: this runs one.
+    await page.clock.runFor(16);
+    expect(await state(), 'played from the first frame callback the clock runs').toMatch(/^running at \d+ ms$/);
+    await expect.poll(async () => (await state()) !== 'running at 0 ms', 'it moves on the timeline from there').toBe(true);
   });
 });

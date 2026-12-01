@@ -409,6 +409,41 @@
       "slots": {
         "icon": "edit"
       }
+    },
+    {
+      "id": "filled-small-extended-control-height-32",
+      "props": {
+        "variant": "filled",
+        "size": "small",
+        "label": "Compose"
+      },
+      "slots": {
+        "icon": "edit"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "filled-extended-control-height-32",
+      "props": {
+        "variant": "filled",
+        "label": "Compose"
+      },
+      "slots": {
+        "icon": "edit"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "filled-large-extended-control-height-32",
+      "props": {
+        "variant": "filled",
+        "size": "large",
+        "label": "Compose"
+      },
+      "slots": {
+        "icon": "edit"
+      },
+      "controlHeight": 32
     }
   ],
   "platforms": {

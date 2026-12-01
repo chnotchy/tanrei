@@ -2,7 +2,8 @@
 // properties, so a component composes them with its own comp tokens (README "Building a component").
 //   shape       — styles/shape.ts: `shape` (the one corner rule) and `cornerRadius()` (a box names its shape token)
 //   states      — the state rules and their precedence (pressed > focused > hovered, disabled over all)
-//   press       — PressController (data-pressed, press-hold, the ripple's lifecycle) and pressHold()
+//   press       — PressController (data-pressed, press-hold, the ripple's lifecycle) and pressHold(); what a press
+//                 is answered with, kept for its scope (press-answer: internal)
 //   ripple      — the ripple layer's styles, and its origin from a pointer or a key
 //   focus-ring  — the keyboard focus indicator (ring or glow), the glow alone (focusGlow) and syncFocusStyle();
 //                 focusRingBox(): a box added only to carry the indicator over content, drawn as no element
@@ -10,7 +11,8 @@
 //                 its ::before, so the text under it is still checked for contrast
 //   target      — the minimum target (::before); neighbourTarget(): it stops toward a neighbour, on both axes, at a cap of
 //                 its own or of the row it stands in (TARGET_CAPS; rowTargets(): half the gap between the two)
-//   cut-text    — isCut() and CutTextTip: a one-line text cut with an ellipsis, shown whole in a tooltip while it is cut (TRV-50)
+//   cut-text    — isCut() and CutTextTip: a one-line text cut with an ellipsis, shown whole in a tooltip while it is cut (TRV-50);
+//                 TipWait: a tooltip's show or hide delay begun now, its length read in the frame's read phase
 //   kept-length — KeptLengths, keptLength() and keptSpaces(): controls that stand close in a row keep a touch target's
 //                 length each, the gap between two growing only by what they lack (SRC-34, TBR-16); between slotted
 //                 elements the space is a spacer of the host's box, never a margin a page's reset could take away
@@ -29,9 +31,9 @@
 //                 draws as generated content, which no mark can be written on, handed to its host (TRV-38), and
 //                 generatedGlyphMirrors() that answer once (the previous and next links' arrows, PNL-21);
 //                 watchIconSet(): told when the design system is switched on the document's root
-//   light-hosts — lightHost(): a light-DOM element (TanreiLightElement) tells when it is connected in a shadow root and
-//                 disconnected; `@tanrei/web/icons` (observeIconsWhereUsed()) and `@tanrei/web/link` hear it and
-//                 observe the shadow root it is used in
+//   host-roots  — hostRoot(): an element of the package (TanreiElement, TanreiLightElement) tells when it is connected in
+//                 a shadow root and disconnected; `@tanrei/web/icons` (observeIconsWhereUsed()) and
+//                 `@tanrei/web/link` hear it and observe the shadow root it is used in
 //   axes        — OpenAxesController: sizes and variants a design system adds, and a value it does not have
 //   size-cascade — SizeProviderController and SizeConsumerController: a size set on a container is the size of what it
 //                 holds that sets none (BGR-26, BTN-48); nearestSize(): a size a component lacks, taken as its nearest;
@@ -82,7 +84,8 @@
 //                : how it is read, and what a debug build says of one that does not fit
 //   roving      — RovingKeys: the arrow keys, Home, End and typeahead of a column of items that is one tab stop
 //   interactive — findInteractive() / slottedInteractive(): what an action's content must not hold (CRD-15, LST-20)
-//                 answersPress(): what a hit area that reaches over other content yields a press to (TAB-5)
+//                 answersPress(): what a hit area that reaches over other content yields a press to (TAB-5), and
+//                 answersByWhatItIs(): the part of it that reads nothing of the cascade
 //                 pressTakenWithin(): what a press inside an item's content belongs to instead of the item (ACC-36)
 //   link        — a control with a destination is a link: LinkController (the link a control is now, the keys
 //                 that press it, its description, the debug reports), linkAttributes() (the anchor's attributes, the
@@ -145,7 +148,7 @@
 //                 deepActive(), tabbables(), trapFocus() and holdPageScroll(): what every modal overlay (dialog, drawer) does;
 //                 SCROLL_HOLD_INSET: the room the window gains on each side while the scroll is held, for what is fixed to it;
 //                 windowBox(): where the window's own box stands, which what is fixed to it is laid out in — not the root's
-//                 clientWidth, which leaves out no gutter the scroll hold keeps (Chromium);
+//                 clientWidth, which leaves out no gutter the scroll hold keeps (Chromium) — and the width `100vw` resolves to;
 //                 focusWithin() and returnFocus(): focus inside a host, and given back to its opener (the sheets);
 //                 focusLost(): focus on nothing, the page or a removed element — the one focus a late answer may move;
 //                 hasFocusVisibleOption(): whether focus() reads `focusVisible`, before a focus is given as a pointer's;
@@ -178,15 +181,17 @@
 //   follow      — FollowController: an overlay placed by script follows its anchor by events (scroll, resize, sizes, a place
 //                 that changed with no event, a motion beginning), frame by frame only while something moves (TIP-9,
 //                 MNU-2, FBM-13, SRC-7, DTM-2), and says when its anchor is no longer drawn (anchorUndrawn(): out of the
-//                 page, display none, visibility hidden, skipped by content-visibility; MNU-65, DTM-51)
+//                 page, display none, visibility hidden, skipped by content-visibility; MNU-65, DTM-51); given changed(), a
+//                 frame's check is read in the frame's read phase
 //   disclosure  — lineArrow(): the arrow key toward the end or the start of the line, for a row that opens and closes what is
 //                 under it (a navigation drawer's group, NVD-45; an accordion's header, ACC-11)
 //   placement   — placeAnchored(): where a surface that opens beside a control goes (the thirteen placements, offsets,
 //                 flipping, shifting, holding, the arrow's point: TIP-9, TIP-22…25, POP-2…5); anchorGone() (the anchor
 //                 removed, hidden or out of sight); the attributes of `offset`, `cross-offset` and a true/false/unset choice;
-//                 visibleViewport() (the visible part of the window, above the on-screen keyboard) and surfaceCap() (a
-//                 product's `max-block-size` on a placed surface); placeMenu(), placeAtPoint() and placeSubmenu() (a
-//                 menu's kind of surface: MNU-2, MNU-46, MNU-47, MNU-61, DTM-2)
+//                 visibleViewport() (the visible part of the window, above the on-screen keyboard), surfaceCap() (a
+//                 product's `max-block-size` on a placed surface) and surfaceCapKey() (what that is resolved from, read
+//                 alone); placeMenu(), placeAtPoint() and placeSubmenu() (a menu's kind of surface: MNU-2, MNU-46,
+//                 MNU-47, MNU-61, DTM-2)
 //   arrow       — arrowStyles(), shadowLayers(), shadeFilter() and shadeOn(): the arrow of an anchored surface, one shape with it
 //                 under one elevation (TIP-25, POP-10); arrowOutlineStyles(): its outline in forced colors (POP-32)
 //   compact-sheet — CompactWindow, compactProbeStyles() and sheetLookStyles(): a compact window, and the bottom sheet's
@@ -283,6 +288,7 @@ export {
   placeMenu,
   placeSubmenu,
   surfaceCap,
+  surfaceCapKey,
   usableLength,
   viewportKey,
   visibleViewport,
@@ -308,6 +314,7 @@ export {
   documentPainted,
   holdStillPointer,
   motionReduced,
+  sizeTransitionsOf,
   watchMotionReduced,
 } from './motion.js';
 export { APPEARING, REDUCED_MOTION_ATTRIBUTE, SETTLING, STILL_POINTER, reducedMotion, settleRule, settleStyles, stillPointerStyles } from '../styles/motion.js';
@@ -353,11 +360,11 @@ export {
   selectionStates,
 } from './selection.js';
 export { TARGET_CAPS, minimumTarget, neighbourTarget, rowTargets } from './target.js';
-export { type CutTextContent, CutTextTip, type CutTextTipOptions, type CutTextTooltip, isCut } from './cut-text.js';
+export { type CutTextContent, CutTextTip, type CutTextTipOptions, type CutTextTooltip, TipWait, isCut } from './cut-text.js';
 export { KeptLengths, type LaidOut, keptLength, keptSpaces } from './kept-length.js';
 export { type ItemRowOptions, itemRowStyles, rowTarget } from './item-row.js';
 export { type LabelBegins, RovingKeys, type RovingItem, TYPEAHEAD_WINDOW } from './roving.js';
-export { answersPress, findInteractive, pressTakenWithin, slottedInteractive } from './interactive.js';
+export { answersByWhatItIs, answersPress, findInteractive, pressTakenWithin, slottedInteractive } from './interactive.js';
 export { VisibilityController } from './visibility.js';
 export { ShowDelay, type ShowDelayHost, milliseconds, unusableMilliseconds, usableMilliseconds } from './show-delay.js';
 export { cssZoom, layoutScale } from './layout-scale.js';

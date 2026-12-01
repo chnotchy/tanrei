@@ -3,7 +3,8 @@
 // Released: every platform package (tanrei.config.json `platforms`; the native ones ship to SwiftPM, Maven Central and
 // pub.dev though npm calls them private) and every workspace package whose package.json is not `private`. A change
 // only to a package's tests or baselines needs none. A change that releases nothing still says so:
-// `pnpm changeset --empty`. Adding or editing any changeset file counts.
+// `pnpm changeset --empty`. Adding or editing any changeset file counts, and so does consuming one: in pre mode
+// `changeset version` (the "Version Packages" pull request) moves each changeset it releases into `.changeset/pre/`.
 //
 //   node scripts/ci/check-changeset.mjs <base> [<head>]   (CI passes the pull request's base commit)
 import { execFileSync } from 'node:child_process';
@@ -31,7 +32,7 @@ const NOT_SHIPPED = [/\/(test|tests|Tests|__tests__|__snapshots__|snapshots|gold
 
 const changed = execFileSync('git', ['diff', '--name-only', `${base}...${head}`], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
 const touched = changed.filter((f) => [...released].some((dir) => f.startsWith(dir)) && !NOT_SHIPPED.some((re) => re.test(f)));
-const changesets = changed.filter((f) => /^\.changeset\/[^/]+\.md$/.test(f) && f !== '.changeset/README.md');
+const changesets = changed.filter((f) => /^\.changeset\/(pre\/)?[^/]+\.md$/.test(f) && f !== '.changeset/README.md');
 
 if (touched.length === 0) {
   console.log('✔ no released package changed');

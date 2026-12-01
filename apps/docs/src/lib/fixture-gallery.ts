@@ -27,9 +27,10 @@
 //   width (a drawer's breakpoints) reads the stage's. A window is drawn scaled down where the column is narrower than
 //   it. Nothing is fetched for it, so the host's refusal to let any document be framed does not reach it.
 import { fixtureDocument, stageMarkup } from './fixture-documents';
+import { areaOf } from './stage-area';
 import type { Spec, SpecProp } from './repo';
 
-type Fixture = Spec['fixtures'][number] & { slots?: Record<string, string | string[]>; direction?: 'ltr' | 'rtl' };
+type Fixture = Spec['fixtures'][number] & { slots?: Record<string, string | string[]>; direction?: 'ltr' | 'rtl'; controlHeight?: number };
 type Value = string | boolean | number | null | undefined;
 
 export interface Size {
@@ -78,6 +79,13 @@ export interface Stage {
    * caption names.
    */
   reserve?: Size;
+  /**
+   * For a stage drawn in the page that stands for an area of a window (the staging gives it both of its lengths in
+   * pixels, lib/stage-area.ts): the width it is laid out at and its height, padding and border included. It is scaled
+   * down to its row, and its canvas holds that scaled room from the page's first layout
+   * (components/fixtures/FixtureGallery.astro), not its baseline's.
+   */
+  area?: Size;
 }
 
 /** Where a stage draws its fixture: in the page, in the page closed with an action that opens it, or in a window of its own. */
@@ -173,13 +181,14 @@ const shown = (value: unknown) => {
   return text.length > LONGEST ? `${text.slice(0, LONGEST).trimEnd()}…` : text;
 };
 
-/** The props of a fixture in the spec's order of props, and any the spec does not list after them. */
+/** The props of a fixture in the spec's order of props, and any the spec does not list after them; then its stage's direction and control height. */
 function factsOf(spec: Spec, fixture: Fixture): string[] {
   const order = spec.props.map((p) => p.name);
   return Object.entries(fixture.props)
     .sort(([a], [b]) => (order.indexOf(a) + 1 || order.length + 1) - (order.indexOf(b) + 1 || order.length + 1))
     .map(([name, value]) => `${name}: ${shown(value)}`)
-    .concat(fixture.direction ? [`direction: ${fixture.direction}`] : []);
+    .concat(fixture.direction ? [`direction: ${fixture.direction}`] : [])
+    .concat(fixture.controlHeight ? [`controlHeight: ${fixture.controlHeight}`] : []);
 }
 
 /** Props whose value is what the spec calls presenting the component. */
@@ -281,11 +290,17 @@ export function stageOf(spec: Spec, fixture: Fixture): Stage {
     // Its stage draws it closed, and opens it: the props are those it opens with, less the one that opens it.
     const facts = base.facts.filter((fact) => !fact.startsWith(`${presence}: `));
     const opener = { ...base, facts, drawn: true, kind: 'opener' as const, html: closed(spec, stage.html, presence), presence, markup };
-    if (kind !== 'modal') return { ...opener, reserve: size };
+    if (kind !== 'modal') return { ...opener, reserve: size, ...areaFor(document, opener.html) };
     const picture = size && { src: picturePath(spec.name, fixture.id), width: Math.round(size.width * PICTURE_SCALE), height: Math.round(size.height * PICTURE_SCALE) };
     return { ...opener, modal: true, reserve: whole ?? windowOf(spec, fixture), ...(picture ? { picture } : {}) };
   }
-  return { ...base, drawn: true, kind, html: stage.html, markup, reserve: size };
+  return { ...base, drawn: true, kind, html: stage.html, markup, reserve: size, ...areaFor(document, stage.html) };
+}
+
+/** A stage's area of a window, where it stands for one (`Stage.area`). */
+function areaFor(document: { staging: string; page: boolean }, html: string): { area?: Size } {
+  const area = areaOf(document.staging, html, document.page);
+  return area ? { area } : {};
 }
 
 /** The spec's fixtures as groups of stages: by the grouping axis's values in the spec's order (then any other), or one group. */

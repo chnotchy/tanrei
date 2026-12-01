@@ -3,7 +3,7 @@
 import { fixtureDocument } from './fixture-documents';
 import type { Spec } from './repo';
 
-type Fixture = Spec['fixtures'][number] & { direction?: 'ltr' | 'rtl' };
+type Fixture = Spec['fixtures'][number] & { direction?: 'ltr' | 'rtl'; controlHeight?: number };
 
 /** Props of a fixture that the landing page's specimen leaves out: see `specimenFixtures`. */
 const NOT_IN_A_SPECIMEN = ['size', 'href', 'toggle', 'width'];
@@ -47,14 +47,14 @@ function stagePadding(staging: string, name: string): number {
  *
  * A specimen shows what the component looks like at rest, once: the fixtures at the default size that are no link (a
  * button of a specimen goes nowhere — a link fixture's address is a placeholder's), hold no toggle state, take the
- * default width and the page's own direction. A specimen is markup alone: a component whose document takes a step in
+ * default width, the page's own direction and the page's control height. A specimen is markup alone: a component whose document takes a step in
  * script has none, since a fixture would be drawn without what the step gives it.
  */
 export function specimenFixtures(spec: Spec): SpecimenFixture[] {
   const document = fixtureDocument(spec.name);
   if (!document || document.step) return [];
   const held = new Map(document.stages.map((stage) => [stage.id, stage.html.slice(stage.html.indexOf('>') + 1, stage.html.lastIndexOf('</div>'))]));
-  const fixtures = (spec.fixtures as Fixture[]).filter((fixture) => !NOT_IN_A_SPECIMEN.some((name) => name in fixture.props) && !fixture.direction && held.has(fixture.id));
+  const fixtures = (spec.fixtures as Fixture[]).filter((fixture) => !NOT_IN_A_SPECIMEN.some((name) => name in fixture.props) && !fixture.direction && !fixture.controlHeight && held.has(fixture.id));
   const padding = fixtures.length ? stagePadding(document.staging, spec.name) : 0;
   return fixtures.map((fixture) => {
     const size = document.sizes[fixture.id];

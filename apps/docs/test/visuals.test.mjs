@@ -19,7 +19,7 @@ const { lengthsNotDrawnOf, measureFigureOf, measureLinesOf, measuresOf, partsNot
 const { motionDemoOf, motionRoleOf, motionsOf, numbered } = await import('../src/lib/visuals/motion.ts');
 const { roleMapOf, rolesOf } = await import('../src/lib/visuals/roles.ts');
 const { drawnMatrixOf, drawsStateMatrix, matrixOf, PSEUDO_STATES } = await import('../src/lib/visuals/states.ts');
-const { heldText, holdSelector, holdSelectorList, wordsOf } = await import('../src/lib/visuals/pseudo-states.ts');
+const { heldText, holdSelector, wordsOf } = await import('../src/lib/visuals/pseudo-states.ts');
 const { fixtureDocument } = await import('../src/lib/fixture-documents.ts');
 const { CODE_FLAVORS, controlsAndGaps, controlsOf, NATIVE_CODE, playgroundOf, SIDE_BY_SIDE } = await import('../src/lib/visuals/playground.ts');
 const { attributeOf, fromAttribute, hashEntries, hashKey, hashOf, isDefault, propertyOf, stateFromHash, writeHash } = await import('../src/lib/visuals/playground-state.ts');
@@ -236,14 +236,23 @@ describe('the parts of the anatomy and measure figures', () => {
   test('each length recorded as not drawn is a length of its component’s figure, over the fixture the figure is drawn over', () => {
     const record = JSON.parse(fs.readFileSync(new URL('../src/lib/visuals/lengths-not-drawn.json', import.meta.url), 'utf8'));
     assert.ok(Object.keys(record).length > 0);
-    for (const [name, { lengths = {}, parts = [] }] of Object.entries(record)) {
+    for (const [name, { lengths = {}, parts = [], systems = {} }] of Object.entries(record)) {
       const stage = blueprintStageOf(name);
       assert.ok(stage, `${name}: a figure`);
-      // Throws where the record names another fixture, a part the component has not, or a length the figure has not.
+      // Throws where the record names another fixture, a part the component has not, a length the figure has not, or a
+      // look no reader may choose.
       const lines = measureLinesOf(name, stage.fixture, stage.html);
       const notDrawn = lengthsNotDrawnOf(name, stage.fixture, lines);
       assert.deepEqual([...notDrawn.keys()], Object.keys(lengths), name);
       for (const value of notDrawn.values()) assert.ok(value === null || (typeof value === 'number' && value >= 0), `${name}: ${value}`);
+      // A figure pinned to a system is drawn under it in every look: what it draws is the record's own lengths.
+      if (Object.keys(systems).length) assert.equal(stage.system, undefined, `${name}: its figure is pinned to ${stage.system}, and follows no look`);
+      for (const [look, { lengths: there = {} }] of Object.entries(systems)) {
+        const inLook = lengthsNotDrawnOf(name, stage.fixture, lines, look);
+        assert.deepEqual([...inLook.keys()], Object.keys(there), `${name} in ${look}`);
+        assert.ok(inLook.size > 0, `${name} in ${look}: a look recorded draws some length otherwise`);
+        for (const value of inLook.values()) assert.ok(value === null || (typeof value === 'number' && value >= 0), `${name} in ${look}: ${value}`);
+      }
       // A part recorded as not drawn has no line, and the figure still has lines to draw (its browser test reads the record there).
       assert.ok(lines.length > 0, `${name}: the figure has a length besides the parts the fixture does not draw`);
       for (const part of parts) {
@@ -598,53 +607,57 @@ describe('the state matrix', () => {
 });
 
 describe('holding a state', () => {
-  test('a condition is taken out of the selector and required of the host, at the same specificity', () => {
+  test('a condition is written as itself or the mark of an element that is in it, wherever it stands', () => {
     const cases = [
-      // At the top level: the host is required in `:where()`, and `:host` weighs what the condition did.
-      ['button:hover:where(:not(.busy))', ':host(:where([data-docs-state~="hovered"])) button:where(:not(.busy))'],
-      ['button:focus-visible::after', ':host(:where([data-docs-state~="focused"])) button::after'],
-      // In the host's own argument, or after a host that says something of itself: required there, one attribute for one.
-      [':host([variant="filled"]) button:hover', ':host([variant="filled"][data-docs-state~="hovered"]) button'],
-      [':host(:hover)', ':host([data-docs-state~="hovered"])'],
-      [':host(:focus-within) .ring', ':host([data-docs-state~="focused"]) .ring'],
-      [':host .x:focus-visible', ':host([data-docs-state~="focused"]) .x'],
-      // A press: each feedback a state of its own, and "any feedback" weighing the two attributes it is written with.
-      ['button[data-pressed="overlay"]', ':host(:where([data-docs-state~="pressed-overlay"])) button'],
-      [":host(:not([variant])) button[data-pressed]:not([data-pressed='none'])", ':host(:not([variant])[data-docs-state~="pressed"][data-docs-state]) button'],
-      // A condition that was a compound of its own leaves the universal selector.
-      ['.list :hover', ':host(:where([data-docs-state~="hovered"])) .list *'],
-      // In `:where()`, which weighs nothing: the host is required in `:where()` too (the slider's handle, the drawer's item).
-      ['.knob:where(:has(> .handle:focus-visible:not([data-pointer-focus])))', ':where(:host([data-docs-state~="focused"])) .knob:where(:has(> .handle:not([data-pointer-focus])))'],
-      [':where(.thumb[data-hovered]) .knob', ':where(:host([data-docs-state~="hovered"])) :where(.thumb) .knob'],
-      ['.cell:where(:hover, .split:hover > *):where(:not(.static))', ':where(:host([data-docs-state~="hovered"])) .cell:where(*, .split > *):where(:not(.static))'],
-      // In `:is()` or `:has()`: what the argument lost by it, nothing where another of its selectors weighs as much.
-      ['.cell:is(:focus-visible, .filter-active) .container::after', ':where(:host([data-docs-state~="focused"])) .cell:is(*, .filter-active) .container::after'],
-      ['.cell:has(> .container[data-pressed="overlay"]) .label', ':host(:where([data-docs-state~="pressed-overlay"])) .cell:has(> .container) .label'],
-      [':host(.x) .cell:where(:hover)', ':host(.x:where([data-docs-state~="hovered"])) .cell:where(*)'],
-      [':host(:is(:focus-visible, [data-tanrei-focus])) .title > .container', ':host(:is(*, [data-tanrei-focus]):where([data-docs-state~="focused"])) .title > .container'],
+      // At the top level, and in the host's own argument.
+      ['button:hover:where(:not(.busy))', 'button:is(:hover, [data-docs-held~="hover"]):where(:not(.busy))'],
+      ['button:focus-visible::after', 'button:is(:focus-visible, [data-docs-held~="focus-visible"])::after'],
+      [':host([variant="filled"]) button:hover', ':host([variant="filled"]) button:is(:hover, [data-docs-held~="hover"])'],
+      [':host(:hover)', ':host(:is(:hover, [data-docs-held~="hover"]))'],
+      [':host(:focus-within) .ring', ':host(:is(:focus-within, [data-docs-held~="focus-within"])) .ring'],
+      // A press: each feedback, "any feedback but none" (the two attributes it is written with, one condition), and any press at all.
+      ['button[data-pressed="overlay"]', 'button:is([data-pressed="overlay"], [data-docs-held~="pressed-overlay"])'],
+      [":host(:not([variant])) button[data-pressed]:not([data-pressed='none'])", `:host(:not([variant])) button:is([data-pressed]:not([data-pressed='none']), [data-docs-held~="pressed"])`],
+      ['.title.p > .container[data-pressed]', '.title.p > .container:is([data-pressed], [data-docs-held~="pressed-any"])'],
+      // A condition that is a compound of its own.
+      ['.list :hover', '.list :is(:hover, [data-docs-held~="hover"])'],
+      // In `:where()`, `:is()` and `:has()` (the slider's handle, the drawer's item)…
+      ['.knob:where(:has(> .handle:focus-visible:not([data-pointer-focus])))', '.knob:where(:has(> .handle:is(:focus-visible, [data-docs-held~="focus-visible"]):not([data-pointer-focus])))'],
+      [':where(.thumb[data-hovered]) .knob', ':where(.thumb:is([data-hovered], [data-docs-held~="data-hovered"])) .knob'],
+      ['.cell:where(:hover, .split:hover > *):where(:not(.static))', '.cell:where(:is(:hover, [data-docs-held~="hover"]), .split:is(:hover, [data-docs-held~="hover"]) > *):where(:not(.static))'],
+      // …a state in each alternative of one (the handle revealed while hovered, focused or pressed)…
+      [
+        '.container:not(.revealed):is(:not(.disabled):hover, :focus-visible, [data-pressed], .dragging)',
+        '.container:not(.revealed):is(:not(.disabled):is(:hover, [data-docs-held~="hover"]), :is(:focus-visible, [data-docs-held~="focus-visible"]), :is([data-pressed], [data-docs-held~="pressed-any"]), .dragging)',
+      ],
+      // …and in `:not()`, where the state takes away what it matches (a connected button's divider).
+      ['button.connected:not(:focus-visible)::after', 'button.connected:not(:is(:focus-visible, [data-docs-held~="focus-visible"]))::after'],
+      ['.cell:has(> .a:not(:hover)) .label', '.cell:has(> .a:not(:is(:hover, [data-docs-held~="hover"]))) .label'],
+      // A list: every selector of it, its comments and white space as written.
+      ['/* :hover, */ .a:hover ,\n  .b', '/* :hover, */ .a:is(:hover, [data-docs-held~="hover"]) ,\n  .b'],
     ];
     for (const [selector, held] of cases) assert.equal(holdSelector(selector), held, selector);
+    assert.equal(holdSelector(':host([disabled]) button'), null, 'a selector that names no condition is not held');
   });
-  test('a list keeps the selectors that name a condition; one inside :not(), or none at all, is not held', () => {
-    assert.equal(holdSelectorList('button[data-pressed="ripple"], button[data-pressed="dim"]'), ':host(:where([data-docs-state~="pressed-ripple"])) button, :host(:where([data-docs-state~="pressed-dim"])) button');
-    assert.equal(holdSelectorList(':host(:focus-within) .ring, .a'), ':host([data-docs-state~="focused"]) .ring');
-    assert.equal(holdSelectorList('button:not(:hover)'), null);
-    assert.equal(holdSelectorList('.cell:has(> .a:not(:hover)) .label'), null);
-    assert.equal(holdSelectorList(':host([disabled]) button'), null);
+  test('for a screen that does not hover, a condition is its mark alone, at the weight of the condition', () => {
+    // `:is()` weighs its heaviest argument: the condition's, which matches nothing there.
+    assert.equal(holdSelector('.c:hover', false), '.c:is([data-docs-held~="hover"], :hover:not(*))');
+    assert.equal(holdSelector("button[data-pressed]:not([data-pressed='none'])", false), `button:is([data-docs-held~="pressed"], [data-pressed]:not([data-pressed='none']):not(*))`);
   });
-  test('a press is drawn as the system answers one: a ripple as the overlay it ends as, nothing for none', () => {
+  test('a press is drawn as the system answers one: a ripple as the overlay it ends as, any press alone for none', () => {
     assert.deepEqual(wordsOf('pressed', 'overlay'), ['pressed', 'pressed-overlay']);
     assert.deepEqual(wordsOf('pressed', 'ripple'), ['pressed', 'pressed-overlay']);
     assert.deepEqual(wordsOf('pressed', 'dim'), ['pressed', 'pressed-dim']);
-    assert.deepEqual(wordsOf('pressed', 'none'), []);
+    assert.deepEqual(wordsOf('pressed', 'none'), ['pressed']);
     assert.deepEqual(wordsOf('hovered', 'none'), ['hovered']);
     assert.deepEqual(wordsOf('', 'overlay'), []);
   });
 
-  // A copied sheet is written from the text the component's style was written as: every rule of it, character for
-  // character, and after each rule a figure can hold, its copy, whose block is the rule's own. The rules are read here
-  // by a reader of the test's own (braces, comments and strings minded), so the check does not lean on the one it checks.
-  const COPY = /data-docs-state/;
+  // A held sheet is written from the text the component's style was written as: every rule of it, character for
+  // character, but for the conditions of its selectors, each written as itself or its mark, and after a hover-only
+  // group, its rules for a screen that does not hover. The rules are read here by a reader of the test's own (braces,
+  // comments and strings minded), so the check does not lean on the one it checks.
+  const MARK = /data-docs-(?:held|state)/;
   /** The rules of a list as written: the prelude (white space and comments before it kept) and the block, braces included. */
   const rulesIn = (text) => {
     const rules = [];
@@ -672,46 +685,57 @@ describe('holding a state', () => {
   const selectorOf = (prelude) => prelude.replace(/\/\*[\s\S]*?\*\//g, ' ').trim();
   const GROUPING = /^@(?:media|supports|container|layer|scope|starting-style|document)(?![\w-])/i;
   const HOVER = /^@media\s*\(\s*hover\s*:\s*hover\s*\)$/i;
+  const NOT_HOVER = '@media not (hover: hover)';
+  /** A condition as the test reads one: "pressed with any feedback but none" is one. */
+  const CONDITION = /\[data-pressed\]:not\(\[data-pressed=(['"])none\1\]\)|\[data-pressed(?:=(['"])(?:overlay|ripple|dim)\2)?\]|\[data-hovered\]|:hover(?![\w-])|:focus-visible(?![\w-])|:focus-within(?![\w-])/g;
+  const conditionsIn = (selector) => (selectorOf(selector).match(CONDITION) ?? []).length;
+  /** A held condition written as itself again: `:is(<condition>, [data-docs-held~="…"])`, the condition's own parentheses minded. */
+  const unheld = (prelude) => prelude.replace(/:is\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?), \[data-docs-held~="[\w-]+"\]\)/g, '$1');
   /**
-   * The held text with its copies taken out, after asking that each copy is its rule's block under the held selector,
-   * and that each rule a figure can hold has one. `where` names the list for a failure.
+   * The held text as it was written, after asking that each condition of each selector is written as itself or its
+   * mark, and that each hover-only group is followed by its conditioned rules with the marks alone. `where` names the
+   * list for a failure.
    */
-  const withoutCopies = (held, where) => {
+  const asWritten = (held, where) => {
     let text = '';
-    /** The rules a copy may stand for, in order: the last rule written, or every rule of a hover-only group. */
-    let pending = [];
-    for (const { prelude, block } of rulesIn(held)) {
+    const rules = rulesIn(held);
+    for (let at = 0; at < rules.length; at++) {
+      const { prelude, block } = rules[at];
       const name = selectorOf(prelude);
-      if (block !== null && COPY.test(name)) {
-        const of = pending.shift();
-        assert.ok(of, `${where}: a copy stands after a rule it copies (${name.slice(0, 120)})`);
-        assert.equal(block, of.block, `${where}: the copy of ${of.selector.slice(0, 120)} has its rule's block, character for character`);
-        assert.equal(name, holdSelectorList(of.selector), `${where}: the copy of ${of.selector.slice(0, 120)} is held as its selector says`);
-        continue;
-      }
-      assert.deepEqual(pending.map(({ selector }) => selector), [], `${where}: each rule a figure can hold is copied`);
-      if (block !== null && GROUPING.test(name) && !HOVER.test(name)) {
-        text += `${prelude}{${withoutCopies(block.slice(1, -1), `${where} ${name}`)}}`;
-        pending = [];
-      } else if (block !== null && HOVER.test(name)) {
-        text += prelude + block;
-        pending = rulesIn(block.slice(1, -1)).filter((inner) => inner.block !== null && holdSelectorList(selectorOf(inner.prelude))).map((inner) => ({ selector: selectorOf(inner.prelude), block: inner.block }));
-      } else {
-        text += prelude + (block ?? '');
-        pending = block !== null && !name.startsWith('@') && holdSelectorList(name) ? [{ selector: name, block }] : [];
-      }
+      if (block === null) text += prelude;
+      else if (!name.startsWith('@')) {
+        const original = unheld(prelude);
+        assert.ok(!MARK.test(original), `${where}: every condition of ${name.slice(0, 120)} is written as itself or its mark`);
+        assert.equal((prelude.match(/\[data-docs-held~="/g) ?? []).length, conditionsIn(original), `${where}: each condition of ${name.slice(0, 120)} has its mark`);
+        text += original + block;
+      } else if (name === NOT_HOVER) assert.fail(`${where}: rules for a screen that does not hover stand after a hover-only group (${block.slice(0, 120)})`);
+      else if (GROUPING.test(name)) {
+        const inside = asWritten(block.slice(1, -1), `${where} ${name}`);
+        text += `${prelude}{${inside}}`;
+        if (!HOVER.test(name)) continue;
+        // The hover-only group's rules that name a condition, written again with the marks alone.
+        const expected = rulesIn(inside)
+          .filter((inner) => inner.block !== null && !selectorOf(inner.prelude).startsWith('@') && conditionsIn(inner.prelude))
+          .map((inner) => `${holdSelector(inner.prelude, false)}${inner.block}`)
+          .join('');
+        if (!expected) continue;
+        const next = rules[++at];
+        assert.equal(selectorOf(next?.prelude ?? ''), NOT_HOVER, `${where}: ${name} is followed by its rules for a screen that does not hover`);
+        assert.equal(next.block.slice(1, -1).trim(), expected.trim(), `${where}: those rules are the group's, each condition its mark alone`);
+        // What the held text adds: a line, the group, a line.
+        assert.ok(next.prelude.startsWith('\n'), `${where}: the added group starts on a line of its own`);
+      } else text += prelude + block;
     }
-    assert.deepEqual(pending.map(({ selector }) => selector), [], `${where}: each rule a figure can hold is copied`);
     return text;
   };
-  /** Asks that `text`, held, is `text` with a copy after each rule a figure can hold, and nothing else. */
+  /** Asks that `text`, held, is `text` with each condition written as itself or its mark, and nothing else. */
   const holdsExactly = (text, where) => {
-    assert.ok(!COPY.test(text), `${where}: the sheet names no state of a figure`);
-    assert.equal(withoutCopies(heldText(text), where), text, `${where}: every rule is kept as written`);
+    assert.ok(!MARK.test(text), `${where}: the sheet names no mark of a figure`);
+    assert.equal(asWritten(heldText(text), where), text, `${where}: every rule is kept as written`);
   };
-  const copiesIn = (held) => (held.match(/\[data-docs-state~=/g) ?? []).length;
+  const marksIn = (held) => (held.match(/\[data-docs-held~=/g) ?? []).length;
 
-  test('a sheet is copied from its text: a var() shorthand a later longhand overrides, `all`, groups and comments are kept as written', () => {
+  test('a sheet is held from its text: a var() shorthand a later longhand overrides, `all`, groups and comments are kept as written', () => {
     const text = `/* a comment { with a brace */
   .label { font: var(--w) var(--s)/var(--l) var(--f); font-variant-numeric: tabular-nums; }
   .handle:hover { background: var(--_h); background-clip: content-box; --_x: var(--_y, "}"); }
@@ -725,13 +749,13 @@ describe('holding a state', () => {
 `;
     holdsExactly(text, 'the written case');
     const held = heldText(text);
-    // A copy for each rule a figure can hold: two at the top, two in groups, one after the hover-only group.
-    assert.equal(copiesIn(held), 5);
-    assert.match(held, /:host\(:where\(\[data-docs-state~="hovered"\]\)\) \.handle \{ background: var\(--_h\); background-clip: content-box; --_x: var\(--_y, "\}"\); \}/);
-    assert.match(held, /@media \(hover: hover\) \{[^}]*\}[^}]*\}\s*\}\n:host\(:where\(\[data-docs-state~="hovered"\]\)\) \.c \{ color: green; \}/);
+    // A mark for each condition: two at the top, two in groups, one in the hover-only group and once more after it.
+    assert.equal(marksIn(held), 6);
+    assert.match(held, /\.handle:is\(:hover, \[data-docs-held~="hover"\]\) \{ background: var\(--_h\); background-clip: content-box; --_x: var\(--_y, "\}"\); \}/);
+    assert.match(held, /@media \(hover: hover\) \{ \.c:is\(:hover, \[data-docs-held~="hover"\]\) \{ color: green; \} \.d \{ color: green; \} \}\n@media not \(hover: hover\) \{ \.c:is\(\[data-docs-held~="hover"\], :hover:not\(\*\)\) \{ color: green; \}\n\}/);
   });
 
-  test("the slider's and the navigation drawer item's sheets, and every other component sheet, are copied with every declaration", async () => {
+  test("the slider's and the navigation drawer item's sheets, and every other component sheet, are held with every declaration", async () => {
     const dist = here('../../../packages/web/dist/components');
     const modules = fs
       .readdirSync(dist, { recursive: true })
@@ -739,7 +763,7 @@ describe('holding a state', () => {
       .sort();
     assert.ok(modules.length > 50, `the web package's style modules are built (${modules.length})`);
     let sheets = 0;
-    let copies = 0;
+    let marks = 0;
     const named = new Map();
     for (const file of modules) {
       const module = await import(path.join(dist, file));
@@ -747,8 +771,8 @@ describe('holding a state', () => {
         if (!value || typeof value !== 'object' || typeof value.cssText !== 'string' || !value._$cssResult$) continue;
         holdsExactly(value.cssText, `${file} ${name}`);
         sheets++;
-        const made = copiesIn(heldText(value.cssText));
-        copies += made;
+        const made = marksIn(heldText(value.cssText));
+        marks += made;
         named.set(`${file} ${name}`, { text: value.cssText, made });
       }
     }
@@ -756,12 +780,12 @@ describe('holding a state', () => {
     const slider = named.get(path.join('slider', 'slider.styles.js') + ' styles');
     const item = named.get(path.join('navigation-drawer', 'navigation-drawer.styles.js') + ' cellStyles');
     assert.ok(slider && item, 'the slider and the navigation drawer item have their sheets');
-    assert.ok(slider.made > 0 && item.made > 0, 'both have rules a figure holds');
+    assert.ok(slider.made > 0 && item.made > 0, 'both have conditions a figure holds');
     const sliderHeld = heldText(slider.text);
     assert.match(sliderHeld, /\.handle\s*\{[^}]*background:\s*var\(--_h\);\s*background-clip:\s*content-box;/, "the slider's handle keeps its fill");
     const itemHeld = heldText(item.text);
     assert.match(itemHeld, /\.trailing-text\s*\{\s*font:\s*var\([^;]+;[^}]*font-variant-numeric:\s*tabular-nums;/, "the trailing text keeps its type and its figures");
-    assert.ok(sheets > 70 && copies > 100, `every sheet read (${sheets}) and its copies made (${copies})`);
+    assert.ok(sheets > 70 && marks > 100, `every sheet read (${sheets}) and its conditions marked (${marks})`);
   });
 });
 

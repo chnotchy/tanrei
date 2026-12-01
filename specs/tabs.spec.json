@@ -363,7 +363,7 @@
     {
       "id": "TAB-34",
       "text": "THE tabs SHALL hold the active indicator the same distance, comp.tabs.track.padding, from the track's top, from its bottom and, on the first and the last tab, from the track's end: at every height the row takes (comp.tabs.container.height.small, comp.tabs.container.height.medium, comp.tabs.container.height-with-icon, or taller with larger text), whether the tabs hug or fill, and whether the indicator is a capsule or a circle; so that wherever the track's corner radius less comp.tabs.track.padding is the indicator's corner radius — at every height while comp.tabs.track.shape and the variant's active-indicator shape are both full, as in the default system — the indicator's end and the track's end are concentric curves. WHERE the first or the last tab is wider than its active indicator (a circle in a tab widened to the minimum target) THE tabs SHALL let that tab reach into the track's inset on that side by half the difference, as far as the track's edge, rather than hold the indicator further in; WHERE half the difference is more than the inset the tab SHALL end at the track's edge in layout and its hit area SHALL extend beyond the track's end as far as the minimum target needs, without affecting layout. A tab's state layer and its focus ring are drawn in the indicator's box and SHALL lie in the same place; WHILE the tabs scroll inside the track the distance SHALL hold at each end once the row is scrolled to that end. All of this SHALL hold whether the track is drawn or not (TAB-49).",
-      "verify": "Under the default system, in every fixture, a test measures the selected indicator's distance from the track's top and bottom and, with the first tab and then the last tab selected, from the track's end, and requires all of them to be 4 within half a device pixel: rows 36 tall (indicator 28, corner 14, in a track of corner 18), rows 64 tall with stacked icons (`primary-icons`: indicator 56, corner 28, in a track of corner 32), rows that fill (`primary-fill`, `secondary-icons-fill`, `primary-icon-only-fill`), circles (`primary-icon-only`, `primary-single-characters`, `primary-two-icons`: the circle's center is 18 from the end and 18 from the top, the center of the track's half circle), and `primary` again at twice the text size. It hovers and focuses the first and the last tab and measures the state layer and the focus ring the same way. Under `m3-like`, whose comp.tabs.track.padding is nothing, the first tab starts at the row's edge as before."
+      "verify": "Under the default system, in every fixture, a test measures the selected indicator's distance from the track's top and bottom and, with the first tab and then the last tab selected, from the track's end, and requires all of them to be comp.tabs.track.padding as it resolves on the fixture's stage (4; 2 in the fixtures drawn at a control height of 32, and 4 again in the one drawn at 40) within half a device pixel: rows 36 tall (indicator 28, corner 14, in a track of corner 18), rows 64 tall with stacked icons (`primary-icons`: indicator 56, corner 28, in a track of corner 32), rows that fill (`primary-fill`, `secondary-icons-fill`, `primary-icon-only-fill`), circles (`primary-icon-only`, `primary-single-characters`, `primary-two-icons`: the circle's center is 18 from the end and 18 from the top, the center of the track's half circle), and `primary` again at twice the text size. It hovers and focuses the first and the last tab and measures the state layer and the focus ring the same way. Under `m3-like`, whose comp.tabs.track.padding is nothing, the first tab starts at the row's edge as before."
     },
     {
       "id": "TAB-35",
@@ -413,7 +413,7 @@
     {
       "id": "TAB-44",
       "text": "THE tabs SHALL draw the row at its size: every tab at least the container height of that size tall (comp.tabs.container.height.medium for medium, comp.tabs.container.height.small for small), with the tab padding (comp.tabs.container.padding-inline.medium for medium, comp.tabs.container.padding-inline.small for small), the active indicator's margins (comp.tabs.active-indicator.padding-inline.medium for medium, comp.tabs.active-indicator.padding-inline.small for small; comp.tabs.active-indicator.padding-block.medium for medium, comp.tabs.active-indicator.padding-block.small for small) and the icon size (comp.tabs.icon.size.medium for medium, comp.tabs.icon.size.small for small) of that size. Everything else SHALL be the same at every size: the label's text style (comp.tabs.label.typescale), the gap, the track's inset and corners (comp.tabs.track.padding, comp.tabs.track.shape), every color and every motion, what assistive technology is told and the keyboard model. The heights are minimums (TAB-18): with larger text a small row grows as a medium one does, cuts nothing, and scrolls its tabs inside the track rather than the page (TAB-14). WHILE size is small THE tabs SHALL place a tab's icon before its label in every variant (TAB-18) and SHALL meet the minimum target by its hit area (TAB-5). Size, variant, track and transition are independent: each variant SHALL be drawn at each size, and changing size SHALL NOT change the selected tab, keyboard focus or what is scrolled into view.",
-      "verify": "Test the fixtures primary-small and tonal-small-no-track: the row is 28 tall and the active indicator 20; primary and tonal-no-track are 36 and 28, the control height. Test tonal-small-no-track-long-labels at 200 % text in a stage 320 wide: every label is whole, the row has grown taller, its tabs scroll inside it, and the stage does not scroll sideways. Test primary-small-icons: the icon stands before the label and the row is 28 tall."
+      "verify": "Test the fixtures primary-small and tonal-small-no-track: the row is 28 tall and the active indicator 20; primary and tonal-no-track are 36 and 28, the control height. Test tonal-small-no-track-long-labels at 200 % text in a stage 320 wide: every label is whole, the row has grown taller, its tabs scroll inside it, and the stage does not scroll sideways. Test primary-small-icons: the icon stands before the label and the row is 28 tall. At a control height of 32 (primary-control-height-32, primary-small-control-height-32) the track's inset gives up half of what a small row loses below the control height's reference: the inset is 2, the rows 32 and 24 tall and the active indicators 28 and 20, so a small row stays as tall as a small Button. Above the default it takes none of it back: at a control height of 40 (primary-small-control-height-40) the inset is 4, never more than space50, and the small row is 32 tall with an indicator of 24, as tall as a small Button. At each of 32, 36 and 40 a small row is as tall as a small Button, read from the stage's tokens."
     },
     {
       "id": "TAB-45",
@@ -3615,6 +3615,104 @@
           }
         }
       ]
+    },
+    {
+      "id": "primary-small-control-height-32",
+      "props": {
+        "variant": "primary",
+        "size": "small",
+        "value": "overview",
+        "label": "Project"
+      },
+      "items": [
+        {
+          "kind": "tab",
+          "props": {
+            "value": "overview",
+            "label": "Overview"
+          }
+        },
+        {
+          "kind": "tab",
+          "props": {
+            "value": "activity",
+            "label": "Activity"
+          }
+        },
+        {
+          "kind": "tab",
+          "props": {
+            "value": "settings",
+            "label": "Settings"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "primary-control-height-32",
+      "props": {
+        "variant": "primary",
+        "value": "overview",
+        "label": "Project"
+      },
+      "items": [
+        {
+          "kind": "tab",
+          "props": {
+            "value": "overview",
+            "label": "Overview"
+          }
+        },
+        {
+          "kind": "tab",
+          "props": {
+            "value": "activity",
+            "label": "Activity"
+          }
+        },
+        {
+          "kind": "tab",
+          "props": {
+            "value": "settings",
+            "label": "Settings"
+          }
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "primary-small-control-height-40",
+      "props": {
+        "variant": "primary",
+        "size": "small",
+        "value": "overview",
+        "label": "Project"
+      },
+      "items": [
+        {
+          "kind": "tab",
+          "props": {
+            "value": "overview",
+            "label": "Overview"
+          }
+        },
+        {
+          "kind": "tab",
+          "props": {
+            "value": "activity",
+            "label": "Activity"
+          }
+        },
+        {
+          "kind": "tab",
+          "props": {
+            "value": "settings",
+            "label": "Settings"
+          }
+        }
+      ],
+      "controlHeight": 40
     }
   ],
   "platforms": {

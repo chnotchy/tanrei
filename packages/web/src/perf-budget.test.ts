@@ -19,7 +19,8 @@
 //            `getClientRects`, the offset, client and scroll sizes, `getComputedStyle` — at 100 against 10: the reads
 //            the 90 more cost. A read after a write makes the browser lay the page out again before it answers, so a
 //            component whose every instance reads at build forces a layout per instance. 0 is a build that reads
-//            nothing per instance.
+//            nothing per instance; settling reads each element's display once, after the frame's style is up to date,
+//            which forces nothing, so a component counts one read per element it draws.
 //   updates  how many times the elements drew again (Lit's `updated`, every element counted) for one change of one
 //            property: 1 is the change drawn once.
 //   sheets   the stylesheets the instances' shadow roots adopt that are not shared, at 100 against 1: 0 is a component
@@ -66,10 +67,36 @@ const production = () =>
  * Counts, on `__perf`, every layout and style read the page makes from the start (`reads`), and every `updated` of a
  * Tanrei element by its tag (`updates`). Installed before the bundle runs, so the elements' own references to the
  * prototypes are the counted ones.
+ *
+ * A trace's DOM snapshots are not the page's reads (`traced` counts them apart). Playwright's trace (CI records one on a
+ * retry) snapshots the page before and after each action from a script of its own in the page's world, so through the
+ * same prototypes: it reads every element's scroll offsets and the rectangle of each target, which took a build of 100
+ * Buttons from 0 reads past 10 to 6480. Those reads all happen inside the snapshotter's synchronous `captureSnapshot`,
+ * called on the object its init script puts on the window (before this script runs) under the name below; counted
+ * apart while it runs, a traced attempt measures what an untraced one does, and a retry can pass or show the failure.
  */
 function counters() {
-  const perf = { reads: 0, updates: {} as Record<string, number> };
+  const perf = { reads: 0, traced: 0, updates: {} as Record<string, number> };
   (globalThis as { __perf?: typeof perf }).__perf = perf;
+  let snapshotting = 0;
+  for (const key of Object.keys(window)) {
+    if (!key.startsWith('__playwright_snapshot_streamer_')) continue;
+    const streamer = (window as unknown as Record<string, { captureSnapshot?: (...args: unknown[]) => unknown }>)[key]!;
+    const capture = streamer.captureSnapshot;
+    if (typeof capture !== 'function') continue;
+    streamer.captureSnapshot = function (this: unknown, ...args: unknown[]) {
+      snapshotting++;
+      try {
+        return capture.apply(this, args);
+      } finally {
+        snapshotting--;
+      }
+    };
+  }
+  const read = () => {
+    if (snapshotting) perf.traced++;
+    else perf.reads++;
+  };
   const wrap = (owner: object, name: string) => {
     const descriptor = Object.getOwnPropertyDescriptor(owner, name)!;
     if (descriptor.get) {
@@ -77,7 +104,7 @@ function counters() {
       Object.defineProperty(owner, name, {
         ...descriptor,
         get(this: unknown) {
-          perf.reads++;
+          read();
           return get.call(this);
         },
       });
@@ -86,7 +113,7 @@ function counters() {
       Object.defineProperty(owner, name, {
         ...descriptor,
         value(this: unknown, ...args: unknown[]) {
-          perf.reads++;
+          read();
           return fn.apply(this, args);
         },
       });
@@ -130,16 +157,17 @@ async function budgetPage(page: Page) {
 async function counted(page: Page, act: (page: Page) => Promise<unknown>) {
   await twoFrames(page);
   await page.evaluate(() => {
-    const perf = (globalThis as unknown as { __perf: { reads: number; updates: Record<string, number> } }).__perf;
+    const perf = (globalThis as unknown as { __perf: { reads: number; traced: number; updates: Record<string, number> } }).__perf;
     perf.reads = 0;
+    perf.traced = 0;
     perf.updates = {};
   });
   await act(page);
   await twoFrames(page);
   await twoFrames(page);
   return page.evaluate(() => {
-    const { reads, updates } = (globalThis as unknown as { __perf: { reads: number; updates: Record<string, number> } }).__perf;
-    return { reads, updates: { ...updates }, drawn: Object.values(updates).reduce((sum, count) => sum + count, 0) };
+    const { reads, traced, updates } = (globalThis as unknown as { __perf: { reads: number; traced: number; updates: Record<string, number> } }).__perf;
+    return { reads, traced, updates: { ...updates }, drawn: Object.values(updates).reduce((sum, count) => sum + count, 0) };
   });
 }
 
@@ -151,7 +179,9 @@ const built = (page: Page, markup: string) =>
     });
     await twoFrames(page);
     await page.evaluate((html) => {
-      (globalThis as unknown as { __perf: { reads: number } }).__perf.reads = 0;
+      const perf = (globalThis as unknown as { __perf: { reads: number; traced: number } }).__perf;
+      perf.reads = 0;
+      perf.traced = 0;
       document.querySelector('#pane')!.innerHTML = html;
     }, markup);
   });
@@ -535,6 +565,87 @@ test.describe('upgrading a page that is still loading (a Chromium trace)', () =>
       expect(known.some((pass) => knownAt(pass) === name), `LOADING_KNOWN.${name} (${why}) is no longer seen: remove it`).toBe(true);
     }
   });
+
+  // A frame tells its observers of sizes one after another, in the order they were made, and an observer told after
+  // another one wrote reads a page that is styled and laid out for nothing but that read. A docs page's Tag group was
+  // told its list's first size after another element's observer had written, now and then, and read its members there:
+  // a pass of the whole loading page for the group. Before the first paint it reads them with the read phase's reads
+  // (src/primitives/read-phase.ts), whose observer comes first; its own first report then finds them as they were read.
+  test('a Tag group put in a loading page after another observer of sizes was made reads nothing in its first report (TGR-5)', async ({ page }) => {
+    const bundle = await production();
+    // An observer of the page's own, made before the group's, that writes in its first report.
+    const writer = `const box = document.getElementById('writer'); new ResizeObserver(() => { box.style.blockSize = '1px'; }).observe(box); document.getElementById('pane').innerHTML = ${JSON.stringify(fixtureMarkup('tag-group', 'tags'))};`;
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${read('dist/tanrei.css')}</style><style>body { margin: 0; }</style></head><body><div id="writer"></div><div id="pane"></div><script type="module">${bundle}</script><script type="module">${writer}</script></body></html>`;
+    await page.route(UPGRADE_PAGE, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+    // Loaded once first: the run counted compiles nothing the first did not.
+    await page.goto(UPGRADE_PAGE);
+    await page.goto('about:blank');
+    const events: TraceEvent[] = [];
+    const cdp = await page.context().newCDPSession(page);
+    cdp.on('Tracing.dataCollected', ({ value }) => events.push(...(value as unknown as TraceEvent[])));
+    await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline.stack'] }, transferMode: 'ReportEvents' });
+    await page.goto(UPGRADE_PAGE);
+    await framesOfWork(page);
+    const complete = new Promise<void>((resolve) => cdp.once('Tracing.tracingComplete', () => resolve()));
+    await cdp.send('Tracing.end');
+    await complete;
+    await cdp.detach();
+    const rendered = await page.evaluate(() => document.querySelector('tanrei-tag-group')?.shadowRoot?.querySelector('.list') !== null);
+    expect(rendered, 'the group rendered its list').toBe(true);
+    const forced = forcedPasses(events).map((event) => `${event.name} ${event.args!.beginData!.stackTrace!.slice(0, 4).map((frame) => `${frame.functionName || '(anonymous)'}:${frame.lineNumber}:${frame.columnNumber ?? 0}`).join(' < ')}`);
+    expect(forced, 'passes forced while the page loads and paints').toEqual([]);
+  });
+});
+
+// MOT-3: an element connected where the page draws nothing settles again from the first frame it is drawn in, and the
+// question settling asks then — whether a transition the showing began runs in it — is asked with the read phase's
+// reads, in the report of the page's first resize observer (src/primitives/first-observer.ts), before any write. Asked
+// in an observer of its own, told after the phase's writes, it had the browser style and lay out the page for it,
+// and again after each element it held: on a docs page that was still loading, before DOMContentLoaded.
+test.describe('settling what is first drawn (a Chromium trace)', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'the passes are counted from a Chromium trace');
+
+  test('MOT-3: a container shown in the frame whose read phase writes, its elements let go undrawn, is drawn with no style or layout pass more than the same frame without it forces', async ({ page }) => {
+    await budgetPage(page);
+    // Elements that measure nothing as they are first drawn, so that what is counted is settling's alone: an element's
+    // own observer told after the first one's writes reads a page styled for it (a glyph's, a Button's).
+    const waiting = times(10, () => `${fixtureMarkup('card', 'outlined')}${fixtureMarkup('swatch', 'default')}`);
+    // A table measures its sizes in the frame's read phase, and writes them there.
+    const table = fixtureMarkup('table', loadSpec('table').fixtures[0]!.id);
+    const run = async (hidden: boolean) => {
+      await page.evaluate(
+        ([html, hidden]) => {
+          document.querySelector('#pane')!.innerHTML = `<div id="table"></div><div id="waiting"${hidden ? ' style="display: none"' : ''}>${html}</div>`;
+        },
+        [waiting, hidden] as const,
+      );
+      // Far longer than settling from the first update lasts: the elements are let go, undrawn where the container is hidden.
+      for (let i = 0; i < 3; i++) await twoFrames(page);
+      const counted = await forcedDuring(page, () =>
+        page.evaluate((html) => {
+          // In one task, as a product shows a panel: the table put in, and the container shown — both drawn first in
+          // the next frame, whose read phase the table asks for.
+          document.querySelector('#table')!.innerHTML = html;
+          (document.querySelector('#waiting') as HTMLElement).style.removeProperty('display');
+          // Whether the elements settle in the frame after the first one drawn (held as that one is drawn).
+          requestAnimationFrame(() => requestAnimationFrame(() => ((globalThis as { __held?: boolean }).__held = [...document.querySelectorAll('#waiting [data-tanrei-settling]')].length > 0)));
+        }, table),
+      );
+      const held = await page.evaluate(() => (globalThis as { __held?: boolean }).__held);
+      const settled = await page.evaluate(() => !document.querySelector('#waiting [data-tanrei-settling]'));
+      return { ...counted, held, settled };
+    };
+    // The first run compiles what the others run, and loads what they draw with.
+    await run(true);
+    const drawn = await run(false);
+    const shown = await run(true);
+    expect(drawn.held, 'drawn before, the elements are not held again').toBe(false);
+    expect(shown.held, 'first drawn, the elements are held').toBe(true);
+    expect(shown.settled, 'and let go').toBe(true);
+    const line = `${shown.forced} passes forced with the container first drawn, ${drawn.forced} with it drawn before`;
+    console.log(`perf-budget ${line}`);
+    expect(shown.forced, [line, ...Object.keys(shown.at)].join('\n')).toBeLessThanOrEqual(drawn.forced);
+  });
 });
 
 test.describe('the run-time budgets (perf-budgets.json)', () => {
@@ -553,7 +664,7 @@ test.describe('the run-time budgets (perf-budgets.json)', () => {
       await built(page, markup(10));
       const small = await built(page, markup(10));
       const large = await built(page, markup(100));
-      held('reads', name, large.reads - small.reads, `${small.reads} reads at 10, ${large.reads} at 100`);
+      held('reads', name, large.reads - small.reads, `${small.reads} reads at 10, ${large.reads} at 100${small.traced || large.traced ? ` (and a trace's snapshots read ${small.traced} and ${large.traced}, not counted)` : ''}`);
     });
   }
 

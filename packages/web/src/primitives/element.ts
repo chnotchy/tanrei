@@ -2,7 +2,7 @@ import { type CSSResultGroup, type CSSResultOrNative, LitElement, ReactiveElemen
 import { settleStyles, stillPointerStyles } from '../styles/motion.js';
 import { flatParent, focusedIn } from './flat-tree.js';
 import { takeFormDefaults } from './form-default.js';
-import { lightHost } from './light-hosts.js';
+import { hostRoot } from './host-roots.js';
 import { Settle } from './motion.js';
 
 // The base every element of this package extends, so that what each of them owes from its first frame is written once.
@@ -12,12 +12,13 @@ import { Settle } from './motion.js';
 //                        tree view, a table, an accordion
 //
 // What they carry: MOT-3 (docs/architecture/motion.md) — the element settles from each time it is connected until two
-// frames after its first update there (`Settle`, src/primitives/motion.ts), and nothing in it starts a transition
-// meanwhile. In a shadow root the rule is `settleStyles`, composed after the component's own styles here, so no
-// component lists it — and after it `stillPointerStyles`, which holds a hover under a pointer at rest in a surface that
-// opened (`holdStillPointer()`), left out of an element that draws nothing under a pointer (`drawsHover`). A light-DOM
-// element's stylesheet has both written into it by the build as one rule (`settleRule()`, scripts/build.js), because its
-// rules are the document's.
+// frames after its first update there — and, connected where the page draws nothing (a hidden container, a closed
+// details), again from the first frame it is drawn in until two frames after it (`Settle`, src/primitives/motion.ts) —
+// and nothing in it starts a transition meanwhile. In a shadow root the rule is `settleStyles`, composed after the
+// component's own styles here, so no component lists it — and after it `stillPointerStyles`, which holds a hover under
+// a pointer at rest in a surface that opened (`holdStillPointer()`), left out of an element that draws nothing under a
+// pointer (`drawsHover`). A light-DOM element's stylesheet has both written into it by the build as one rule
+// (`settleRule()`, scripts/build.js), because its rules are the document's.
 //
 // Settling is no substitute for a first state written where the element renders (`willUpdate`): a state written late
 // still shows wrong for the frame it is late, only without fading. The element that appears — a surface an overlay
@@ -134,12 +135,27 @@ async function keep(element: Element, options: FocusOptions | undefined, was: El
 
 /**
  * An element of this package with a shadow root: MOT-3's settling, its rule composed last in the element's styles, and
- * a `focus()` called before it (or what holds it) has drawn kept until it has.
+ * a `focus()` called before it (or what holds it) has drawn kept until it has. It tells when it is connected and
+ * disconnected, as a light-DOM element does (src/primitives/host-roots.ts): what the product slots into it stays in the
+ * product's shadow root, so a `.tanrei-icon` in a dialog's body or a button's label is marked to mirror in
+ * right-to-left, and a `.tanrei-link` there is given what the Link's script adds. Not in the shadow root of another
+ * element of the package, whose content the package draws itself (an app bar's buttons).
  */
 export abstract class TanreiElement extends LitElement {
   constructor() {
     super();
     new Settle(this);
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    const root = this.getRootNode() as ShadowRoot;
+    hostRoot(this, root.host instanceof TanreiElement ? null : root);
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    hostRoot(this, null);
   }
 
   /**
@@ -207,7 +223,7 @@ export abstract class TanreiElement extends LitElement {
 /**
  * An element of this package that draws in the light DOM: MOT-3's settling; its stylesheet carries the rule
  * (`settleRule()`). It tells when it is connected and disconnected, so that what the product puts in it is read in a
- * shadow root too, as it is in the document, whose observers cannot see into one (src/primitives/light-hosts.ts): a
+ * shadow root too, as it is in the document, whose observers cannot see into one (src/primitives/host-roots.ts): a
  * `.tanrei-icon` in an accordion's header or a tree view's row is marked to mirror in right-to-left, and a
  * `.tanrei-link` (an app shell's skip link) is given what the Link's script adds, its label's own direction among it.
  */
@@ -219,11 +235,11 @@ export abstract class TanreiLightElement extends ReactiveElement {
 
   override connectedCallback() {
     super.connectedCallback();
-    lightHost(this, true);
+    hostRoot(this, this.getRootNode());
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    lightHost(this, false);
+    hostRoot(this, null);
   }
 }

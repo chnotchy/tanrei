@@ -14,18 +14,18 @@
 // it: nothing is drawn wrong and then corrected.
 //
 // The moment is a resize observer's: a frame delivers the first report of an element just observed after its layout,
-// and the observer here is given the document's root element in a frame callback of its own each time it is asked for,
-// and lets it go when it reports (`src/primitives/read-phase.test.ts` holds the order in every engine). Never `observe()` it from a resize observer's callback (a request that arrives while
-// the phase runs waits for the next frame's): an element given to an observer in the middle of the reports of a frame,
-// no deeper in the tree than the last one reported, is left for the next frame, and the browser reports an error
-// ("ResizeObserver loop completed with undelivered notifications"). A root element with no box (a document that is not
-// rendered) is reported never: its reads are made in a task after the frame instead. Where there is no resize observer
-// they are made in the frame callback, before its layout — one style and layout for all of them, still.
+// and the page's first observer (src/primitives/first-observer.ts, which says why it is first) is given the document's
+// root element in a frame callback of its own each time the phase is asked for, and lets it go when it reports
+// (`src/primitives/read-phase.test.ts` holds the order in every engine). A request that arrives while the phase runs
+// waits for the next frame's. A root element with no box (a document that is not rendered) is reported never: its
+// reads are made in a task after the frame instead. Where there is no resize observer they are made in the frame
+// callback, before its layout — one style and layout for all of them, still.
 //
 // What is read here is read a frame later than in the element's own turn. Do not use it for what a script that waits
 // for the element (`updateComplete`) must find in place, nor for a read whose answer the element's first style must
 // have (a presentation that motion is drawn from: what is styled once is drawn from, MOT-3 aside).
 
+import { firstObserver, reports } from './first-observer.js';
 import { type PhaseRead, readThenWrite } from './read-together.js';
 
 export { type PhaseRead, readTogether } from './read-together.js';
@@ -34,24 +34,29 @@ export { type PhaseRead, readTogether } from './read-together.js';
 const queued = new Map<object, PhaseRead>();
 let frame = 0;
 let observing = false;
-// Made with the module, before the elements that ask for it make theirs, and kept observing an element that is in no
-// document, which is never reported: a frame's observers are told in the order they started to observe (WebKit forgets
-// an observer that observes nothing, and counts it from its next `observe()`), so the phase comes before what a page or
-// an element observes, and whatever they read there reads what the phase wrote.
-const observer: ResizeObserver | null = typeof ResizeObserver === 'undefined' || typeof document === 'undefined' ? null : new ResizeObserver(() => run());
-observer?.observe(document.createElement('div'));
 
-/** The reads queued, then the writes they returned, in the order they were asked for. */
-function run() {
+/**
+ * The reads queued, in the order they were asked for, taken off the queue: the root element's report asks for them
+ * (with every other read of that report, before any write), or the task after the frame where it is not reported.
+ */
+function due(): PhaseRead[] {
   if (observing) {
     observing = false;
-    observer?.unobserve(document.documentElement);
+    firstObserver?.unobserve(document.documentElement);
   }
-  if (!queued.size) return;
-  const due = [...queued.values()];
+  const reads = [...queued.values()];
   queued.clear();
-  // One element's failure is not another's: every read and write runs, and the first failure is the phase's.
-  readThenWrite(due);
+  return reads;
+}
+
+// The first report the observer makes after the module is run — of an element in no document, which every engine
+// reports once — reads what was asked by then, without a frame callback: where frame callbacks are held (a test's
+// page clock holds `requestAnimationFrame` with its timers) the elements that asked as the page was built are read all
+// the same, as the frame's layout leaves them.
+if (firstObserver) {
+  const nothing = document.createElement('div');
+  reports.set(nothing, due);
+  firstObserver.observe(nothing);
 }
 
 function schedule() {
@@ -59,15 +64,14 @@ function schedule() {
   frame = requestAnimationFrame(() => {
     frame = 0;
     if (!queued.size) return;
-    if (!observer) {
-      run();
-      return;
-    }
+    // One element's failure is not another's: every read and write runs, and the first failure is the phase's.
+    if (!firstObserver) return readThenWrite(due());
     observing = true;
-    observer.observe(document.documentElement);
+    reports.set(document.documentElement, due);
+    firstObserver.observe(document.documentElement);
     // Reported in this frame, after its layout, unless the root element has no box: then after the frame.
     setTimeout(() => {
-      if (observing) run();
+      if (observing) readThenWrite(due());
     });
   });
 }

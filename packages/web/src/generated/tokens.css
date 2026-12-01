@@ -5140,8 +5140,8 @@
     --tanrei-comp-navigation-drawer-header-typescale-letter-spacing: var(--tanrei-sys-typescale-heading-5-letter-spacing);
     --tanrei-comp-navigation-drawer-header-typescale-line-height: var(--tanrei-sys-typescale-heading-5-line-height);
     --tanrei-comp-navigation-drawer-heading-color: var(--tanrei-sys-color-on-surface-variant);
-    --tanrei-comp-navigation-drawer-heading-height-medium: round(nearest, calc(var(--tanrei-dial-size-unit) * 9), var(--tanrei-dial-size-unit));
-    --tanrei-comp-navigation-drawer-heading-height-small: round(nearest, calc(var(--tanrei-dial-size-unit) * 7), var(--tanrei-dial-size-unit));
+    --tanrei-comp-navigation-drawer-heading-height-medium: var(--tanrei-sys-control-height-medium);
+    --tanrei-comp-navigation-drawer-heading-height-small: var(--tanrei-sys-control-height-small);
     --tanrei-comp-navigation-drawer-heading-typescale-font-family: var(--tanrei-sys-typescale-label-small-font-family);
     --tanrei-comp-navigation-drawer-heading-typescale-font-size: var(--tanrei-sys-typescale-label-small-font-size);
     --tanrei-comp-navigation-drawer-heading-typescale-font-weight: var(--tanrei-sys-typescale-label-small-font-weight);
@@ -7677,7 +7677,7 @@
     --tanrei-comp-tabs-primary-underline-color: rgb(0 0 0 / 0);
     --tanrei-comp-tabs-primary-underline-shape: var(--tanrei-sys-shape-corner-extra-small);
     --tanrei-comp-tabs-primary-underline-shape-pill: 0;
-    --tanrei-comp-tabs-primary-underline-thickness: round(nearest, calc(var(--tanrei-dial-stroke-unit) * 3), 0.25px);
+    --tanrei-comp-tabs-primary-underline-thickness: var(--tanrei-sys-border-thick);
     --tanrei-comp-tabs-secondary-active-indicator-color: rgb(0 0 0 / 0);
     --tanrei-comp-tabs-secondary-active-indicator-shape: var(--tanrei-sys-shape-corner-full);
     --tanrei-comp-tabs-secondary-active-indicator-shape-pill: 1;
@@ -7910,7 +7910,7 @@
     --tanrei-comp-tabs-tonal-underline-shape: var(--tanrei-sys-shape-corner-none);
     --tanrei-comp-tabs-tonal-underline-shape-pill: 0;
     --tanrei-comp-tabs-tonal-underline-thickness: var(--tanrei-sys-border-thick);
-    --tanrei-comp-tabs-track-padding: var(--tanrei-sys-space-space50);
+    --tanrei-comp-tabs-track-padding: min(var(--tanrei-sys-space-space50), max(0px, round(nearest, calc(var(--tanrei-sys-space-space75) + (var(--tanrei-comp-tabs-container-height-small) - calc(max(var(--tanrei-dial-control-height), 2.5rem) + var(--tanrei-dial-size-unit) * -2)) / 2), 0.25px)));
     --tanrei-comp-tabs-track-shape: var(--tanrei-sys-shape-corner-full);
     --tanrei-comp-tabs-track-shape-pill: 1;
     --tanrei-comp-tabs-track-visible: on;

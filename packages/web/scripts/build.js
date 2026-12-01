@@ -9,7 +9,7 @@
 // clear an earlier build's files first.
 import fs from 'node:fs';
 import path from 'node:path';
-import { build } from 'esbuild';
+import { build, transformSync } from 'esbuild';
 import { allStylesheets } from './stylesheets.js';
 import { writeThirdPartyLicenses } from '../../tools/src/third-party.js';
 import { declarations, resolved, tokensIn, writeConditions } from './conditions.js';
@@ -18,6 +18,8 @@ import { CONFIG } from '@tanrei/tokens-build/config';
 import { themeColors } from '@tanrei/tokens-build/emit/resolved';
 import { cssLiteralsPlugin, minifyCssLiterals } from './css-literals.js';
 import { sourceSideEffectsPlugin } from './source-side-effects.js';
+import { writeBundledForms } from './bundled-forms.js';
+import { fileSelectors } from './filed-selectors.js';
 
 fs.mkdirSync('dist', { recursive: true });
 // Letter-spacing follows the script of the text (src/styles/script-tracking.ts): one source, shared with the
@@ -39,10 +41,12 @@ fs.writeFileSync('dist/callout.css', sheet('src/components/callout/callout.css')
 // The empty state before its element is defined (EMP-1, EMP-2): the place its server-rendered words keep.
 fs.writeFileSync('dist/empty-state.css', sheet('src/components/empty-state/empty-state.css'));
 // The menu drawn in place before its elements are defined (MNU-19's verify): the block size its surface will have.
-fs.copyFileSync('src/components/menu/menu.css', 'dist/menu.css');
+// It, the menubar's and the cloak are written with every selector filed under the element it styles
+// (scripts/filed-selectors.js): a page loads them whole, and a rule an engine cannot file is tried on every element.
+fs.writeFileSync('dist/menu.css', fileSelectors(fs.readFileSync('src/components/menu/menu.css', 'utf8'), 'menu.css'));
 fs.copyFileSync('src/components/keyboard-shortcut/keyboard-shortcut.css', 'dist/keyboard-shortcut.css');
 // The menubar before its elements are defined, and where script does not run (MBR-45): its link items, as links that work.
-fs.copyFileSync('src/components/menubar/menubar.css', 'dist/menubar.css');
+fs.writeFileSync('dist/menubar.css', fileSelectors(fs.readFileSync('src/components/menubar/menubar.css', 'utf8'), 'menubar.css'));
 // The app bar before its element is defined (APB-34): the block size it will have, so the page under it does not move.
 fs.copyFileSync('src/components/app-bar/app-bar.css', 'dist/app-bar.css');
 // Prose leaves alone what is inside a Tanrei element (PRS-16): the stylesheet's source names the opt-out class, and the
@@ -78,7 +82,7 @@ const counted = (source, file) => {
 // a group's overflow box is counted by its `max` and its `total`.
 fs.writeFileSync('dist/avatar.css', counted(fs.readFileSync('src/components/avatar/avatar.css', 'utf8'), 'avatar.css'));
 const cloakCounted = counted(cloakSource, 'cloak.css');
-fs.writeFileSync('dist/cloak.css', cloakCounted.replace(CLOAK_ELEMENTS, [...new Set(tags)].map((tag) => `:where(${tag}:not(:defined))`).join(',\n  ')));
+fs.writeFileSync('dist/cloak.css', fileSelectors(cloakCounted.replace(CLOAK_ELEMENTS, [...new Set(tags)].map((tag) => `:where(${tag}:not(:defined))`).join(',\n  ')), 'cloak.css'));
 // The corner-smoothing rule is one source (src/styles/shape.ts, shared by the components' shadow styles); for a
 // light-DOM box it is the same text as a stylesheet.
 const { SHAPE_CSS } = await import('../dist/styles/shape.js');
@@ -188,21 +192,27 @@ const PREVIOUS_NEXT_SHAPE = '/* previous-next-links:shape */';
 const previousNextSource = writeGlyphAxes(sheet('src/styles/previous-next-links.css'));
 if (!previousNextSource.includes(PREVIOUS_NEXT_SHAPE)) throw new Error('previous-next-links.css: nowhere to write the corner rule');
 fs.writeFileSync('dist/previous-next-links.css', previousNextSource.replace(PREVIOUS_NEXT_SHAPE, shapeFor(':where(.tanrei-previous-next-links-item)')));
+// The text of a stylesheet as an element carries it, to add it to the root it is connected to, as a JavaScript string:
+// without its comments and its whitespace, by esbuild's CSS printer, which changes nothing else (no rule, selector or
+// value is rewritten: `minifyWhitespace` alone). The stylesheet in dist/ is the source as it is. A warning fails the build.
+function carried(source) {
+  const { code, warnings } = transformSync(source, { loader: 'css', minifyWhitespace: true, logLevel: 'silent' });
+  if (warnings.length) throw new Error(`a stylesheet an element carries: ${warnings.map((warning) => warning.text).join('; ')}`);
+  return JSON.stringify(code.trim());
+}
 // The table (specs/table.spec.json) is an element with no shadow root and one stylesheet that draws everything:
-// dist/table.css is the source as it is, for a page that draws its tables before any script runs, and the same text
-// (without its comments) is written into the element, which adds it to the root it is connected to — the compiled
-// module here, the bundle below.
+// dist/table.css is the source, with the rules by column position written at its `table:positions` mark (the element
+// adds none to the page for the positions they cover: src/components/table/table.positions.ts), for a page that draws
+// its tables before any script runs; and the same text (without its comments) is written into the element, which
+// adds it to the root it is connected to — the compiled module here, the bundle below.
 const TABLE_CSS_NAME = 'TANREI_TABLE_CSS';
-const tableSource = settled('tanrei-table', sheet('src/styles/table.css'));
+const TABLE_POSITIONS = '/* table:positions */';
+const { shippedPositionRules } = await import('../dist/components/table/table.positions.js');
+const tableSheet = sheet('src/styles/table.css');
+if (tableSheet.split(TABLE_POSITIONS).length !== 2) throw new Error('table.css: expected one mark to write the rules by column position at');
+const tableSource = settled('tanrei-table', tableSheet.replace(TABLE_POSITIONS, () => shippedPositionRules().replace(/\n/g, '\n  ')));
 fs.writeFileSync('dist/table.css', tableSource);
-const tableText = JSON.stringify(
-  tableSource
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join('\n'),
-);
+const tableText = carried(tableSource);
 const tableModule = fs.readFileSync('dist/components/table/table.js', 'utf8');
 // Once in the source (a `declare const`, which is not emitted, and one read of it); a module the build already wrote
 // into holds the text instead, and is written again from the compiler's output only when that changes.
@@ -281,14 +291,7 @@ const LIGHT_SHEETS = [
   },
 ].map((light) => {
   fs.writeFileSync(`dist/${light.file}.css`, light.source);
-  const text = JSON.stringify(
-    light.source
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .join('\n'),
-  );
+  const text = carried(light.source);
   const compiled = fs.readFileSync(light.module, 'utf8');
   // Once in the source; a module the build already wrote into holds the text instead (see the table's, above).
   if (compiled.split(light.name).length === 2) fs.writeFileSync(light.module, compiled.replace(light.name, () => text));
@@ -304,14 +307,7 @@ const accordionSource = writeGlyphAxes(sheet('src/styles/accordion.css'));
 if (!accordionSource.includes(ACCORDION_SHAPE)) throw new Error('accordion.css: nowhere to write the corner rule');
 const accordionCss = settled('tanrei-accordion', accordionSource.replace(ACCORDION_SHAPE, SHAPE_CSS.replaceAll(':where([data-tanrei-shape])', '&').replaceAll('[data-tanrei-shape]', '&').replace(/^/gm, '    ').trimStart()));
 fs.writeFileSync('dist/accordion.css', accordionCss);
-const accordionText = JSON.stringify(
-  accordionCss
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join('\n'),
-);
+const accordionText = carried(accordionCss);
 const accordionModule = fs.readFileSync('dist/components/accordion/accordion.js', 'utf8');
 if (accordionModule.split(ACCORDION_CSS_NAME).length === 2) fs.writeFileSync('dist/components/accordion/accordion.js', accordionModule.replace(ACCORDION_CSS_NAME, () => accordionText));
 else if (!accordionModule.includes(':where(tanrei-accordion)')) throw new Error(`accordion.js: expected one ${ACCORDION_CSS_NAME} to write accordion.css into`);
@@ -325,14 +321,7 @@ const tableOfContentsSource = sheet('src/styles/table-of-contents.css');
 if (!tableOfContentsSource.includes(TABLE_OF_CONTENTS_SHAPE)) throw new Error('table-of-contents.css: nowhere to write the corner rule');
 const tableOfContentsCss = settled('tanrei-table-of-contents', tableOfContentsSource.replace(TABLE_OF_CONTENTS_SHAPE, SHAPE_CSS.replaceAll(':where([data-tanrei-shape])', '&').replaceAll('[data-tanrei-shape]', '&').replace(/^/gm, '    ').trimStart()));
 fs.writeFileSync('dist/table-of-contents.css', tableOfContentsCss);
-const tableOfContentsText = JSON.stringify(
-  tableOfContentsCss
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join('\n'),
-);
+const tableOfContentsText = carried(tableOfContentsCss);
 const tableOfContentsFile = 'dist/components/table-of-contents/table-of-contents.js';
 const tableOfContentsModule = fs.readFileSync(tableOfContentsFile, 'utf8');
 if (tableOfContentsModule.split(TABLE_OF_CONTENTS_CSS_NAME).length === 2) fs.writeFileSync(tableOfContentsFile, tableOfContentsModule.replace(TABLE_OF_CONTENTS_CSS_NAME, () => tableOfContentsText));
@@ -421,10 +410,13 @@ for (const file of fs.readdirSync('dist', { recursive: true })) {
   const { code, edits } = minifyCssLiterals(source);
   if (edits.length) fs.writeFileSync(`dist/${file}`, code);
 }
+// Each module's bundled form, from the module as it is now complete (scripts/bundled-forms.js): what a browser bundler
+// takes, with the `DEBUG` constant written in place as the bare `process.env.NODE_ENV` test it replaces.
+const bundledForms = writeBundledForms('dist');
 // `@tanrei/web/links/node`, the build-time helper (src/links/node/REQUIREMENTS.md). It runs under Node only
 // and is JavaScript with types written beside it, so the compiler above does not emit it: its files are copied as
 // they are. Nothing the bundle above is made from imports it (LKD-1; src/links/node/test/surface.test.mjs).
 fs.mkdirSync('dist/links/node', { recursive: true });
 for (const file of fs.readdirSync('src/links/node')) if (/\.(?:js|d\.ts)$/.test(file)) fs.copyFileSync(`src/links/node/${file}`, `dist/links/node/${file}`);
 fs.chmodSync('dist/links/node/cli.js', 0o755);
-console.log('✔ web: dist/tokens.css, dist/icons.css, dist/text.css, dist/prose.css, dist/link.css, dist/steps.css, dist/timeline.css, dist/previous-next-links.css, dist/code.css, dist/table.css, dist/accordion.css, dist/table-of-contents.css, dist/description-list.css, dist/figure.css, dist/app-shell.css, dist/page-header.css, dist/link-card.css, dist/tree-view.css, dist/breadcrumbs.css, dist/skeleton.css, dist/shape.css, dist/callout.css, dist/empty-state.css, dist/avatar.css, dist/keyboard-shortcut.css, dist/menubar.css, dist/app-bar.css, dist/cloak.css, dist/systems/*.css, dist/systems/*.components.json, dist/systems/<id>.theme-color.json, dist/<id>.js, dist/all.js, dist/custom-elements/*.json, dist/tanrei.bundle.js' + conditionedForSystems.map((file) => `, ${file}`).join(''));
+console.log(`✔ web: dist/tokens.css, dist/icons.css, dist/text.css, dist/prose.css, dist/link.css, dist/steps.css, dist/timeline.css, dist/previous-next-links.css, dist/code.css, dist/table.css, dist/accordion.css, dist/table-of-contents.css, dist/description-list.css, dist/figure.css, dist/app-shell.css, dist/page-header.css, dist/link-card.css, dist/tree-view.css, dist/breadcrumbs.css, dist/skeleton.css, dist/shape.css, dist/callout.css, dist/empty-state.css, dist/avatar.css, dist/keyboard-shortcut.css, dist/menubar.css, dist/app-bar.css, dist/cloak.css, dist/systems/*.css, dist/systems/*.components.json, dist/systems/<id>.theme-color.json, dist/<id>.js, dist/all.js, dist/custom-elements/*.json, dist/tanrei.bundle.js, ${bundledForms.length} bundled forms (dist/bundled/)` + conditionedForSystems.map((file) => `, ${file}`).join(''));

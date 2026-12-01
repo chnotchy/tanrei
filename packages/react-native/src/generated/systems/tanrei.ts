@@ -15953,7 +15953,7 @@ export const tanrei = {
             activeIndicatorThickness: 3,
             activeIndicatorShape: 9999,
             underlineColor: { kind: "none" },
-            underlineThickness: 3,
+            underlineThickness: 2,
             underlineShape: 3,
             stateLayerColor: { kind: "role", role: "onSecondaryContainer" },
             selectedContainerColor: { kind: "none" },
@@ -15981,7 +15981,7 @@ export const tanrei = {
             activeIndicatorThickness: 3,
             activeIndicatorShape: 9999,
             underlineColor: { kind: "none" },
-            underlineThickness: 3,
+            underlineThickness: 2,
             underlineShape: 3,
             stateLayerColor: { kind: "role", role: "onSecondaryContainer" },
             selectedContainerColor: {
@@ -16014,7 +16014,7 @@ export const tanrei = {
             activeIndicatorThickness: 3,
             activeIndicatorShape: 9999,
             underlineColor: { kind: "none" },
-            underlineThickness: 3,
+            underlineThickness: 2,
             underlineShape: 3,
             stateLayerColor: { kind: "role", role: "onSecondaryContainer" },
             selectedContainerColor: {
@@ -16047,7 +16047,7 @@ export const tanrei = {
             activeIndicatorThickness: 3,
             activeIndicatorShape: 9999,
             underlineColor: { kind: "none" },
-            underlineThickness: 3,
+            underlineThickness: 2,
             underlineShape: 3,
             stateLayerColor: { kind: "role", role: "onSecondaryContainer" },
             selectedContainerColor: {
@@ -16091,7 +16091,7 @@ export const tanrei = {
             activeIndicatorThickness: 3,
             activeIndicatorShape: 9999,
             underlineColor: { kind: "none" },
-            underlineThickness: 3,
+            underlineThickness: 2,
             underlineShape: 3,
             stateLayerColor: {
               kind: "alpha",

@@ -1,5 +1,6 @@
 import { LitElement, type PropertyDeclarations, type PropertyValues, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
+import { styleMap } from 'lit/directives/style-map.js';
 import { hiddenHost } from '../../primitives/hidden.js';
 import {
   AppearController,
@@ -218,8 +219,12 @@ export class TanreiFabMenuItem extends TanreiElement {
 
   protected override render() {
     // FBM-19: `.appear` is what moves as the item appears and leaves; the container keeps its own state transitions.
+    // `--_order` is written as one property of its own (`styleMap`), never as the whole style attribute: the appearance
+    // holds the box's transitions in its inline style (`transition-property: none`, src/primitives/motion.ts), and an
+    // attribute written whole as the order changes would take the hold away: a style read before the controller puts it
+    // back would start the entrance of an item drawn whole at once.
     return html`
-      <div class=${classMap({ appear: true, open: this.shown, 'in-place': this.inPlace })} style="--_order: ${this.order}">
+      <div class=${classMap({ appear: true, open: this.shown, 'in-place': this.inPlace })} style=${styleMap({ '--_order': String(this.order) })}>
         <div
           part="container"
           class="container p"
@@ -550,21 +555,30 @@ export class TanreiFabMenu extends TanreiElement {
    * FollowController when something can have moved, frame by frame only while something does.
    */
   private readonly follow = (): boolean => {
-    const box = this.toggleButton?.getBoundingClientRect();
-    // The list's width only decides which edge holds it (placeFabMenu); the viewport's height is where its bottom is.
-    const width = this.list?.getBoundingClientRect().width;
-    const root = document.documentElement;
-    const layout = `${box?.x},${box?.y},${box?.width},${box?.height},${root.clientWidth},${root.clientHeight},${width},${getComputedStyle(this).direction}`;
+    const layout = this.readLayout();
     if (layout === this.lastLayout) return false;
     this.lastLayout = layout;
     this.place();
     return true;
   };
 
+  /**
+   * What the placement was made for, as one comparable string, read and nothing written: FollowController reads it in
+   * the frame's read phase, after the frame's own style and layout (src/primitives/follow.ts says why).
+   */
+  private readLayout(): string {
+    const box = this.toggleButton?.getBoundingClientRect();
+    // The list's width only decides which edge holds it (placeFabMenu); the viewport's height is where its bottom is.
+    const width = this.list?.getBoundingClientRect().width;
+    const root = document.documentElement;
+    return `${box?.x},${box?.y},${box?.width},${box?.height},${root.clientWidth},${root.clientHeight},${width},${getComputedStyle(this).direction}`;
+  }
+
   private readonly following = new FollowController(this, {
     followed: () => [this.toggleButton],
     sized: () => [this.list],
     check: this.follow,
+    changed: () => this.readLayout() !== this.lastLayout,
   });
 
   private stopFollowing() {

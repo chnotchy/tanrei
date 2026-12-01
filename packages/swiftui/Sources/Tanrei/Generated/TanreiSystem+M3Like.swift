@@ -6735,7 +6735,7 @@ private let m3LikeNavigationDrawerTokens = TanreiNavigationDrawerTokens(
       collapsedContainerWidth: 80,
       collapsedItemContainerWidth: 56,
       collapsedItemContainerPaddingBlock: 0,
-      headingHeight: 36
+      headingHeight: 40
     ),
     small: TanreiNavigationDrawerSizeTokens(
       containerGap: 2,
@@ -6751,7 +6751,7 @@ private let m3LikeNavigationDrawerTokens = TanreiNavigationDrawerTokens(
       collapsedContainerWidth: 56,
       collapsedItemContainerWidth: 32,
       collapsedItemContainerPaddingBlock: 8,
-      headingHeight: 28
+      headingHeight: 32
     )
   ),
   hovered: TanreiNavigationDrawerStateTokens(

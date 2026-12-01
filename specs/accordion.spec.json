@@ -1233,6 +1233,66 @@
           "content": "Twelve rules come from the layers below this one."
         }
       ]
+    },
+    {
+      "id": "small-control-height-32",
+      "props": {
+        "size": "small"
+      },
+      "items": [
+        {
+          "kind": "item",
+          "props": {
+            "label": "What is a design token?",
+            "open": true
+          },
+          "content": "A named design decision: a color, a size, a duration. Components read tokens and never a literal value."
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "Which platforms are covered?"
+          },
+          "content": "Web Components, SwiftUI, Jetpack Compose, Flutter and React Native, from one set of tokens and specs."
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "How do I change the look?"
+          },
+          "content": "With a layer: a file that sets the dials and, where a product needs it, single tokens."
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "plain-control-height-32",
+      "props": {},
+      "items": [
+        {
+          "kind": "item",
+          "props": {
+            "label": "What is a design token?",
+            "open": true
+          },
+          "content": "A named design decision: a color, a size, a duration. Components read tokens and never a literal value."
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "Which platforms are covered?"
+          },
+          "content": "Web Components, SwiftUI, Jetpack Compose, Flutter and React Native, from one set of tokens and specs."
+        },
+        {
+          "kind": "item",
+          "props": {
+            "label": "How do I change the look?"
+          },
+          "content": "With a layer: a file that sets the dials and, where a product needs it, single tokens."
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {

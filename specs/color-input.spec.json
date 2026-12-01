@@ -583,6 +583,31 @@
         "value": "#0f766e",
         "disabled": true
       }
+    },
+    {
+      "id": "stacked-small-control-height-32",
+      "props": {
+        "label": "Brand color",
+        "value": "#0f766e",
+        "size": "small"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "stacked-empty-control-height-32",
+      "props": {
+        "label": "Brand color"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "stacked-large-control-height-32",
+      "props": {
+        "label": "Brand color",
+        "value": "#0f766e",
+        "size": "large"
+      },
+      "controlHeight": 32
     }
   ],
   "platforms": {

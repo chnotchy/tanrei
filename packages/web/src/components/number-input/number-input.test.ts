@@ -20,6 +20,9 @@ import { ZERO, canonical, clamp, decimalFromString, decimalOf, format, numberFor
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectBoxTakesContainerSize } from '../../../test/input-box-size.js';
 import { askForFrame } from '../../../test/frame-asked.js';
+import { mountForAppearing, shownAfterMountedHidden } from '../../../test/first-frame.js';
+import { PROPERTIES, expectFirstFrameAtRest } from '../../../test/frames.js';
+import { shownAgain } from '../../../test/shown-again.js';
 
 const spec = loadSpec('number-input');
 type P = Page;
@@ -458,6 +461,18 @@ test.describe('behavior: the box', () => {
     await setField(page, 'auto', { supportingText: 'x' });
     expect(await drawn('auto')).toBe(false);
     expect(await input(page, 'auto').getAttribute('aria-required')).toBe('true');
+  });
+
+  test('NMI-8, MOT-3: a number input mounted where the page draws nothing (a hidden container) is drawn at rest in the first frame it is shown — its floating label is not narrowed over the steppers’ length it measured at nothing while hidden', async ({ page }) => {
+    // Hidden, the steppers measure 0 and the label may reach the end; shown, they are measured in the first frame and
+    // the label ends before them. The element settles from that frame, not from its first update.
+    const ids = ['filled-empty', 'filled-value', 'outlined-empty', 'outlined-value'];
+    await mountForAppearing(page, spec, { fixtures: spec.fixtures.filter((f) => ids.includes(f.id)) });
+    for (const id of ids) {
+      const seen = await shownAfterMountedHidden(page, id);
+      expect(seen.motions, `${id}: no transition runs`).toEqual([]);
+      expectFirstFrameAtRest(seen);
+    }
   });
 
   test('NMI-8: a filled or outlined label rests in the input line in label.typescale while the input is empty and not focused, and floats otherwise — to the top of a filled container, onto an outlined one’s top edge with its gap — in label.floated-typescale, over motion.label-*; a filled number input keeps its height; the placeholder, the prefix and the suffix show only while the label is not in the input line; a label that does not fit wraps and ends before the steppers; the label it floats is its Field’s, or its own; labelHidden — its own or its Field’s — draws none, and a stacked input draws none at all', async ({ page }) => {
@@ -2057,6 +2072,65 @@ test.describe('behavior: exposure, forms, size and direction', () => {
     expect(errors).toEqual([]);
   });
 
+  test('NMI-37: an input that is not rendered (an ancestor `display: none`) keeps its steppers beside its line, and is drawn so from the frame it is shown again in — a box of nothing does not read as steppers below the line', async ({ page }) => {
+    await mountFixtures(page, spec, { fixtures: [] });
+    const seen = await page.evaluate(async () => {
+      const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const holder = document.createElement('div');
+      holder.style.cssText = 'inline-size: 280px';
+      const input = Object.assign(document.createElement('tanrei-number-input'), { variant: 'outlined', label: 'Quantity', required: true, requiredText: 'Required', incrementLabel: 'Increase', decrementLabel: 'Decrease' });
+      holder.append(input);
+      document.body.append(holder);
+      await input.updateComplete;
+      for (let i = 0; i < 4; i++) await frame();
+      const root = input.shadowRoot!;
+      const wrapped = () => root.querySelector('.field')!.hasAttribute('data-wrapped');
+      const drawn = wrapped();
+      // Hidden: the frame after reports every box at nothing, and the read phase of the next one reads them.
+      holder.style.display = 'none';
+      for (let i = 0; i < 4; i++) await frame();
+      const hidden = wrapped();
+      // Shown again: an observer made after every observer of the input is told after them, in the frame the input is
+      // laid out again in — what it finds is what that frame paints.
+      holder.style.removeProperty('display');
+      const shown = await new Promise<boolean>((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          resolve(wrapped());
+        });
+        observer.observe(root.querySelector('.input')!);
+      });
+      holder.remove();
+      return { drawn, hidden, shown };
+    });
+    expect(seen).toEqual({ drawn: false, hidden: false, shown: false });
+  });
+
+  test('NMI-8: an input that is not rendered (an ancestor `display: none`) keeps the length its steppers take, and its floating label ends before them from the frame it is shown again in — steppers of nothing do not give the label their room, to move back from', async ({ page }) => {
+    await mountFixtures(page, spec, { fixtures: [] });
+    await page.evaluate(async () => {
+      const holder = document.createElement('div');
+      holder.id = 'shown-again';
+      holder.style.cssText = 'inline-size: 280px';
+      const input = Object.assign(document.createElement('tanrei-number-input'), { variant: 'outlined', label: 'Quantity', value: 3, incrementLabel: 'Increase', decrementLabel: 'Decrease' });
+      holder.append(input);
+      document.body.append(holder);
+      await input.updateComplete;
+    });
+    await askForFrame(page);
+    const holder = page.locator('#shown-again');
+    const steppers = () => holder.locator('tanrei-number-input .field').evaluate((el: HTMLElement) => el.style.getPropertyValue('--_steppers'));
+    await expect.poll(steppers).toMatch(/^[1-9][\d.]*px$/);
+    const drawn = await steppers();
+    // Shown again: the label's end (`max-inline-size`, which moves as the label floats) is where it rests from the first frame.
+    const seen = await shownAgain(holder, {
+      whileHidden: async () => expect(await steppers(), 'the steppers’ length while the input is not rendered').toBe(drawn),
+      sample: { properties: [...PROPERTIES, 'max-inline-size'] },
+    });
+    expect(seen.motions.map((motion) => `${motion.name} on ${motion.on}`), 'what moves once the input is shown again').toEqual([]);
+    expectFirstFrameAtRest(seen);
+  });
+
   test('NMI-37: the container and the input’s line are watched for wrapping while the input is on the page and given back when it leaves — after it was drawn, after it came back, and when it left before its first update ended', async ({ page }) => {
     await mountFixtures(page, spec, { fixtures: [] });
     const watched = await page.evaluate(async () => {
@@ -2575,7 +2649,7 @@ test.describe('accessibility', () => {
 test.describe('fixtures', () => {
   test('every fixture is mounted and visible, with the name, the floating label, the number in its locale’s form, the affixes and the steppers the spec gives it', async ({ page }) => {
     await mountFixtures(page, spec, { icons: true });
-    expect(spec.fixtures).toHaveLength(42);
+    expect(spec.fixtures).toHaveLength(45);
     const TEXTS: Record<string, string> = { 'stacked-prefix': '120.00', 'stacked-locale-de': '1,5', 'stacked-locale-ar': '١٢', 'stacked-prefix-rtl': '120.00', 'stacked-suffix-direction-mark-rtl': '120.00', 'stacked-locale-ar-percent': '٤٠' };
     for (const f of spec.fixtures) {
       await expect(host(page, f.id), f.id).toBeVisible();
