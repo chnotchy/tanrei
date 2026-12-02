@@ -265,6 +265,31 @@ const OPTIONS = {
   firefox: { firefoxUserPrefs: { 'browser.tabs.remote.useCrossOriginOpenerPolicy': false } },
 };
 
+// Each browser keeps its per-user caches in memory (`XDG_CACHE_HOME` on /dev/shm, `cacheInMemory`), not in the job's
+// home on the disk. WebKit writes there from the threads that draw a page and from the one that lets it draw: each new
+// web process's compositor thread and the two writer threads of Mesa's shader cache (llvmpipe, the compositor's GL),
+// the fontconfig cache, and GStreamer's registry, which the UI process writes and syncs to the disk as it starts. A
+// runner's home is new each job, and in its first minutes its disk is still writing back what the job's setup wrote
+// (the image, the checkout, the install, the site): in CI, WebKit drew no frame for 5 s on a runner up 4 minutes, its
+// CPUs 74 % waiting on the disk, the page's thread free and nothing outstanding. Measured in the CI image with the
+// container's disk throttled (6 MB/s written, 12 MB/s read) and two writers syncing 1 GB files beside it, the
+// phone-tables file in WebKit, a new home each run: with the caches on the disk, 2 runs of 10 failed (one drew no
+// frame until the test's limit, one launch outlasted its 180 s while the UI process synced the registry), the
+// compositor thread was found waiting on the disk (`__wait_on_buffer`, `balance_dirty_pages`) in 101 samples of 50 ms,
+// the UI process for 9 to 180 s as it started, and a run took 62 to 278 s; with them in memory, 0 of 10 failed, no
+// thread of the browser was found waiting on the disk, and a run took 45 to 54 s. Chromium and Firefox are given the
+// same directory: what they keep there is fontconfig's cache.
+
+/**
+ * A new directory in memory for a browser's per-user caches (`XDG_CACHE_HOME`), on Linux, where /dev/shm is a tmpfs;
+ * elsewhere none, and the browser keeps its own. It is removed when the browser is gone.
+ * @returns {string | undefined}
+ */
+function cacheInMemory() {
+  if (process.platform !== 'linux' || !fs.existsSync('/dev/shm')) return undefined;
+  return fs.mkdtempSync('/dev/shm/tanrei-docs-browser-cache-');
+}
+
 /**
  * The engines a file runs in: those `DOCS_ENGINES` names (comma-separated), or the file's own when it names none.
  * @param {string} [fallback] the file's engines, comma-separated
@@ -287,7 +312,9 @@ export function engines(fallback = 'chromium') {
  */
 export async function launch(engine = 'chromium') {
   if (!ENGINE_NAMES.includes(engine)) throw new Error(`no engine "${engine}": the engines are ${ENGINE_NAMES.join(', ')}`);
-  const browser = await playwright[engine].launch(OPTIONS[engine]);
+  const cache = cacheInMemory();
+  const browser = await playwright[engine].launch({ ...OPTIONS[engine], ...(cache && { env: { ...process.env, XDG_CACHE_HOME: cache } }) });
+  if (cache) browser.on('disconnected', () => fs.rmSync(cache, { recursive: true, force: true }));
   if (engine === 'chromium') {
     const session = await browser.newBrowserCDPSession();
     const { featureStatus } = (await session.send('SystemInfo.getInfo')).gpu;
