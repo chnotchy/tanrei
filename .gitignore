@@ -36,6 +36,8 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+# What `pnpm verify:component <name>` ran and found (evidence.json, reports, failure pictures, the contact sheet).
+/verify/
 
 # Swift
 .build/
