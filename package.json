@@ -17,6 +17,7 @@
     "drift": "node packages/tools/src/cli.js drift",
     "status": "node packages/tools/src/cli.js status",
     "feature-map": "node packages/tools/src/cli.js feature-map",
+    "verify:component": "node packages/tools/src/cli.js verify:component",
     "brand:pull": "node scripts/brand-pull.mjs",
     "check": "pnpm validate && pnpm generate && pnpm drift && node scripts/check-format.mjs && pnpm build && pnpm test",
     "docs:dev": "pnpm --filter @tanrei/docs dev",
