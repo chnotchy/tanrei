@@ -230,7 +230,7 @@ function cornerCompanion(token, tokens) {
 // a custom property, so every shadow token gets a companion `<name>-inset-ring`: the same layers with that ring as an
 // inset layer. An alias's companion reads its target's, so both follow a re-valued step live. The companion follows the
 // token files: a product that overrides the plain custom property by hand must override its companion with it
-// (packages/web/README.md, "Elevation"), or a component that reads the companion keeps drawing the old value.
+// (packages/web/IMPLEMENTATION.md, "Elevation"), or a component that reads the companion keeps drawing the old value.
 const isRing = (layer) => !layer.inset && layer.offsetX.value === 0 && layer.offsetY.value === 0 && layer.blur.value === 0 && layer.spread.value > 0;
 function insetRingCompanion(token) {
   if (token.type !== 'shadow') return [];
