@@ -53,6 +53,23 @@ after(async () => {
 });
 
 const PAGE = '/components/button/';
+/**
+ * The page of a test whose subject is a gallery example's look on a page as it loads (a shared link, the next page),
+ * not what the button's page holds. Firefox does not block rendering on the look's link (`blocking="render"`), so the
+ * page stays hidden until the link's `load`, and is drawn in the default system, late by design, where that has not
+ * come within `REVEAL_AFTER`. What keeps it from coming is not the sheet's delivery but the page's own work: Firefox
+ * handles the sheet's response on the page's main thread, which it gives first to parsing the document and running its
+ * modules. The button's page is about 1 MB of markup; this one about a tenth of that. Measured in Firefox, the look's
+ * sheet linked by the head's script (`?look=cupertino`), each page in a new context: on a Mac, the sheet's response was
+ * complete about 50 ms after navigation and its `load` came about 470 ms after, just after the parse ended (the
+ * button's page; the same with the sheet already in the context's cache), and about 120 ms after it was linked when the
+ * document's own bytes were held back, so that the parser waited. In CI's container image with six tenths of a CPU
+ * (a runner's job runs three files at once, each with its browser, on four), the button's page was late in 5 runs of 6, its reveal timer finding no sheet and its
+ * response not yet in the page's resource timing although the host had sent it within a second; with the sheet in the
+ * cache, in 3 of 6; this page in none of 6. A page that must show components (a stage, the playground) under a look
+ * stays the button's, and is asserted as drawn, late or not.
+ */
+const LOOK_PAGE = '/foundations/accessibility/';
 const WIDE = { width: 1440, height: 900 };
 const COMPACT = { width: 390, height: 800 };
 const en = strings('en');
@@ -228,7 +245,7 @@ for (const engine of ENGINES) {
           window.firstSeen = { theme: document.documentElement.dataset.theme, look: document.documentElement.dataset.docsLook, contrast: document.documentElement.getAttribute('data-tanrei-contrast') };
         });
       });
-      await next.goto(`${origin}/foundations/accessibility/`);
+      await next.goto(`${origin}${LOOK_PAGE}`);
       await settled(next);
       assert.deepEqual(await next.evaluate(() => window.firstSeen), { theme: 'dark', look: SHOWCASE, contrast: 'high' });
       const again = await openPanel(next);
@@ -373,11 +390,11 @@ for (const engine of ENGINES) {
     });
 
     test('the next page is drawn in a gallery example from its first frame: the look’s stylesheet is in before anything is drawn', LIMIT, async () => {
-      // The page before: the reader chooses the look in the panel, and that page puts its stylesheet in. What the next
-      // page is about to draw is then a file in the context's cache, as it is for a reader; a context that only kept
-      // the choice would fetch the sheet on the next page, which a loaded machine can keep past the page's own reveal
-      // limit (`REVEAL_AFTER`): that page is a late one, drawn in the default system by design (tested above).
-      const { context, page: before } = await open({}, '/foundations/accessibility/');
+      // The page before: the reader chooses the look in the panel, and that page puts its stylesheet in. The next page is
+      // one whose own work leaves the reveal limit to the sheet (`LOOK_PAGE`): on the button's page, Firefox on a loaded
+      // machine handles the sheet only after the limit, even from the cache, and the page is a late one, drawn in the
+      // default system by design (tested above).
+      const { context, page: before } = await open();
       const panel = await openPanel(before);
       await panel.getByRole('option', { name: SHOWCASE, exact: true }).click();
       await bounded(`${engine}: the look’s stylesheet in on the page before`, before.waitForFunction((id) => Boolean(document.getElementById(id)?.sheet), LOOK_SHEET_ID, { timeout: 60_000 }));
@@ -393,7 +410,7 @@ for (const engine of ENGINES) {
         };
         requestAnimationFrame(look);
       }, { id: LOOK_SHEET_ID, pending: PENDING_ATTR });
-      await next.goto(`${origin}${PAGE}`);
+      await next.goto(`${origin}${LOOK_PAGE}`);
       await settled(next);
       const first = await next.evaluate(() => window.firstFrame);
       const now = await next.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tanrei-comp-button-filled-container-color').trim());
@@ -429,8 +446,9 @@ for (const engine of ENGINES) {
     });
 
     test('a shared link shows its appearance on its page, keeps nothing until the reader keeps it, and is what “Copy link” copies', LIMIT, async () => {
-      // An appearance the reader kept before (`kept`); the shared link is the first page loaded.
-      const { context, page } = await open({ storageState: kept({ mode: 'light', contrast: 'standard', look: 'm3-like' }) }, `${PAGE}?look=${SHOWCASE}&mode=dark&contrast=medium`);
+      // An appearance the reader kept before (`kept`); the shared link is the first page loaded, one whose own work leaves
+      // the reveal limit to the look's sheet (`LOOK_PAGE`).
+      const { context, page } = await open({ storageState: kept({ mode: 'light', contrast: 'standard', look: 'm3-like' }) }, `${LOOK_PAGE}?look=${SHOWCASE}&mode=dark&contrast=medium`);
       const shown = await root(page);
       assert.deepEqual(shown, { theme: 'dark', tanreiTheme: 'dark', mode: 'dark', contrast: 'medium', look: SHOWCASE, shared: true, stored: { mode: 'light', contrast: 'standard', look: 'm3-like' } });
       assert.match((await lookSheet(page))?.href ?? '', /\/look-cupertino\./, 'drawn in the look it shares');
@@ -450,7 +468,7 @@ for (const engine of ENGINES) {
       const panel = await openPanel(page);
       await panel.getByRole('button', { name: en.frame.copyLink, exact: true }).click();
       await page.waitForFunction(() => window.copied.length === 1);
-      assert.equal(await page.evaluate(() => window.copied[0]), `${origin}${PAGE}?look=${SHOWCASE}&mode=dark&contrast=medium`);
+      assert.equal(await page.evaluate(() => window.copied[0]), `${origin}${LOOK_PAGE}?look=${SHOWCASE}&mode=dark&contrast=medium`);
       await page.locator('tanrei-snackbar', { hasText: en.frame.linkCopied }).waitFor();
       await context.close();
     });
