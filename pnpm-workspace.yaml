@@ -37,9 +37,13 @@ minimumReleaseAgeExclude:
 # cross-spawn 7.0.x lets arguments inject commands when it spawns a batch file on Windows (GHSA-ghv9-86vm-4v8m), fixed
 # in 7.1.0; @modelcontextprotocol/sdk (in @tanrei/mcp) asks for ^7.0.5, and the React Native tooling reaches it
 # too (debugger-shell, builder-bob, execa). 7.1 keeps the 7.0 API. Remove this once the sdk depends on cross-spawn ^7.1.
+# ws 8 before 8.23.0 answers every ping with a pong without bound, so a peer can exhaust memory (GHSA advisory for ws,
+# fixed in 8.23.0). miniflare, which wrangler (the docs site's deploy tool) runs as its local runtime, pins ws to
+# exactly 8.21.0, up to wrangler 4.170. 8.23 keeps the 8.x API. Remove this once miniflare depends on ws >=8.23.
 overrides:
   glob@>=9.0.0 <14.0.2: ^14.0.2
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.2
+  ws@>=8.0.0 <8.23.0: ^8.23.0
 patchedDependencies:
   '@terrazzo/parser@2.7.1': patches/@terrazzo__parser@2.7.1.patch
