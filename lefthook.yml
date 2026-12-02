@@ -14,6 +14,10 @@ pre-commit:
       # `validate` above runs for tokens and specs only; the prose budget is held on every commit that touches text.
       glob: ["*.md", "**/*.md", "packages/tools/prose-budget.json"]
       run: TANREI_CHECK_STAGED=1 node packages/tools/src/cli.js prose-budget
+    baselines:
+      # Every snapshot baseline a commit adds is read from the index: a blank one is refused.
+      glob: "**/*.png"
+      run: TANREI_CHECK_STAGED=1 node packages/tools/src/cli.js baselines
     parity:
       # What is being committed, not the working tree (TANREI_CHECK_STAGED reads the git index).
       run: TANREI_CHECK_STAGED=1 node packages/tools/src/cli.js parity
