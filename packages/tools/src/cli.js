@@ -14,6 +14,7 @@ import { buildStatus, levelLine, listingLine, statusFiles, writeStatus } from '.
 import { draftParts, manifestElements, withParts } from './parts.js';
 import { wordPackProblems } from './words.js';
 import { featureMapCommand } from './feature-map.js';
+import { verifyComponentCommand } from './verify-component.js';
 
 function report(title, problems) {
   if (!problems.length) {
@@ -188,10 +189,11 @@ function proseBudget() {
 const baselines = () => report('no added baseline is blank (packages/tools/blank-baselines.json)', addedBaselineProblems());
 
 const featureMap = () => featureMapCommand(process.argv.slice(3));
-const commands = { validate, 'prose-budget': proseBudget, baselines, status, parity, drift, parts, syntax, 'feature-map': featureMap, 'sync-versions': syncVersions };
+const verifyComponent = () => verifyComponentCommand(process.argv.slice(3));
+const commands = { validate, 'prose-budget': proseBudget, baselines, status, parity, drift, parts, syntax, 'feature-map': featureMap, 'verify:component': verifyComponent, 'sync-versions': syncVersions };
 const command = commands[process.argv[2]];
 if (!command) {
   console.error(`usage: tanrei <${Object.keys(commands).join('|')}>\nplatforms: ${CONFIG.platforms.map((p) => PLATFORMS[p].label).join(', ')}`);
   process.exit(2);
 }
-process.exit(command() ? 0 : 1);
+process.exit((await command()) ? 0 : 1);
