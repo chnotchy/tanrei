@@ -34,8 +34,12 @@ minimumReleaseAgeExclude:
 # react-native-builder-bob asks for glob ^13, whose fixes (GHSA-3g3m-2fjr-6pw4, and minimatch's GHSA-g3hv-75wg-m249)
 # are only in glob 14 and minimatch 11; bob calls only `glob(pattern, { cwd, absolute, nodir, ignore })`, which glob 14
 # keeps. Remove these once bob depends on glob 14.
+# cross-spawn 7.0.x lets arguments inject commands when it spawns a batch file on Windows (GHSA-ghv9-86vm-4v8m), fixed
+# in 7.1.0; @modelcontextprotocol/sdk (in @tanrei/mcp) asks for ^7.0.5, and the React Native tooling reaches it
+# too (debugger-shell, builder-bob, execa). 7.1 keeps the 7.0 API. Remove this once the sdk depends on cross-spawn ^7.1.
 overrides:
   glob@>=9.0.0 <14.0.2: ^14.0.2
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.2
 patchedDependencies:
   '@terrazzo/parser@2.7.1': patches/@terrazzo__parser@2.7.1.patch
