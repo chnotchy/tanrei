@@ -190,7 +190,21 @@ const baselines = () => report('no added baseline is blank (packages/tools/blank
 
 const featureMap = () => featureMapCommand(process.argv.slice(3));
 const verifyComponent = () => verifyComponentCommand(process.argv.slice(3));
-const commands = { validate, 'prose-budget': proseBudget, baselines, status, parity, drift, parts, syntax, 'feature-map': featureMap, 'verify:component': verifyComponent, 'sync-versions': syncVersions };
+// One command per line, in alphabetical order (and one import per line above): two branches that each add a command
+// then touch different lines, and git merges them without a conflict.
+const commands = {
+  baselines,
+  drift,
+  'feature-map': featureMap,
+  parity,
+  parts,
+  'prose-budget': proseBudget,
+  status,
+  'sync-versions': syncVersions,
+  syntax,
+  validate,
+  'verify:component': verifyComponent,
+};
 const command = commands[process.argv[2]];
 if (!command) {
   console.error(`usage: tanrei <${Object.keys(commands).join('|')}>\nplatforms: ${CONFIG.platforms.map((p) => PLATFORMS[p].label).join(', ')}`);
