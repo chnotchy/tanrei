@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { checkRetiredTerms, checkWorkMarkers } from '../src/scans.js';
+import { checkCompatCode, checkRetiredTerms, checkWorkMarkers } from '../src/scans.js';
 import { leavesNothingBehind, tempDir } from '../src/test-tmp.js';
 
 leavesNothingBehind(after); // whatever tempDir() made is removed, and the file fails if something stays
@@ -20,6 +20,7 @@ function sandbox(files = {}) {
 test('the repository’s own markers and names are clean', () => {
   assert.deepEqual(checkWorkMarkers(), []);
   assert.deepEqual(checkRetiredTerms(), []);
+  assert.deepEqual(checkCompatCode(), []);
 });
 
 test('a work marker says what is missing; one that carries a tag instead is refused', () => {
@@ -48,4 +49,36 @@ test('a retired name that is the end of a longer, living name spares that name (
   const terms = JSON.stringify({ terms: [{ term: 'icon-button', notPrecededBy: 'absorbs-', since: '2026-09-27', reason: 'Icon button is a form of Button', replacedBy: 'Button with an icon and no label', allow: [] }] });
   const root = sandbox({ 'docs/governance/retired-terms.json': terms, 'specs/a.json': '{ "note": "list-absorbs-icon-button" }\n', 'specs/b.json': '{ "component": "icon-button" }\n' });
   assert.deepEqual(checkRetiredTerms(root), ['specs/b.json:1: "icon-button" was retired on 2026-09-27 (Icon button is a form of Button) — now: Button with an icon and no label']);
+});
+
+test('code kept for an old name or shape is refused in the packages and the specs; the platforms\' and Unicode\'s words are not', () => {
+  const hits = (rel, line) => checkCompatCode(sandbox({ [rel]: `const a = 1;\n${line}\n` }));
+  const refused = [
+    ['packages/web/src/a.ts', '/** @deprecated Use `tone` instead. */'],
+    ['packages/compose/tanrei/src/main/kotlin/A.kt', '@Deprecated("use tone") val kind = tone'],
+    ['packages/flutter/lib/a.dart', '@deprecated'],
+    ['packages/swiftui/Sources/Tanrei/A.swift', '@available(*, deprecated, renamed: "tone")'],
+    ['packages/react-native/src/a.tsx', '// kept for compatibility with 0.1.0-next.0'],
+    ['packages/web/src/b.ts', '// backward compatibility: read the old attribute too'],
+    ['packages/web/src/c.ts', '// Backwards-compatible: accepts `variant` as well'],
+    ['packages/web/src/d.ts', 'export const TanreiBadgeTone = TanreiTone; // alias for the old name'],
+    ['packages/web/src/e.ts', '// a fallback for the renamed token'],
+    ['specs/x.spec.json', '"description": "Deprecated alias, @deprecated, kept as a compat shim"'],
+  ];
+  for (const [rel, line] of refused) {
+    const problems = hits(rel, line);
+    assert.equal(problems.length, 1, `${rel}: ${line}`);
+    assert.match(problems[0], new RegExp(`^${rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:2: .* — during 0\\.x nothing is kept for an old name or shape`));
+  }
+  const passed = [
+    ['packages/react-native/src/a.tsx', 'const shadow = supportsBoxShadow() ? { boxShadow } : elevation.legacy;'],
+    ['packages/web/test/b.ts', '// Legacy mode runs axe in the page itself'],
+    ['packages/web/src/c.ts', '// decomposed for compatibility, so that a kana compares'],
+    ['packages/tools/src/d.js', ' * read a system-wide token the component has no alias for'],
+    ['packages/web/src/e.test.ts', '// The old name is no attribute: written on an element, it asks nothing.'],
+    ['packages/compose/build.gradle.kts', 'sourceCompatibility = JavaVersion.VERSION_17'],
+    ['packages/web/README.md', 'During the 0.x prereleases backward compatibility is not kept'],
+    ['docs/a.js', '/** @deprecated */'],
+  ];
+  for (const [rel, line] of passed) assert.deepEqual(hits(rel, line), [], `${rel}: ${line}`);
 });
