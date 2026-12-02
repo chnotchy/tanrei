@@ -1,0 +1,9 @@
+{
+  "$comment": "Snapshot baselines meant to show nothing (one colour covers more than 99.9 % of them), each with the reason. packages/tools/src/baselines.js refuses any other near-uniform baseline a change adds, and an entry here that is gone or no longer near-uniform.",
+  "baselines": [
+    {
+      "path": "packages/web/snapshots/skeleton/waiting.png",
+      "reason": "While it waits for its show delay the skeleton draws nothing and keeps its box (skeleton spec, SKL-7): the capture is the empty box."
+    }
+  ]
+}
