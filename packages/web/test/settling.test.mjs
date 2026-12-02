@@ -8,15 +8,19 @@
 //
 // What settling does in the browsers is held by `src/primitives/motion.test.ts` and, over every fixture of every spec,
 // by `src/first-frame-all.test.ts`.
+//
+// That no element extends Lit's own classes is the lint rule `tanrei/element-base` (lint/element-base.js), run over
+// src/ by `pnpm --filter @tanrei/web lint`: read from the syntax, it sees a Lit class imported under another name or
+// handed to a mixin. Held here: the package passes it, and it refuses each way and passes the base classes.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { fileOf, fixture, lintPackage } from './oxlint.js';
 import { fileURLToPath } from 'node:url';
 
 const pkg = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(pkg, 'src');
-const relative = (file) => path.relative(src, file).split(path.sep).join('/');
 
 const files = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -26,12 +30,36 @@ const files = (dir) =>
   });
 
 test('no element extends LitElement or ReactiveElement itself: each extends TanreiElement or TanreiLightElement', () => {
-  const own = [];
-  for (const file of files(src)) {
-    if (relative(file) === 'primitives/element.ts') continue;
-    for (const [line] of fs.readFileSync(file, 'utf8').matchAll(/^.*\bextends (?:LitElement|ReactiveElement)\b.*$/gm)) own.push(`${relative(file)}: ${line.trim()}`);
-  }
-  assert.deepEqual(own, []);
+  const { diagnostics } = lintPackage();
+  assert.deepEqual(
+    diagnostics.filter((d) => d.code === 'tanrei(element-base)').map((d) => `${d.filename}:${d.labels[0]?.span.line}: ${d.message}`),
+    [],
+  );
+});
+
+test('the rule refuses a Lit class extended by any name, through a mixin or a namespace, and passes the base classes', () => {
+  const { root, run } = fixture('element-base', {
+    'a/a.ts': `import { LitElement, ReactiveElement as Reactive } from 'lit';
+import * as lit from 'lit';
+import { TanreiElement, TanreiLightElement } from '../../primitives/element.js';
+const Mixed = <T extends abstract new (...args: never[]) => object>(base: T) => base;
+export class A extends LitElement {}
+export class B extends Reactive {}
+export const C = class extends Mixed(LitElement) {};
+export class D extends lit.LitElement {}
+export class E extends TanreiElement {}
+export class F extends TanreiLightElement {}
+export class G extends Mixed(TanreiElement) {}
+`,
+  });
+  const { diagnostics } = run();
+  assert.deepEqual(diagnostics.map((d) => `${fileOf(d, root)}:${d.labels[0].span.line} ${d.message.match(/extends `(\w+)`/)[1]}`).sort(), [
+    'a/a.ts:5 LitElement',
+    'a/a.ts:6 ReactiveElement',
+    'a/a.ts:7 LitElement',
+    'a/a.ts:8 LitElement',
+  ]);
+  for (const { message } of diagnostics) assert.match(message, /TanreiElement.*TanreiLightElement.*src\/primitives\/element\.ts/);
 });
 
 /** The elements that draw in the light DOM: each has the text of its stylesheet written into it by the build (`TANREI_<NAME>_CSS`). */

@@ -13,6 +13,7 @@ import { syntaxProblems, targetEdition } from './syntax.js';
 import { buildStatus, levelLine, listingLine, statusFiles, writeStatus } from './status.js';
 import { draftParts, manifestElements, withParts } from './parts.js';
 import { wordPackProblems } from './words.js';
+import { featureMapCommand } from './feature-map.js';
 
 function report(title, problems) {
   if (!problems.length) {
@@ -186,7 +187,8 @@ function proseBudget() {
 /** `baselines`: every snapshot baseline the change adds is read, and a blank one refused (baselines.js). */
 const baselines = () => report('no added baseline is blank (packages/tools/blank-baselines.json)', addedBaselineProblems());
 
-const commands = { validate, 'prose-budget': proseBudget, baselines, status, parity, drift, parts, syntax, 'sync-versions': syncVersions };
+const featureMap = () => featureMapCommand(process.argv.slice(3));
+const commands = { validate, 'prose-budget': proseBudget, baselines, status, parity, drift, parts, syntax, 'feature-map': featureMap, 'sync-versions': syncVersions };
 const command = commands[process.argv[2]];
 if (!command) {
   console.error(`usage: tanrei <${Object.keys(commands).join('|')}>\nplatforms: ${CONFIG.platforms.map((p) => PLATFORMS[p].label).join(', ')}`);
