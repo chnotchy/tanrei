@@ -186,13 +186,13 @@ export function affected(changed, root = REPO) {
       canary = true;
       continue;
     }
-    if (file.startsWith('packages/react/') || file.startsWith('packages/react-showcase/')) {
+    if (file.startsWith('packages/react/') || file.startsWith('packages/react-gallery/')) {
       canary = true; // the React bindings' tests run on the first chromium shard, whatever it selects
       continue;
     }
     // The presets' stylesheets and entries: the web's tests draw components under them (test/harness.ts), and which
     // test reads which preset is not traced.
-    if (file.startsWith('packages/web-showcase/')) {
+    if (file.startsWith('packages/web-gallery/')) {
       everything(file, 'the presets the web tests draw under, whose reach is not traced');
       continue;
     }

@@ -26,7 +26,7 @@ npm install @tanrei/web
 ```js
 import '@tanrei/web/tokens.css';   // the default system's tokens, once, as early as possible
 import '@tanrei/web';              // the elements the default system ships; or one at a time: '@tanrei/web/components/button'
-// on a preset, its entry instead: '@tanrei/web-showcase/<id>' (m3-like, cupertino);
+// on a preset, its entry instead: '@tanrei/web-gallery/<id>' (m3-like, cupertino);
 // every element of the package: '@tanrei/web/all'
 ```
 
@@ -107,14 +107,14 @@ exposes them on that element. To keep the control one node for assistive technol
 ## Systems, themes and contrast
 
 The default system is `tanrei`. Two presets ship beside it, in
-[`@tanrei/web-showcase`](https://www.npmjs.com/package/@tanrei/web-showcase) — `m3-like` and `cupertino` — and a
+[`@tanrei/web-gallery`](https://www.npmjs.com/package/@tanrei/web-gallery) — `m3-like` and `cupertino` — and a
 product's own design system, built from one layer file with [`@tanrei/cli`](https://www.npmjs.com/package/@tanrei/cli)
 (`tanrei build`), works the same way: one more stylesheet, scoped to `[data-tanrei-system="<id>"]`. Put the attribute
 on `<html>` or on any subtree; several systems can live on one page.
 
 ```js
-import '@tanrei/web-showcase/systems/m3-like.css';
-import '@tanrei/web-showcase/m3-like'; // the components m3-like ships, in place of `@tanrei/web`
+import '@tanrei/web-gallery/systems/m3-like.css';
+import '@tanrei/web-gallery/m3-like'; // the components m3-like ships, in place of `@tanrei/web`
 ```
 
 ```html
@@ -122,7 +122,7 @@ import '@tanrei/web-showcase/m3-like'; // the components m3-like ships, in place
 ```
 
 What each shipped system ships is listed in its components manifest — `@tanrei/web/systems/tanrei.components.json` for
-the default, `@tanrei/web-showcase/systems/<id>.components.json` for a preset: its
+the default, `@tanrei/web-gallery/systems/<id>.components.json` for a preset: its
 components, each with its element or class and the module that registers it, and those it does not have, with what to
 use instead.
 
@@ -137,7 +137,7 @@ repository's `design/tokens/`. This package does not carry them: every install w
 
 The browser paints its own interface (the address bar, a window's title bar) in the page's theme color.
 `themeColorMeta()` from `@tanrei/web/theme-script` writes a `<meta name="theme-color">` per scheme from a system's
-theme colors, `@tanrei/web/systems/tanrei.theme-color.json` (`@tanrei/web-showcase/systems/<id>.theme-color.json` for a
+theme colors, `@tanrei/web/systems/tanrei.theme-color.json` (`@tanrei/web-gallery/systems/<id>.theme-color.json` for a
 preset: the surface of each scheme). Put the tags in `<head>` before
 `themeScript()`, and they follow a theme a person chose as well:
 

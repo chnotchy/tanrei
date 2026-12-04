@@ -30,9 +30,9 @@ export const GENERATORS = [
   // The component catalog and each shipped system's components manifest: read from the specs and from what the two
   // steps before write (the elements' manifest, the wrappers), so it runs after them.
   ['.', 'node', ['packages/tokens-build/src/components-catalog.js'], componentFiles()],
-  // The React packages' entries (the core one's and the showcase's): the wrappers of each entry the manifests name, so
+  // The React packages' entries (the core one's and the gallery package's): the wrappers of each entry the manifests name, so
   // it runs after them.
-  ['.', 'node', ['packages/react/scripts/entries.js'], ['packages/react/src/entries/generated/', 'packages/react-showcase/src/entries/generated/']],
+  ['.', 'node', ['packages/react/scripts/entries.js'], ['packages/react/src/entries/generated/', 'packages/react-gallery/src/entries/generated/']],
 ];
 
 const isDirectory = (output) => output.endsWith('/');

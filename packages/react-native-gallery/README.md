@@ -1,15 +1,15 @@
-# @tanrei/react-native-showcase
+# @tanrei/react-native-gallery
 
 The presets of the Tanrei design system other than the default one — `m3-like` and `cupertino` — as React Native
 values. The default system, `tanrei`, is in [`@tanrei/react-native`](../react-native/README.md); a product on it
 installs none of this.
 
 ```sh
-npm install @tanrei/react-native-showcase
+npm install @tanrei/react-native-gallery
 ```
 
 ```ts
-import { m3Like } from '@tanrei/react-native-showcase/systems/m3-like';
+import { m3Like } from '@tanrei/react-native-gallery/systems/m3-like';
 ```
 
 Give the system to `TanreiProvider` (`<TanreiProvider system={m3Like}>`). Each file imports and augments

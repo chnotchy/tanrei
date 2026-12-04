@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Animated, Dimensions, Easing, Platform, Text, View } from 'react-native';
 import * as ReactNative from 'react-native';
-import { cupertino } from '@tanrei/react-native-showcase/systems/cupertino';
+import { cupertino } from '@tanrei/react-native-gallery/systems/cupertino';
 import { tanrei } from '../../generated/systems/tanrei';
 import type { TanreiColorRole, TanreiPaint, TanreiScheme, TanreiSystem, TanreiTooltipTokens } from '../../generated/vocabulary';
 import { describeFixtureBaselines, textStyle, viewStyle, withComponent } from '../../testing/harness';

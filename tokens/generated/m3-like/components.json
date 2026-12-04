@@ -16,12 +16,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-accordion",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/accordion"
       },
       "react": {
         "name": "Accordion",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "plain",
@@ -36,12 +36,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-app-bar",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/app-bar"
       },
       "react": {
         "name": "AppBar",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -52,12 +52,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-app-shell",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/app-shell"
       },
       "react": {
         "name": "AppShell",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -68,12 +68,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-avatar",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/avatar"
       },
       "react": {
         "name": "Avatar",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -84,12 +84,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-badge",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/badge"
       },
       "react": {
         "name": "Badge",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -100,12 +100,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-bottom-sheet",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/bottom-sheet"
       },
       "react": {
         "name": "BottomSheet",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "standard",
@@ -120,12 +120,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-breadcrumbs",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/breadcrumbs"
       },
       "react": {
         "name": "Breadcrumbs",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -136,12 +136,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-button",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/button"
       },
       "react": {
         "name": "Button",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "filled",
@@ -159,12 +159,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-button-group",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/button-group"
       },
       "react": {
         "name": "ButtonGroup",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "standard",
@@ -179,12 +179,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-button-with-menu",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/button-with-menu"
       },
       "react": {
         "name": "ButtonWithMenu",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "filled",
@@ -201,12 +201,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-calendar",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/calendar"
       },
       "react": {
         "name": "Calendar",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -217,12 +217,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-callout",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/callout"
       },
       "react": {
         "name": "Callout",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "tonal",
@@ -237,12 +237,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-card",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/card"
       },
       "react": {
         "name": "Card",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "elevated",
@@ -258,12 +258,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-carousel",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/carousel"
       },
       "react": {
         "name": "Carousel",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -274,12 +274,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-chat-composer",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/chat-composer"
       },
       "react": {
         "name": "ChatComposer",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -290,12 +290,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-checkbox",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/checkbox"
       },
       "react": {
         "name": "Checkbox",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -306,12 +306,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-checkbox-group",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/checkbox-group"
       },
       "react": {
         "name": "CheckboxGroup",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -322,12 +322,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-chip",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/chip"
       },
       "react": {
         "name": "Chip",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "outlined",
@@ -342,12 +342,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-chip-field",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/chip-field"
       },
       "react": {
         "name": "ChipField",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "stacked",
@@ -363,12 +363,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-code-block",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/code-block"
       },
       "react": {
         "name": "CodeBlock",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "filled",
@@ -383,12 +383,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-color-field",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/color-field"
       },
       "react": {
         "name": "ColorField",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "stacked",
@@ -404,7 +404,7 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-color-input",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/color-input"
       },
       "react": {
@@ -425,7 +425,7 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-combobox",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/combobox"
       },
       "react": {
@@ -446,12 +446,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-combobox-field",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/combobox-field"
       },
       "react": {
         "name": "ComboboxField",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "stacked",
@@ -467,12 +467,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-copy-button",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/copy-button"
       },
       "react": {
         "name": "CopyButton",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "filled",
@@ -490,12 +490,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-date-time-picker",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/date-time-picker"
       },
       "react": {
         "name": "DateTimePicker",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -506,12 +506,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-description-list",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/description-list"
       },
       "react": {
         "name": "DescriptionList",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -522,12 +522,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-dialog",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/dialog"
       },
       "react": {
         "name": "Dialog",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -538,12 +538,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-divider",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/divider"
       },
       "react": {
         "name": "Divider",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -554,12 +554,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-drop-zone",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/drop-zone"
       },
       "react": {
         "name": "DropZone",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -570,7 +570,7 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-embedded-text-input",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/embedded-text-input"
       },
       "react": {
@@ -586,12 +586,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-empty-state",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/empty-state"
       },
       "react": {
         "name": "EmptyState",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -602,12 +602,12 @@
       "layer": "m3-like",
       "web": {
         "tag": "tanrei-fab-menu",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/fab-menu"
       },
       "react": {
         "name": "FabMenu",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "filled",
@@ -623,12 +623,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-field",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/field"
       },
       "react": {
         "name": "Field",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -639,12 +639,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-field-group",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/field-group"
       },
       "react": {
         "name": "FieldGroup",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -655,12 +655,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-figure",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/figure"
       },
       "react": {
         "name": "Figure",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "outlined",
@@ -676,12 +676,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-file-item",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/file-item"
       },
       "react": {
         "name": "FileItem",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -692,7 +692,7 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-file-picker",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/file-picker"
       },
       "react": {
@@ -708,12 +708,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-file-upload",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/file-upload"
       },
       "react": {
         "name": "FileUpload",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -724,12 +724,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-handle",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/handle"
       },
       "react": {
         "name": "Handle",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -740,12 +740,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-image-preview",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/image-preview"
       },
       "react": {
         "name": "ImagePreview",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -772,12 +772,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-keyboard-shortcut",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/keyboard-shortcut"
       },
       "react": {
         "name": "KeyboardShortcut",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "keycap",
@@ -807,12 +807,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-link-card",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/link-card"
       },
       "react": {
         "name": "LinkCard",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "outlined",
@@ -827,12 +827,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-list",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/list"
       },
       "react": {
         "name": "List",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -843,12 +843,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-list-row",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/list-row"
       },
       "react": {
         "name": "ListRow",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -859,12 +859,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-loading-indicator",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/loading-indicator"
       },
       "react": {
         "name": "LoadingIndicator",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -875,12 +875,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-main-action-button",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/main-action-button"
       },
       "react": {
         "name": "MainActionButton",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "filled",
@@ -896,12 +896,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-marquee-text",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/marquee-text"
       },
       "react": {
         "name": "MarqueeText",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -912,12 +912,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-menu",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/menu"
       },
       "react": {
         "name": "Menu",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -928,12 +928,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-menubar",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/menubar"
       },
       "react": {
         "name": "Menubar",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -944,12 +944,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-meter",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/meter"
       },
       "react": {
         "name": "Meter",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "linear",
@@ -964,7 +964,7 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-modal-layer",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/modal-layer"
       },
       "react": {
@@ -980,12 +980,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-navigation-bar",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/navigation-bar"
       },
       "react": {
         "name": "NavigationBar",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "tonal"
@@ -999,12 +999,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-navigation-drawer",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/navigation-drawer"
       },
       "react": {
         "name": "NavigationDrawer",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "standard",
@@ -1019,12 +1019,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-number-field",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/number-field"
       },
       "react": {
         "name": "NumberField",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "stacked",
@@ -1040,7 +1040,7 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-number-input",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/number-input"
       },
       "react": {
@@ -1061,12 +1061,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-number-ticker",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/number-ticker"
       },
       "react": {
         "name": "NumberTicker",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1077,12 +1077,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-one-time-code-field",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/one-time-code-field"
       },
       "react": {
         "name": "OneTimeCodeField",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1093,7 +1093,7 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-one-time-code-input",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/one-time-code-input"
       },
       "react": {
@@ -1109,12 +1109,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-page-header",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/page-header"
       },
       "react": {
         "name": "PageHeader",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1125,12 +1125,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-pagination",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/pagination"
       },
       "react": {
         "name": "Pagination",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "numbered",
@@ -1145,12 +1145,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-popover",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/popover"
       },
       "react": {
         "name": "Popover",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1172,12 +1172,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-progress-indicator",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/progress-indicator"
       },
       "react": {
         "name": "ProgressIndicator",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "linear",
@@ -1203,12 +1203,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-radio-button",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/radio-button"
       },
       "react": {
         "name": "RadioButton",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1219,12 +1219,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-radio-group",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/radio-group"
       },
       "react": {
         "name": "RadioGroup",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1235,12 +1235,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-rating",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/rating"
       },
       "react": {
         "name": "Rating",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1251,12 +1251,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-resizable-frame",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/resizable-frame"
       },
       "react": {
         "name": "ResizableFrame",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "outlined",
@@ -1271,12 +1271,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-scroll-area",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/scroll-area"
       },
       "react": {
         "name": "ScrollArea",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1287,12 +1287,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-search",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/search"
       },
       "react": {
         "name": "Search",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1303,12 +1303,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-segmented-button",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/segmented-button"
       },
       "react": {
         "name": "SegmentedButton",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1319,12 +1319,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-select",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/select"
       },
       "react": {
         "name": "Select",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "stacked",
@@ -1340,12 +1340,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-select-field",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/select-field"
       },
       "react": {
         "name": "SelectField",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "stacked",
@@ -1361,12 +1361,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-side-sheet",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/side-sheet"
       },
       "react": {
         "name": "SideSheet",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "standard",
@@ -1381,12 +1381,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-size-transition",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/size-transition"
       },
       "react": {
         "name": "SizeTransition",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1397,12 +1397,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-skeleton",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/skeleton"
       },
       "react": {
         "name": "Skeleton",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1413,12 +1413,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-slider",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/slider"
       },
       "react": {
         "name": "Slider",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1429,12 +1429,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-slider-field",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/slider-field"
       },
       "react": {
         "name": "SliderField",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1445,12 +1445,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-snackbar",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/snackbar"
       },
       "react": {
         "name": "Snackbar",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1461,12 +1461,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-split-view",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/split-view"
       },
       "react": {
         "name": "SplitView",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1477,12 +1477,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-stepper",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/stepper"
       },
       "react": {
         "name": "Stepper",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1504,12 +1504,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-swatch",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/swatch"
       },
       "react": {
         "name": "Swatch",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1520,12 +1520,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-switch",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/switch"
       },
       "react": {
         "name": "Switch",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1536,12 +1536,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-tab-view",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/tab-view"
       },
       "react": {
         "name": "TabView",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "primary",
@@ -1557,12 +1557,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-table",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/table"
       },
       "react": {
         "name": "Table",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1573,12 +1573,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-table-of-contents",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/table-of-contents"
       },
       "react": {
         "name": "TableOfContents",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1589,12 +1589,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-tabs",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/tabs"
       },
       "react": {
         "name": "Tabs",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "primary",
@@ -1609,12 +1609,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-tag",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/tag"
       },
       "react": {
         "name": "Tag",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "tonal",
@@ -1630,12 +1630,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-tag-group",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/tag-group"
       },
       "react": {
         "name": "TagGroup",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     },
     {
@@ -1646,12 +1646,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-text-field",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/text-field"
       },
       "react": {
         "name": "TextField",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "stacked",
@@ -1667,7 +1667,7 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-text-input",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/text-input"
       },
       "react": {
@@ -1699,12 +1699,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-toolbar",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/toolbar"
       },
       "react": {
         "name": "Toolbar",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "inline",
@@ -1720,12 +1720,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-tooltip",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/tooltip"
       },
       "react": {
         "name": "Tooltip",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       },
       "variants": [
         "plain",
@@ -1740,12 +1740,12 @@
       "layer": "core",
       "web": {
         "tag": "tanrei-tree-view",
-        "import": "@tanrei/web-showcase/m3-like",
+        "import": "@tanrei/web-gallery/m3-like",
         "module": "@tanrei/web/components/tree-view"
       },
       "react": {
         "name": "TreeView",
-        "import": "@tanrei/react-showcase/m3-like"
+        "import": "@tanrei/react-gallery/m3-like"
       }
     }
   ],

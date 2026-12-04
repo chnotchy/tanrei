@@ -28,7 +28,7 @@ test('menu: the steps, in order, from its feature map', () => {
   assert.deepEqual(skipped.map((s) => s.command), menu.nodeTests.filter((f) => f.startsWith('packages/studio/test/browser/')));
 
   const step = Object.fromEntries(plan.map((s) => [s.id, s]));
-  assert.equal(step.build.command, `pnpm exec turbo run build --filter=${scope}/web --filter=${scope}/web-showcase`);
+  assert.equal(step.build.command, `pnpm exec turbo run build --filter=${scope}/web --filter=${scope}/web-gallery`);
   assert.equal(step.lint.command, '(cd packages/web && pnpm exec oxlint --deny-warnings src/components/menu)');
   for (const id of nodeSteps) assert.match(step[id].command, /run-node-tests\.js test\//);
   const files = 'src/components/menu/menu.test.ts src/components/menu/menu.perf.test.ts';

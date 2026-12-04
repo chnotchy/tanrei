@@ -16,7 +16,7 @@ Tanrei ships its default system, `tanrei`, and two presets: `m3-like` and `cuper
 
    ```js
    import '@tanrei/web/tokens.css';
-   import '@tanrei/web-showcase/systems/m3-like.css';
+   import '@tanrei/web-gallery/systems/m3-like.css';
    ```
 
 2. Set the attribute on `<html>`, or on any part of the page: several systems can live on one page.
@@ -28,14 +28,14 @@ Tanrei ships its default system, `tanrei`, and two presets: `m3-like` and `cuper
 3. Register the preset's components with its entry, in place of `@tanrei/web`. It registers the components the preset has and no other.
 
    ```js
-   import '@tanrei/web-showcase/m3-like';
+   import '@tanrei/web-gallery/m3-like';
    ```
 
 4. Load its fonts under the family names its tokens use, listed below. Tanrei bundles no font file: see [Fonts](/getting-started/web/#fonts).
 
 </Steps>
 
-What a preset has is listed in its components manifest, `@tanrei/web-showcase/systems/<id>.components.json`, which editors and coding agents read. On this site, choose a design system beside the [list of components](/components/), or at the top of the sidebar, and the lists show only what that system has.
+What a preset has is listed in its components manifest, `@tanrei/web-gallery/systems/<id>.components.json`, which editors and coding agents read. On this site, choose a design system beside the [list of components](/components/), or at the top of the sidebar, and the lists show only what that system has.
 
 ## The presets
 

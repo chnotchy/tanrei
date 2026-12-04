@@ -82,7 +82,7 @@ const settles = (text, name) => [`${quiet(name)}:not([data-tanrei-appear])`, `${
 test('the stylesheet of each element that draws in the light DOM settles it: the page\'s copy, a system\'s copy and the element\'s own', { skip: !built && 'run the build first' }, () => {
   const missing = [];
   for (const name of light) {
-    const sheets = [`dist/${name}.css`, ...fs.readdirSync(path.join(pkg, '../web-showcase/dist/systems')).filter((file) => file.endsWith(`.${name}.css`)).map((file) => `../web-showcase/dist/systems/${file}`), `dist/components/${name}/${name}.js`];
+    const sheets = [`dist/${name}.css`, ...fs.readdirSync(path.join(pkg, '../web-gallery/dist/systems')).filter((file) => file.endsWith(`.${name}.css`)).map((file) => `../web-gallery/dist/systems/${file}`), `dist/components/${name}/${name}.js`];
     for (const sheet of sheets) if (!settles(fs.readFileSync(path.join(pkg, sheet), 'utf8'), name)) missing.push(sheet);
   }
   assert.deepEqual(missing, []);

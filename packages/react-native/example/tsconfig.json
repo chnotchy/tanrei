@@ -9,7 +9,7 @@
     "paths": {
       "@tanrei/react-native": ["../src/index.ts"],
       "@tanrei/react-native/systems/*": ["../src/generated/systems/*.ts"],
-      "@tanrei/react-native-showcase/systems/*": ["../../react-native-showcase/src/generated/systems/*.ts"]
+      "@tanrei/react-native-gallery/systems/*": ["../../react-native-gallery/src/generated/systems/*.ts"]
     }
   },
   "include": ["App.tsx", "src", "__tests__", "../src/testing/setup.ts"]

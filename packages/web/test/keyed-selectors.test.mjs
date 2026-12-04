@@ -1,4 +1,4 @@
-// The package's light-DOM stylesheets, as built (`dist/*.css`, and the presets' in the showcase package), are the page's
+// The package's light-DOM stylesheets, as built (`dist/*.css`, and the presets' in the gallery package), are the page's
 // own: every element of the page is tried against them. What a rule costs the page is decided by two names it holds
 // (test/light-selectors.js says how an engine reads them):
 //
@@ -151,11 +151,11 @@ const UNFILTERED = {
 
 /**
  * The light-DOM stylesheets as built: every `.css` of `dist/` but the one file that holds them all, and the presets'
- * (the showcase package's `dist/systems/`, built after this package).
+ * (the gallery package's `dist/systems/`, built after this package).
  */
 function sheets() {
   const own = fs.readdirSync(dist).filter((name) => name.endsWith('.css') && `./${name}` !== ALL).map((name) => ({ name, file: path.join(dist, name) }));
-  const presets = path.join(pkg, '../web-showcase/dist/systems');
+  const presets = path.join(pkg, '../web-gallery/dist/systems');
   const systems = fs.readdirSync(presets).filter((name) => name.endsWith('.css')).map((name) => ({ name: `systems/${name}`, file: path.join(presets, name) }));
   return [...own, ...systems].map(({ name, file }) => ({ name, css: fs.readFileSync(file, 'utf8') }));
 }

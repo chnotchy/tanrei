@@ -1,13 +1,13 @@
 // Type tests of the presets' entries: what a typed React project on a preset must be able to write, and what it must
-// not. Compiled by `pnpm --filter @tanrei/react-showcase test` (never run): an expected error that stops being one fails
+// not. Compiled by `pnpm --filter @tanrei/react-gallery test` (never run): an expected error that stops being one fails
 // the compile. The packages are imported by their names, as a product imports them: the types are the built ones
 // (`pnpm build` first, of @tanrei/react and of this package), through the entries of package.json `exports`.
 import { TextField } from '@tanrei/react';
 import * as all from '@tanrei/react/all';
-import { FabMenu, FabMenuItem, SegmentedButton, TextField as M3TextField, missingWords, setWords, type TanreiEvent, type TanreiWords } from '@tanrei/react-showcase/m3-like';
-import { SegmentedButton as CupertinoSegmentedButton } from '@tanrei/react-showcase/cupertino';
+import { FabMenu, FabMenuItem, SegmentedButton, TextField as M3TextField, missingWords, setWords, type TanreiEvent, type TanreiWords } from '@tanrei/react-gallery/m3-like';
+import { SegmentedButton as CupertinoSegmentedButton } from '@tanrei/react-gallery/cupertino';
 // @ts-expect-error cupertino has the segmented button and not the FAB menu
-import { FabMenu as NoCupertinoFabMenu } from '@tanrei/react-showcase/cupertino';
+import { FabMenu as NoCupertinoFabMenu } from '@tanrei/react-gallery/cupertino';
 
 declare function use(...values: unknown[]): void;
 use(NoCupertinoFabMenu, missingWords, setWords);

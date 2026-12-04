@@ -38,7 +38,7 @@ Design systems, themes and contrast are attributes on any ancestor, exactly as o
 there is no provider:
 
 ```tsx
-import '@tanrei/web-showcase/systems/m3-like.css';
+import '@tanrei/web-gallery/systems/m3-like.css';
 
 <section data-tanrei-system="m3-like" data-tanrei-theme="dark" data-tanrei-contrast="high">
   <Button>Save</Button>
@@ -52,20 +52,20 @@ prop types are the element's, so they follow.
 ## One entry per design system
 
 What you can import is what your design system has: there is an entry for each system Tanrei ships — the default
-system's in this package, each preset's in [`@tanrei/react-showcase`](../react-showcase/README.md), which depends on
+system's in this package, each preset's in [`@tanrei/react-gallery`](../react-gallery/README.md), which depends on
 this package at its own version — and an editor completes, and a type check accepts, only that system's components
 and variants.
 
 | Entry | What it exports |
 |---|---|
 | `@tanrei/react` | The components of the default system, Tanrei. Not the FAB menu, which lives in the m3-like layer, nor the segmented button, which Tanrei leaves out (`import { FabMenu } from '@tanrei/react'` is TS2305); and a variant Tanrei leaves out is not a value of the prop (`<TextField variant="outlined">` is TS2322) |
-| `@tanrei/react-showcase/m3-like`, `@tanrei/react-showcase/cupertino` | The components of that preset, with its variants (`pnpm add @tanrei/react-showcase @tanrei/web-showcase`) |
+| `@tanrei/react-gallery/m3-like`, `@tanrei/react-gallery/cupertino` | The components of that preset, with its variants (`pnpm add @tanrei/react-gallery @tanrei/web-gallery`) |
 | `@tanrei/react/advanced` | The components listed as advanced, the building blocks of others: `TextInput`, `NumberInput`, `ColorInput`, `OneTimeCodeInput`, `EmbeddedTextInput`, `Combobox`, `FilePicker`, `ModalLayer`. Each one's doc comment names the components built from it, which a product usually writes instead |
 | `@tanrei/react/all` | Every wrapper, whichever system has its component: for a design system of your own (built with `tanrei build`) and for building one |
 
 ```tsx
-import '@tanrei/web-showcase/systems/m3-like.css';
-import { FabMenu, FabMenuItem, TextField } from '@tanrei/react-showcase/m3-like';
+import '@tanrei/web-gallery/systems/m3-like.css';
+import { FabMenu, FabMenuItem, TextField } from '@tanrei/react-gallery/m3-like';
 ```
 
 A wrapper is the same component in every entry — a system's entry narrows the type of `variant`, nothing at run time
@@ -74,7 +74,7 @@ children (`ListItem`, `Option`, `Tab`) is in every entry its component is in. Ev
 (`setWords`, `missingWords`) and `TanreiEvent`.
 
 The entries say what the components manifests say: each system's `systems/<id>.components.json` (`@tanrei/web`'s for
-the default system, `@tanrei/web-showcase`'s for a preset) names,
+the default system, `@tanrei/web-gallery`'s for a preset) names,
 for each component, the entry its wrapper is imported from (`react.import`), and the entries are generated from those
 manifests. The manifest of your own system, which `tanrei build` writes into its `tokens` output, names
 `@tanrei/react/all`.
@@ -210,7 +210,7 @@ to know:
 ## Generated code
 
 `src/generated/` is written by `scripts/generate.js` from `packages/web/custom-elements.json`, and
-`src/entries/generated/` — and the showcase package's — by `scripts/entries.js` from the components manifests (`tokens/generated/<id>/components.json`)
+`src/entries/generated/` — and the gallery package's — by `scripts/entries.js` from the components manifests (`tokens/generated/<id>/components.json`)
 once they are written (`pnpm generate` runs both); neither is edited by hand: add a component in `@tanrei/web` — spec
 first — and regenerate. Each wrapper is a module of its own (`src/generated/wrappers/<name>.ts`, which imports its
 element's module), and `src/generated/components.ts` re-exports them all (the `/all` entry). Each other entry re-exports

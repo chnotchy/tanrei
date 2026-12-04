@@ -3,7 +3,7 @@
 // fixtures' pictures, `verify/<component>/contact-sheet.png`).
 //
 // The steps, each a command a person could run by hand (the files and commands come from `feature-map`):
-//   build       the web package, its showcase (the presets' stylesheets) and what they depend on; the web build
+//   build       the web package, its gallery package (the presets' stylesheets) and what they depend on; the web build
 //               type-checks the source, then the tests (tsconfig.test.json)
 //   lint        oxlint on the component's directory, warnings denied
 //   node tests  the node tests that name the component, each package's through run-node-tests.js
@@ -86,8 +86,8 @@ export function planVerify(name, { fast = false, root = REPO_ROOT, baselineHost 
   };
   const add = (step) => steps.push({ env: {}, cwd: '.', ...step, command: shown(step.env ?? {}, step.argv, step.cwd ?? '.') });
 
-  // The showcase package's build writes the presets' stylesheets (dist/systems/*.css) that the browser tests mount.
-  add({ id: 'build', title: 'build and type check (source and tests), and the presets the browser tests mount', argv: ['pnpm', 'exec', 'turbo', 'run', 'build', `--filter=${scope}/web`, `--filter=${scope}/web-showcase`] });
+  // The gallery package's build writes the presets' stylesheets (dist/systems/*.css) that the browser tests mount.
+  add({ id: 'build', title: 'build and type check (source and tests), and the presets the browser tests mount', argv: ['pnpm', 'exec', 'turbo', 'run', 'build', `--filter=${scope}/web`, `--filter=${scope}/web-gallery`] });
   if (componentDir) add({ id: 'lint', title: 'lint', argv: ['pnpm', 'exec', 'oxlint', '--deny-warnings', path.posix.dirname(componentDir).replace(/^packages\/web\//, '')], cwd: 'packages/web' });
 
   const byPackage = new Map();

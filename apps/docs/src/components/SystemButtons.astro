@@ -10,7 +10,7 @@ import { figureId } from '../lib/figure-id';
 // One opt-in stylesheet per preset, each scoped to [data-tanrei-system="<id>"], and the default system's under its own
 // scope (lib/look-sheets.mjs): each row is drawn in its system whatever the page's look. Not the root's (core.css): it
 // is shown nowhere a system is chosen, and would add its megabyte to every page.
-import.meta.glob(['../../../../packages/web-showcase/src/generated/systems/*.css', '!../../../../packages/web-showcase/src/generated/systems/core.css'], { eager: true });
+import.meta.glob(['../../../../packages/web-gallery/src/generated/systems/*.css', '!../../../../packages/web-gallery/src/generated/systems/core.css'], { eager: true });
 import 'virtual:tanrei-docs/default-scope.css';
 
 interface Props {

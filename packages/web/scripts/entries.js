@@ -1,4 +1,4 @@
-// The entries of the package beyond its main one, and those of the showcase package, worked out from the shipped
+// The entries of the package beyond its main one, and those of the gallery package, worked out from the shipped
 // systems' components manifests (tokens/generated/<id>/components.json) and the component catalog
 // (packages/tokens-build/generated/component-catalog.json). This package's build writes (scripts/build.js):
 //
@@ -6,15 +6,15 @@
 //   dist/custom-elements/<id>.json   `@tanrei/web/custom-elements/<id>.json`: custom-elements.json without the modules
 //                                    of the components the default system <id> does not ship
 //
-// and the showcase package's (packages/web-showcase/scripts/build.js), for each shipped system but the default:
+// and the gallery package's (packages/web-gallery/scripts/build.js), for each shipped system but the default:
 //
-//   dist/<id>.js, .d.ts              `@tanrei/web-showcase/<id>`: what system <id> ships — everything `@tanrei/web`
+//   dist/<id>.js, .d.ts              `@tanrei/web-gallery/<id>`: what system <id> ships — everything `@tanrei/web`
 //                                    registers, and the components of this package the system ships that the default
 //                                    system does not, from their own modules (`@tanrei/web/components/<name>`)
 //   dist/custom-elements/<id>.json   the same manifest for system <id>
 //
 // `@tanrei/web` itself (src/index.ts) registers the default system's components and no other, in the order its
-// frames need; test/entries.test.mjs holds it, and the showcase's tests each of its entries, to the manifests.
+// frames need; test/entries.test.mjs holds it, and the gallery package's tests each of its entries, to the manifests.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,17 +80,17 @@ export function entryFiles(read = readManifests()) {
 }
 
 /**
- * The showcase package's entries, one for each shipped system but the default: path under its dist/ → text. Each
+ * The gallery package's entries, one for each shipped system but the default: path under its dist/ → text. Each
  * imports this package by its name — the main entry, and the own module (`@tanrei/web/components/<name>`) of each
- * component the system ships beyond it — so a product that installs the showcase registers the very modules
+ * component the system ships beyond it — so a product that installs the gallery package registers the very modules
  * `@tanrei/web` holds, once.
  */
-export function showcaseEntryFiles(read = readManifests()) {
+export function galleryEntryFiles(read = readManifests()) {
   const { systems } = entrySets(read);
   const files = {};
   for (const [id, dirs] of systems) {
     if (id === DEFAULT_SYSTEM) continue; // `@tanrei/web` itself
-    const text = entryText('packages/web-showcase/scripts/build.js', PACKAGE, (dir) => `${PACKAGE}/components/${dir}`, dirs, `The components the "${id}" system ships (tokens/generated/${id}/components.json): those of ${PACKAGE}, and the system's own.`);
+    const text = entryText('packages/web-gallery/scripts/build.js', PACKAGE, (dir) => `${PACKAGE}/components/${dir}`, dirs, `The components the "${id}" system ships (tokens/generated/${id}/components.json): those of ${PACKAGE}, and the system's own.`);
     files[`${id}.js`] = text;
     files[`${id}.d.ts`] = text;
   }

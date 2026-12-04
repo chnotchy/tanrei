@@ -16,8 +16,8 @@ import { readSystemChain, resolveChain, validateSystem } from '../src/resolve.js
 import { heldDocuments, loadSystem, sourceFiles } from '../src/scheme.js';
 
 const read = (id) => loadSystem(REPO_ROOT, id);
-// The default system's sheet is the core package's; every other system's is the showcase package's.
-const sheet = (name) => fs.readFileSync(path.join(REPO_ROOT, name.startsWith('systems/') ? 'packages/web-showcase/src/generated' : 'packages/web/src/generated', name), 'utf8');
+// The default system's sheet is the core package's; every other system's is the gallery package's.
+const sheet = (name) => fs.readFileSync(path.join(REPO_ROOT, name.startsWith('systems/') ? 'packages/web-gallery/src/generated' : 'packages/web/src/generated', name), 'utf8');
 const declarations = (css) => css.split('\n').filter((line) => line.trim().startsWith('--'));
 const fabMenu = (css) => declarations(css).filter((line) => line.trim().startsWith('--tanrei-comp-fab-menu-'));
 const held = () => heldComponents(listSystems(REPO_ROOT), read);

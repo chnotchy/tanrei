@@ -11,7 +11,7 @@
 //   node packages/tokens-build/src/components-catalog.js   (pnpm generate runs it; pnpm drift fails while one is stale)
 //
 // It reads the specs and what the platforms generate from them — the web package's custom-elements.json, its
-// `exports` and the web showcase package's, and the React wrappers — so it runs after them. A name the catalog gives is one a product can import
+// `exports` and the web gallery package's, and the React wrappers — so it runs after them. A name the catalog gives is one a product can import
 // today: a tag the web package defines in the module named, a stylesheet it exports, an entry it has, a wrapper the
 // React package exports. Where one is missing the generator fails rather than write a name that does not exist.
 // The published CLI carries a copy of the catalog (packages/cli/scripts/build.js), so `tanrei build` writes a
@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveFrom, source } from '../../tools/src/from.js';
 import { ROOT_SYSTEM, heldComponents, layerChain, listSystems, outsideStandIns, shippedSystems } from './bundle.js';
-import { CATALOG_FILE, WEB_SHOWCASE, componentsManifest, manifestComment, manifestFile, webEntryOf } from './components-manifest.js';
+import { CATALOG_FILE, WEB_GALLERY, componentsManifest, manifestComment, manifestFile, webEntryOf } from './components-manifest.js';
 import { CONFIG } from './config.js';
 import { loadSystem } from './scheme.js';
 
@@ -50,7 +50,7 @@ export function componentCatalog(root = ROOT) {
   const specs = new Map(rows.filter((row) => fs.existsSync(path.join(root, `specs/${row.name}.spec.json`))).map((row) => [row.name, readJson(root, `specs/${row.name}.spec.json`)]));
   const elements = new Map(readJson(root, 'packages/web/custom-elements.json').modules.flatMap((module) => (module.declarations ?? []).filter((each) => each.customElement && each.tagName).map((each) => [each.tagName, module.path])));
   const exported = new Set(Object.keys(readJson(root, 'packages/web/package.json').exports));
-  const showcased = new Set(Object.keys(readJson(root, 'packages/web-showcase/package.json').exports));
+  const inGallery = new Set(Object.keys(readJson(root, 'packages/web-gallery/package.json').exports));
   const standIns = outsideStandIns(listSystems(root), (id) => loadSystem(root, id));
   const wrappers = new Set([...fs.readFileSync(path.join(root, 'packages/react/src/generated/components.ts'), 'utf8').matchAll(/^export \{ (\w+)[ ,]/gm)].map((match) => match[1]));
   const shipped = shippedSystems(root);
@@ -62,8 +62,8 @@ export function componentCatalog(root = ROOT) {
     if (!spec) continue; // planned everywhere: nothing to import yet
     const layer = row.layer ?? ROOT_SYSTEM;
     // A component that lives in a layer is registered by the entries of the systems that ship it, and a layer that holds
-    // one is a shipped system: its entry is `@tanrei/web-showcase/<layer>`, which the showcase package's build writes.
-    if (layer !== ROOT_SYSTEM && !(shipped.includes(layer) && showcased.has(`./${layer}`))) problems.push(`${row.name} lives in "${layer}", which is not a shipped system with an entry of ${WEB_SHOWCASE} (${webEntryOf(layer)}: "./${layer}" in packages/web-showcase/package.json exports)`);
+    // one is a shipped system: its entry is `@tanrei/web-gallery/<layer>`, which the gallery package's build writes.
+    if (layer !== ROOT_SYSTEM && !(shipped.includes(layer) && inGallery.has(`./${layer}`))) problems.push(`${row.name} lives in "${layer}", which is not a shipped system with an entry of ${WEB_GALLERY} (${webEntryOf(layer)}: "./${layer}" in packages/web-gallery/package.json exports)`);
     const entry = { name: row.name, title: row.title, level: row.level, listing: row.listing, layer };
     // What the layer that holds it names for a system without it; each system's manifest keeps those it ships.
     if (layer !== ROOT_SYSTEM && standIns.has(row.name)) entry.outside = standIns.get(row.name);

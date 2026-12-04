@@ -8,7 +8,7 @@
 //                                          condition is written from (none where the default's conditions hold)
 //   dist/systems/<id>.components.json      the system's components manifest (tokens/generated/<id>/components.json)
 //   dist/systems/<id>.theme-color.json     the surface of each scheme, for `themeColorMeta()`
-//   dist/<id>.js, .d.ts                    `@tanrei/web-showcase/<id>`: registers what the system ships
+//   dist/<id>.js, .d.ts                    `@tanrei/web-gallery/<id>`: registers what the system ships
 //   dist/custom-elements/<id>.json         custom-elements.json without the modules of what the system does not ship
 //
 // It runs after scripts/clean.js has emptied dist/ (`pnpm build`), so nothing it writes clears an earlier build's.
@@ -18,7 +18,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { themeColors } from '@tanrei/tokens-build/emit/resolved';
 import { declarations, resolved, tokensIn, writeConditions } from '../../web/scripts/conditions.js';
-import { DEFAULT_SYSTEM, readManifests, showcaseEntryFiles, systemElements } from '../../web/scripts/entries.js';
+import { DEFAULT_SYSTEM, galleryEntryFiles, readManifests, systemElements } from '../../web/scripts/entries.js';
 import { resolvedDocuments } from '../../web/scripts/resolved-documents.js';
 
 const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,9 +59,9 @@ for (const id of presets) {
   fs.writeFileSync(dist('systems', `${id}.theme-color.json`), `${JSON.stringify(themeColors(resolvedDocuments(path.join(REPO, 'design/tokens', id), id)), null, 2)}\n`);
 }
 // Each preset's entry, and its elements' manifest.
-for (const [file, text] of Object.entries(showcaseEntryFiles(shipped))) fs.writeFileSync(dist(file), text);
+for (const [file, text] of Object.entries(galleryEntryFiles(shipped))) fs.writeFileSync(dist(file), text);
 fs.mkdirSync(dist('custom-elements'), { recursive: true });
 const elements = JSON.parse(fromWeb('custom-elements.json'));
 for (const id of presets) fs.writeFileSync(dist('custom-elements', `${id}.json`), JSON.stringify(systemElements(elements, shipped.manifests.get(id), shipped.catalog)));
 
-console.log(`✔ web-showcase: ${presets.map((id) => `dist/${id}.js`).join(', ')}, dist/systems/*.css, dist/systems/<id>.components.json, dist/systems/<id>.theme-color.json, dist/custom-elements/<id>.json${written.map((file) => `, ${file}`).join('')}`);
+console.log(`✔ web-gallery: ${presets.map((id) => `dist/${id}.js`).join(', ')}, dist/systems/*.css, dist/systems/<id>.components.json, dist/systems/<id>.theme-color.json, dist/custom-elements/<id>.json${written.map((file) => `, ${file}`).join('')}`);

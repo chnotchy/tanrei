@@ -1,8 +1,9 @@
 // GENERATED FILE — DO NOT EDIT.
 // Source: tokens/generated/<id>/components.json, the components manifests. Regenerate with `pnpm generate`.
-// @tanrei/react-showcase/cupertino: the components the "cupertino" system ships, and nothing it leaves out.
+// @tanrei/react-gallery/m3-like: the components the "m3-like" system ships, and nothing it leaves out.
 import type { Narrowed } from '../../narrowed.js';
 import { NavigationBar as NavigationBarWrapper } from '@tanrei/react/all';
+import { Tabs as TabsWrapper } from '@tanrei/react/all';
 
 export { type TanreiEvent, type TanreiWords, type WordKey, missingWords, setWords } from '@tanrei/react/all';
 export { Accordion } from '@tanrei/react/all';
@@ -36,6 +37,8 @@ export { Dialog } from '@tanrei/react/all';
 export { Divider } from '@tanrei/react/all';
 export { DropZone } from '@tanrei/react/all';
 export { EmptyState } from '@tanrei/react/all';
+export { FabMenu } from '@tanrei/react/all';
+export { FabMenuItem } from '@tanrei/react/all';
 export { Field } from '@tanrei/react/all';
 export { FieldGroup } from '@tanrei/react/all';
 export { Figure } from '@tanrei/react/all';
@@ -106,7 +109,6 @@ export { TabPanel } from '@tanrei/react/all';
 export { TabView } from '@tanrei/react/all';
 export { Table } from '@tanrei/react/all';
 export { TableOfContents } from '@tanrei/react/all';
-export { Tabs } from '@tanrei/react/all';
 export { Tag } from '@tanrei/react/all';
 export { TagGroup } from '@tanrei/react/all';
 export { TextField, type TextFieldMarks } from '@tanrei/react/all';
@@ -125,6 +127,19 @@ export { TreeView } from '@tanrei/react/all';
  * - `onChange` (`change`) — The user activated another destination, or released a drag of the active indicator on one: `detail.value` (and, for a button destination, the bar's `value`) is its value. For a link it is fired before the link is followed, only for a plain activation of a link that opens in place, carries `detail.href`, leaves `value` to the page, and is cancelable: `preventDefault()` stops the browser's navigation.
  * - `onReselect` (`reselect`) — The user activated the selected destination again: `detail.value` is its value; for a link, as `change`. A drag that returns the indicator to it does not fire it.
  *
- * `variant` takes none of `filled`: the "cupertino" system leaves it out.
+ * `variant` takes none of `filled`: the "m3-like" system leaves it out.
  */
 export const NavigationBar: Narrowed<typeof NavigationBarWrapper, 'variant', 'filled'> = NavigationBarWrapper as Narrowed<typeof NavigationBarWrapper, 'variant', 'filled'>;
+
+/**
+ * Switches between views of the same subject with a row of labelled tabs, one of them selected, above the view it shows.
+ *
+ * Children, by their `slot`:
+ * - default — `<tanrei-tab>` children (the tabs) and `<tanrei-tab-panel>` children (the panels).
+ *
+ * Events:
+ * - `onChange` (`change`) — The user selected another tab: `detail.value` (and the row's `value`) is its value.
+ *
+ * `variant` takes none of `tonal`: the "m3-like" system leaves it out.
+ */
+export const Tabs: Narrowed<typeof TabsWrapper, 'variant', 'tonal'> = TabsWrapper as Narrowed<typeof TabsWrapper, 'variant', 'tonal'>;

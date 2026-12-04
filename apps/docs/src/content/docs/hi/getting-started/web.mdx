@@ -72,12 +72,12 @@ npm install path/to/tanrei-packages/tanrei-web-*.tgz
    ```js
    import '@tanrei/web';
    // प्रीसेट पर, उसकी एंट्री इसकी जगह: m3-like या cupertino
-   import '@tanrei/web-showcase/m3-like';
+   import '@tanrei/web-gallery/m3-like';
    // या, एक-एक एलिमेंट:
    import '@tanrei/web/components/button';
    ```
 
-   `@tanrei/web` सिर्फ़ वे कंपोनेंट रजिस्टर करता है जो डिफ़ॉल्ट सिस्टम में हैं, इसलिए उस पर बना प्रोडक्ट ऐसे कंपोनेंट तक नहीं पहुँच सकता जो उसके सिस्टम में नहीं है। प्रीसेट की एंट्री, `@tanrei/web-showcase/<id>`, वह रजिस्टर करती है जो उस प्रीसेट में है, और `@tanrei/web/all` पैकेज के सारे कंपोनेंट। जो कंपोनेंट सिर्फ़ किसी प्रीसेट में है, जैसे [सेगमेंटेड बटन](/hi/components/segmented-button/), उसे फिर भी जान-बूझकर लिया जा सकता है: उसे अपने सिस्टम की लेयर में शामिल करें और उसका अपना मॉड्यूल इंपोर्ट करें।
+   `@tanrei/web` सिर्फ़ वे कंपोनेंट रजिस्टर करता है जो डिफ़ॉल्ट सिस्टम में हैं, इसलिए उस पर बना प्रोडक्ट ऐसे कंपोनेंट तक नहीं पहुँच सकता जो उसके सिस्टम में नहीं है। प्रीसेट की एंट्री, `@tanrei/web-gallery/<id>`, वह रजिस्टर करती है जो उस प्रीसेट में है, और `@tanrei/web/all` पैकेज के सारे कंपोनेंट। जो कंपोनेंट सिर्फ़ किसी प्रीसेट में है, जैसे [सेगमेंटेड बटन](/hi/components/segmented-button/), उसे फिर भी जान-बूझकर लिया जा सकता है: उसे अपने सिस्टम की लेयर में शामिल करें और उसका अपना मॉड्यूल इंपोर्ट करें।
 
    `@tanrei/web/…` वाले स्पेसिफ़ायर पैकेज के एक्सपोर्ट हैं: इन्हें कोई बंडलर (Vite, webpack, esbuild) रिज़ॉल्व करता है। बंडलर के बिना ब्राउज़र `<link>` या `<script src>` में बेयर स्पेसिफ़ायर रिज़ॉल्व नहीं कर सकता, इसलिए पैकेज का `dist/` सर्व करें और सीधे फ़ाइलों की ओर इशारा करें — स्टाइलशीट जैसी हैं वैसी ही, और `tanrei.bundle.js`, जिसमें Lit और हर एलिमेंट शामिल है:
 
@@ -119,7 +119,7 @@ npm install path/to/tanrei-packages/tanrei-web-*.tgz
 
 ## एलिमेंट का मैनिफ़ेस्ट
 
-एडिटर और कोडिंग एजेंट पैकेज के एलिमेंट उसके [custom elements manifest](https://github.com/webcomponents/custom-elements-manifest), `@tanrei/web/custom-elements.json`, से पढ़ते हैं: हर एलिमेंट अपने ऐट्रिब्यूट, प्रॉपर्टी, इवेंट, स्लॉट और पार्ट के साथ, और ऐसा कुछ नहीं जिस तक प्रोडक्ट नहीं पहुँच सकता। `@tanrei/web/custom-elements/tanrei.json` / `@tanrei/web-showcase/custom-elements/<id>.json` में सिर्फ़ वे एलिमेंट हैं जो सिस्टम `<id>` में हैं, इसलिए एक सिस्टम में काम करने वाला टूल और कुछ नहीं सुझाता।
+एडिटर और कोडिंग एजेंट पैकेज के एलिमेंट उसके [custom elements manifest](https://github.com/webcomponents/custom-elements-manifest), `@tanrei/web/custom-elements.json`, से पढ़ते हैं: हर एलिमेंट अपने ऐट्रिब्यूट, प्रॉपर्टी, इवेंट, स्लॉट और पार्ट के साथ, और ऐसा कुछ नहीं जिस तक प्रोडक्ट नहीं पहुँच सकता। `@tanrei/web/custom-elements/tanrei.json` / `@tanrei/web-gallery/custom-elements/<id>.json` में सिर्फ़ वे एलिमेंट हैं जो सिस्टम `<id>` में हैं, इसलिए एक सिस्टम में काम करने वाला टूल और कुछ नहीं सुझाता।
 
 ## थीम और कंट्रास्ट
 

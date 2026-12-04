@@ -5,8 +5,8 @@
 // the self-contained bundle (Lit included) for <script type="module"> use, demos and the test harness, and the files of
 // `@tanrei/web/links/node` — and minifies the `css` templates of the compiler's modules. It runs in `pnpm build` after
 // scripts/clean.js has removed dist/ and the compiler has written its modules there, so nothing it writes needs to
-// clear an earlier build's files first. The other shipped systems are the showcase package's
-// (packages/web-showcase/scripts/build.js), which reads what this build leaves for it in build/ (below).
+// clear an earlier build's files first. The other shipped systems are the gallery package's
+// (packages/web-gallery/scripts/build.js), which reads what this build leaves for it in build/ (below).
 import fs from 'node:fs';
 import path from 'node:path';
 import { build, transformSync } from 'esbuild';
@@ -337,7 +337,7 @@ fs.writeFileSync('dist/shape.css', `/* Corner smoothing for a light-DOM box: put
 fs.copyFileSync('src/styles/base.css', 'dist/base.css');
 fs.writeFileSync('dist/tanrei.css', allStylesheets(JSON.parse(fs.readFileSync('package.json', 'utf8')), (file) => fs.readFileSync(file, 'utf8')));
 // The default system's components manifest (`@tanrei/web/systems/<id>.components.json`): what it ships, with the
-// module that registers each component, generated beside its tokens. Every other shipped system's is the showcase
+// module that registers each component, generated beside its tokens. Every other shipped system's is the gallery
 // package's.
 fs.mkdirSync('dist/systems', { recursive: true });
 fs.copyFileSync(`../../tokens/generated/${DEFAULT_SYSTEM}/components.json`, `dist/systems/${DEFAULT_SYSTEM}.components.json`);
@@ -354,7 +354,7 @@ fs.mkdirSync('dist/custom-elements', { recursive: true });
 const elements = JSON.parse(fs.readFileSync('custom-elements.json', 'utf8'));
 fs.writeFileSync(`dist/custom-elements/${DEFAULT_SYSTEM}.json`, JSON.stringify(systemElements(elements, shipped.manifests.get(DEFAULT_SYSTEM), shipped.catalog)));
 // A system that moves a width a condition is written from gets that stylesheet written for it, beside its tokens
-// (`@tanrei/web-showcase/systems/<id>.app-shell.css`): the showcase package's build writes them, from the sources of
+// (`@tanrei/web-gallery/systems/<id>.app-shell.css`): the gallery package's build writes them, from the sources of
 // the conditioned stylesheets this build leaves in build/conditioned/ — outside dist/, so the package does not ship them.
 fs.rmSync('build/conditioned', { recursive: true, force: true });
 fs.mkdirSync('build/conditioned', { recursive: true });

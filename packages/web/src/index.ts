@@ -1,10 +1,10 @@
 // `@tanrei/web` registers the components of the default system, Tanrei, and no other: a product on it can reach only
 // the components its system ships. A component another system ships — the segmented button (the presets), the FAB
-// menu (the m3-like layer) — is registered by that system's entry in the showcase package, `@tanrei/web-showcase/<id>`
-// (`@tanrei/web-showcase/m3-like`), which registers everything this one does and the system's own; `@tanrei/web/all` registers every component of the package; and a
+// menu (the m3-like layer) — is registered by that system's entry in the gallery package, `@tanrei/web-gallery/<id>`
+// (`@tanrei/web-gallery/m3-like`), which registers everything this one does and the system's own; `@tanrei/web/all` registers every component of the package; and a
 // component's own module, `@tanrei/web/components/<name>`, registers it alone, for a product that includes it in its
 // own layer. The builds write those entries from the systems' components manifests (scripts/build.js, and the
-// showcase's), and their tests hold each entry to its system's manifest.
+// gallery package's), and their tests hold each entry to its system's manifest.
 
 // The bare `.tanrei-icon` of the page: loading the components also marks the glyphs the icon set mirrors in a
 // right-to-left layout (`@tanrei/web/icons` is the same script alone).

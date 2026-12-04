@@ -223,9 +223,9 @@ importers:
       '@tanrei/web':
         specifier: workspace:*
         version: link:../../packages/web
-      '@tanrei/web-showcase':
+      '@tanrei/web-gallery':
         specifier: workspace:*
-        version: link:../../packages/web-showcase
+        version: link:../../packages/web-gallery
       astro:
         specifier: ^7.4.12
         version: 7.4.12(@types/node@24.13.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)
@@ -397,7 +397,7 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/react-native-showcase:
+  packages/react-native-gallery:
     dependencies:
       '@tanrei/react-native':
         specifier: workspace:*
@@ -419,7 +419,7 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/react-showcase:
+  packages/react-gallery:
     dependencies:
       '@tanrei/react':
         specifier: workspace:*
@@ -599,7 +599,7 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/web-showcase:
+  packages/web-gallery:
     dependencies:
       '@tanrei/web':
         specifier: workspace:*

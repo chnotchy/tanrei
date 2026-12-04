@@ -1,6 +1,6 @@
 // A <tanrei-fab-menu> named in a comment is not code, nor is an import in one:
-/* import '@tanrei/web-showcase/m3-like'; */
-import '@tanrei/web-showcase/m3-like';
+/* import '@tanrei/web-gallery/m3-like'; */
+import '@tanrei/web-gallery/m3-like';
 import { Button, FabMenu, TextField as Field } from '@tanrei/react';
 import { Chip } from '@tanrei/react/all';
 

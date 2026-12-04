@@ -9,8 +9,8 @@ The root `AGENTS.md` is law. This file only adds React Native specifics.
 - `src/generated/` is generated: `vocabulary.ts` holds the system-independent TYPES (`TanreiSystem`
   and its parts, every member required), `systems/<id>.ts` holds one system's VALUES
   (`export const tanrei = { … } as const satisfies TanreiSystem`); the presets' values are generated into
-  `packages/react-native-showcase/src/generated/systems/<id>.ts`, which the tests read through Jest's
-  `moduleNameMapper` (this package never depends on the showcase). Never edit them. If a token is
+  `packages/react-native-gallery/src/generated/systems/<id>.ts`, which the tests read through Jest's
+  `moduleNameMapper` (this package never depends on the gallery). Never edit them. If a token is
   missing or mistyped, fix `packages/tokens-build/src/emit/ts.js` and run `pnpm generate`. Only
   non-deprecated tokens are emitted.
 - **Every token flows through the system object**, so that a product's system replaces every value. Components and primitives read

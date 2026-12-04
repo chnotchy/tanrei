@@ -32,7 +32,7 @@ const OPTIONS = '<tanrei-option value="ca">Canada</tanrei-option><tanrei-option 
 /** A page of the product's own markup, with the default system (or a preset) and every element; every element has updated. */
 async function mountHtml(page: P, body: string, system?: string) {
   await page.setContent(
-    `<!doctype html><html lang="en" data-tanrei-theme="light"${system ? ` data-tanrei-system="${system}"` : ''}><head><meta charset="utf-8" /><style>${read('tokens.css')}${system ? read(`../../web-showcase/dist/systems/${system}.css`) : ''} body { margin: 16px; }</style></head><body>${body}<script type="module">${read('tanrei.bundle.js')}</script></body></html>`,
+    `<!doctype html><html lang="en" data-tanrei-theme="light"${system ? ` data-tanrei-system="${system}"` : ''}><head><meta charset="utf-8" /><style>${read('tokens.css')}${system ? read(`../../web-gallery/dist/systems/${system}.css`) : ''} body { margin: 16px; }</style></head><body>${body}<script type="module">${read('tanrei.bundle.js')}</script></body></html>`,
   );
   await page.waitForFunction((tag) => !!customElements.get(tag), TAG);
   await settle(page);
