@@ -8,6 +8,7 @@ import { type WordKey, wordPlaces } from '../../generated/words.js';
 import { styles } from './drop-zone.styles.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { DocumentPointerMoves } from '../../primitives/document-pointer-moves.js';
 
 /** Why a file was refused — the File picker's reasons: its kind, its size, or how many there were. */
 export type TanreiDropZoneRejectReason = FileRejectReason;
@@ -124,6 +125,12 @@ export class TanreiDropZone extends TanreiElement {
   private depth = 0;
   /** DRZ-7: the window is listened to while a drag of files is within the zone. */
   private watching = false;
+  /**
+   * DRZ-7: the pointer moving, which no browser tells during a drag, ends it — heard while a drag of files is within the
+   * zone through the one listener `DocumentPointerMoves` keeps, never one added and taken off from one drag to the next
+   * (WebKit on Linux restyles the whole document for that).
+   */
+  private readonly moves = new DocumentPointerMoves(this, () => this.end());
   /** DRZ-13: told once per element. */
   private pickerChecked = false;
   /** DRZ-6: the part of the box in view, as the custom properties of `.view`. */
@@ -238,16 +245,17 @@ export class TanreiDropZone extends TanreiElement {
     if (!this.within(event.composedPath()[0] as Node | null)) this.end();
   };
 
-  /** DRZ-7: the drag was let go, or ended, anywhere; or the pointer moved, which no browser tells during a drag. */
+  /** DRZ-7: the drag was let go, or ended, anywhere. */
   private readonly onWindowEnd = () => this.end();
 
-  /** DRZ-7: the window is listened to only while a drag of files is within the zone. */
+  /** DRZ-7: the window is listened to, and the document's pointer moves followed, only while a drag of files is within the zone. */
   private watch(on: boolean) {
     if (on === this.watching) return;
     this.watching = on;
     const method = on ? 'addEventListener' : 'removeEventListener';
     window[method]('dragenter', this.onWindowDragEnter as EventListener, true);
-    for (const type of ['drop', 'dragend', 'pointermove']) window[method](type, this.onWindowEnd, true);
+    for (const type of ['drop', 'dragend']) window[method](type, this.onWindowEnd, true);
+    this.moves.follow(on);
   }
 
   /** DRZ-7: the condition ends — the drag left, ended or was let go. */

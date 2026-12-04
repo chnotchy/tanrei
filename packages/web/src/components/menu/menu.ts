@@ -67,6 +67,7 @@ import { statesFromNextFrame } from '../../primitives/motion.js';
 import { PointerMovedController } from '../../primitives/pointer-moved.js';
 import { DelegatedAriaWriter, delegatesAria, holdsProductName, nameHost, namedByProduct, syncDelegation } from '../../primitives/delegated-aria.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { DocumentPointerMoves } from '../../primitives/document-pointer-moves.js';
 
 /** Where the surface goes against the anchor. A closed set; an unknown value is drawn as `bottom-start` (MNU-14). */
 export type TanreiMenuPlacement = MenuPlacement;
@@ -1537,6 +1538,12 @@ export class TanreiMenu extends TanreiElement {
   /** MNU-60: a touch or a pen pressed in the area, which a long press makes a request of. */
   private held: { pointerId: number; x: number; y: number; element: Element; timer: ReturnType<typeof setTimeout>; answered: 'menu' | 'platform' | null } | null = null;
   /**
+   * MNU-60: the document's pointer moves, followed while a touch is held in the area — by the one listener
+   * `DocumentPointerMoves` keeps, never one added and taken off from one press to the next (WebKit on Linux restyles the
+   * whole document for that).
+   */
+  private readonly heldMoves = new DocumentPointerMoves(this, (event) => this.onHeldMove(event));
+  /**
    * MNU-60: a key asked for the menu, and is still down: a context menu event the key makes too is the menu's to cancel.
    * It is over at that event, when the key comes up, or at a press or another key — never on a timer, which the
    * browser may run after later tasks: a separate request (the command of assistive technology) would be swallowed.
@@ -2526,7 +2533,7 @@ export class TanreiMenu extends TanreiElement {
       }, LONG_PRESS),
     };
     this.held = held;
-    window.addEventListener('pointermove', this.onHeldMove, true);
+    this.heldMoves.follow(true);
     window.addEventListener('pointerup', this.onHeldEnd, true);
     window.addEventListener('pointercancel', this.onHeldEnd, true);
   };
@@ -2546,7 +2553,7 @@ export class TanreiMenu extends TanreiElement {
   private letGo() {
     if (this.held) clearTimeout(this.held.timer);
     this.held = null;
-    window.removeEventListener('pointermove', this.onHeldMove, true);
+    this.heldMoves.follow(false);
     window.removeEventListener('pointerup', this.onHeldEnd, true);
     window.removeEventListener('pointercancel', this.onHeldEnd, true);
   }

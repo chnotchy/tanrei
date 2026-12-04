@@ -1318,7 +1318,7 @@ attribute.
   `dragenter` and `dragover` — so a zone taller than its scrolling area shows its message where the person looks.
 - **A drag** is heard on the host in the bubbling phase, only for `dataTransfer.types` with `Files`; an event whose
   default a target inside already prevented is that target's. A `dragleave` toward an element outside ends it at once,
-  and the window's `dragenter` outside, `drop`, `dragend` and `pointermove` end it too. A disabled zone with no enabled
+  and a `dragenter` outside, a `drop`, `dragend` and pointer moves anywhere end it too. A disabled zone with no enabled
   zone around it still takes a drop of files, so the browser never opens one let go by mistake.
 - **Judging** is `src/primitives/file-judge.ts`, shared with the file picker, not a copy. `silent` keeps its live region
   quiet where the files go to a file upload that says each one.
