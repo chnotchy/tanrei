@@ -1736,6 +1736,88 @@ test.describe('dismissal', () => {
     }
   });
 
+  /** The anchor in a non-modal dialog that takes focus, with the popover, wired as `mount()` wires it. */
+  const IN_DIALOG = `<dialog id="holder" open tabindex="-1" style="position: static; margin: 0; padding: 80px 200px; border: 0;"><button id="a" type="button">Storage</button></dialog><${TAG} id="p" anchor="a" headline="Rename"><input id="one" aria-label="One" /></${TAG}>`;
+
+  test('POP-21: a press on the anchor is over once it has been handled — focus a script moves afterwards, with no press or key in between, to the non-modal dialog that holds the anchor is focus leaving the popover, after a mouse press and after a touch alike', async ({ page, browser }) => {
+    // A touch device, as Playwright emulates one in every engine: a tap is a press whose pointerType is touch.
+    const touch = await browser.newContext({ hasTouch: true });
+    const tapped = await touch.newPage();
+    for (const [at, how] of [
+      [tapped, 'tap'],
+      [page, 'click'],
+    ] as const) {
+      await mount(at, IN_DIALOG);
+      // Opened by a press on the opener: the press that WebKit answers by focusing the dialog, not the button.
+      await at.locator('#a')[how]();
+      await expect.poll(() => isShown(at), how).toBe(true);
+      await settle(at);
+      await motionEnded(surface(at).locator('> .motion'));
+      expect([await requests(at), await log(at)], how).toEqual([['p:press'], []]);
+      // The press is over: focus the product moves now is not that press's.
+      await at.locator('#holder').evaluate((el: HTMLElement) => el.focus());
+      await expect.poll(() => log(at), how).toEqual(['p:focus-out']);
+      await expect.poll(() => isOpen(at), how).toBe(false);
+    }
+    await touch.close();
+  });
+
+  test('POP-21, POP-22: by touch — focus moves after the finger lifts, and the close follows — a tap on the opener of an open popover in a non-modal dialog asks to close through toggle alone and focus goes back to the opener; a tap outside that lands on nothing focusable closes it, and focus goes back to the opener and stays there once the tap is over', async ({ browser }) => {
+    const touch = await browser.newContext({ hasTouch: true });
+    const page = await touch.newPage();
+    await mount(page, IN_DIALOG);
+    await open(page);
+    await page.locator('#a').tap();
+    await expect.poll(() => isOpen(page)).toBe(false);
+    await expect.poll(() => active(page)).toBe('#a');
+    await settle(page);
+    expect([await log(page), await isOpen(page)]).toEqual([['p:press'], false]);
+    await clearLog(page);
+    // Opened by a tap, then a tap on nothing focusable, away from the dialog.
+    await page.locator('#a').tap();
+    await expect.poll(() => isShown(page)).toBe(true);
+    await settle(page);
+    await motionEnded(surface(page).locator('> .motion'));
+    await page.locator('#one').focus();
+    await page.touchscreen.tap(550, 450);
+    await expect.poll(() => isOpen(page)).toBe(false);
+    await settle(page);
+    expect([await log(page), await active(page)]).toEqual([['p:outside'], '#a']);
+    await touch.close();
+  });
+
+  test('POP-22: closed for a press outside after that press is over — a product that closes later — focus goes back to the opener, and the person’s next press that lands on nothing focusable takes focus away from it as it does where no popover closed: the opener does not take it back', async ({ page, browser }) => {
+    const touch = await browser.newContext({ hasTouch: true });
+    const tapped = await touch.newPage();
+    for (const [at, how] of [
+      [tapped, 'tap'],
+      [page, 'click'],
+    ] as const) {
+      const press = (x: number, y: number) => (how === 'tap' ? at.touchscreen.tap(x, y) : at.mouse.click(x, y));
+      // The product closes only when it is told to, after the request.
+      await mount(at, `<div style="padding: 80px 200px"><button id="a" type="button">Storage</button></div><${TAG} id="p" anchor="a" headline="Rename" data-keep><input id="one" aria-label="One" /></${TAG}>`);
+      // What that press does to focus on the opener where no popover closed: the page's own answer, expected after.
+      await at.locator('#a').focus();
+      await press(550, 450);
+      await settle(at);
+      const own = await active(at);
+      if (how === 'click') expect(own, 'a mouse press on nothing focusable takes focus away').toBe('body');
+      await open(at);
+      await at.locator('#one').focus();
+      await press(550, 450);
+      await expect.poll(() => log(at), how).toEqual(['p:outside']);
+      await settle(at);
+      expect(await isOpen(at), how).toBe(true);
+      await close(at);
+      await expect.poll(() => active(at), how).toBe('#a');
+      await settle(at);
+      await press(550, 450);
+      await settle(at);
+      expect(await active(at), how).toBe(own);
+    }
+    await touch.close();
+  });
+
   test('POP-21: a declined close is over with the act that asked for it — focus moved outside again, or after a declined Escape, asks again however late the page runs its timers; one act still asks once', async ({ page }) => {
     await mount(
       page,
