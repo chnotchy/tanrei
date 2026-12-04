@@ -319,7 +319,7 @@ function expected(component: Component, action: Action, before: Seen, after: See
       }
       const heard = component === 'popover' ? ['toggle:false:press'] : held ? [] : [close('press')];
       // In WebKit on macOS the press takes focus from inside the surface to the page (a click gives a button no focus
-      // there) before the product closes it: focus lost with it goes back all the same (POP-22, MNU-1, DTM-4).
+      // there) before the product closes it: focus lost from it goes back all the same (POP-22, MNU-1, DTM-4).
       return { heard: [heard], open: held && component !== 'popover' ? false : undefined, focus: returned(component, model, before) };
     }
     case 'script-open': {

@@ -609,6 +609,11 @@ export class TanreiDateTimePicker extends TanreiElement {
   private closeRequested = false;
   /** DTM-5: the reason of the close it last asked for, until the picker closes or opens. */
   private closeReason: TanreiDateTimePickerCloseReason | null = null;
+  /**
+   * DTM-4: focus left the picker for nowhere (the page) last time it left it while open — a press on something that takes
+   * no focus, or a blur. Only focus that was in the picker is given back from the page: focus that never was stays.
+   */
+  private focusLost = false;
   /** The choice the picker opened with, in the mode's form (DTM-6). */
   private openedWith: Record<End, string> = { value: '', start: '', end: '' };
   /** DTM-4: where focus was when it opened. */
@@ -2172,8 +2177,11 @@ export class TanreiDateTimePicker extends TanreiElement {
 
   /** DTM-5: focus moving out of a docked picker — anywhere but its anchor and opener — asks to close. */
   private readonly onFocusOut = (event: FocusEvent) => {
-    if (!this.open || this.inline || !this.cfg || this.modal) return;
+    if (!this.open || this.inline) return;
     const to = event.relatedTarget as Node | null;
+    // DTM-4: lost from it, for withdraw() to give back.
+    this.focusLost = !to;
+    if (!this.cfg || this.modal) return;
     if (!to || to === this || this.contains(to) || this.renderRoot.contains(to) || this.atAnchor(to)) return;
     if (to instanceof Element && (to.getRootNode() as ShadowRoot).host && this.renderRoot.contains((to.getRootNode() as ShadowRoot).host)) return;
     this.requestClose('focus-out');
@@ -2434,6 +2442,7 @@ export class TanreiDateTimePicker extends TanreiElement {
   private present() {
     const surface = this.surface;
     if (!surface || this.shown || !this.isConnected) return;
+    this.focusLost = false;
     if (this.inline) {
       // Drawn in place where the page wrote it, it is no overlay somebody opened, and takes no focus (DTM-3 speaks of a
       // picker that opens): the dialog is marked open, not shown — `show()` runs the dialog's focusing steps, which
@@ -2616,7 +2625,7 @@ export class TanreiDateTimePicker extends TanreiElement {
 
   /**
    * DTM-4, DTM-35: out of the top layer (fading), the page given back, focus back where it was if it was inside or lost
-   * with it. `reason` is the close the picker asked for, where it asked for one (DTM-5).
+   * from it to the page. `reason` is the close the picker asked for, where it asked for one (DTM-5).
    */
   private withdraw(restoreFocus = true, reason: TanreiDateTimePickerCloseReason | null = null) {
     const surface = this.surface;
@@ -2624,11 +2633,13 @@ export class TanreiDateTimePicker extends TanreiElement {
     if (this.waiting) this.stopFollowing();
     if (!this.shown) return;
     this.shown = false;
-    // DTM-4, POP-22: focus lost with it — on the page, where a press that landed on nothing that takes focus left it: a
-    // press on the anchor in WebKit on macOS, where a click focuses no button — goes back as focus inside it does.
+    // DTM-4, POP-22: focus lost from it — taken from inside it to the page by a press that landed on nothing that takes
+    // focus: a press on the anchor in WebKit on macOS, where a click focuses no button — goes back as focus inside it
+    // does. Focus on the page that never was in it stays there.
     const active = deepActive();
     const inside = !!active && this.inside(active);
-    const lost = !active || active === document.body || active === document.documentElement;
+    const lost = this.focusLost && (!active || active === document.body || active === document.documentElement);
+    this.focusLost = false;
     const docked = !(surface instanceof HTMLDialogElement);
     this.stopFollowing();
     this.listen(false);

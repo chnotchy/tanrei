@@ -1457,6 +1457,12 @@ export class TanreiMenu extends TanreiElement {
   private closeRequested = false;
   /** MNU-5: the reason of the close it last asked for, until the menu closes or opens. */
   private closeReason: TanreiMenuCloseReason | null = null;
+  /**
+   * MNU-1: focus left the menu for nowhere (the page) last time it left it while open — a press on something that takes
+   * no focus, or a blur. Only focus that was in the menu is given back from the page: a menu that never had it (open from
+   * hover, SPB-22) leaves it where it is.
+   */
+  private focusLost = false;
   private shown = false;
   /**
    * MNU-65: open while what it is placed against has not been drawn since it opened (in a dialog not shown yet): it waits
@@ -2355,6 +2361,8 @@ export class TanreiMenu extends TanreiElement {
   private readonly onFocusOut = (event: FocusEvent) => {
     if (!this.open || this.inline) return;
     const to = event.relatedTarget as Node | null;
+    // MNU-1: lost from it, for hide() to give back.
+    this.focusLost = !to;
     if (!to || this.owns(to)) return;
     // MNU-62: the area of a context menu is outside it.
     const anchor = this.isContext ? null : this.anchorElement;
@@ -2715,6 +2723,7 @@ export class TanreiMenu extends TanreiElement {
     const surface = this.surface;
     if (!surface) return;
     this.live = true;
+    this.focusLost = false;
     surface.classList.toggle('inline', this.inline);
     if (this.inline) {
       // Drawn in place (a fixture's), it is whole at once (and moves by no transition: menu.styles.ts).
@@ -2774,8 +2783,8 @@ export class TanreiMenu extends TanreiElement {
   }
 
   /**
-   * MNU-1, MNU-4, MNU-49: focus back to the anchor if it was inside or lost with it; every submenu closed with it;
-   * leaving, then out of the top layer. `reason` is the close the menu asked for, where it asked for one (MNU-5).
+   * MNU-1, MNU-4, MNU-49: focus back to the anchor if it was inside or lost from it to the page; every submenu closed
+   * with it; leaving, then out of the top layer. `reason` is the close the menu asked for, where it asked for one (MNU-5).
    */
   private hide(reason: TanreiMenuCloseReason | null = null) {
     const surface = this.surface;
@@ -2799,11 +2808,13 @@ export class TanreiMenu extends TanreiElement {
     // Not :focus-within: it does not match the host while a slotted item has focus inside the top-layer surface. The
     // focused element, through shadow roots: a forwarded item is not in the menu's own tree. MNU-49: from whatever level.
     // MNU-62: a context menu's to the element that had focus when it was asked for; where none had, out of the menu.
-    // MNU-1, POP-22: focus lost with it — on the page, where a press that landed on nothing that takes focus left it: a
-    // press on the anchor in WebKit on macOS, where a click focuses no button — goes back as focus inside it does.
+    // MNU-1, POP-22: focus lost from it — taken from inside it to the page by a press that landed on nothing that takes
+    // focus: a press on the anchor in WebKit on macOS, where a click focuses no button — goes back as focus inside it
+    // does. Focus on the page that never was in it (a menu open from hover, SPB-22) stays there.
     const active = deepActive();
     const inside = this.owns(active);
-    const lost = !active || active === document.body || active === document.documentElement;
+    const lost = this.focusLost && (!active || active === document.body || active === document.documentElement);
+    this.focusLost = false;
     const back = inside || lost ? this.focusReturn : null;
     if (inside || lost) {
       back?.focus();
