@@ -621,7 +621,7 @@
     {
       "id": "LST-53",
       "text": "WHEN the control height (dial.control.height) is N THE list's default item SHALL be N tall: an interactive item, a link item and an option of a medium list SHALL be drawn at comp.list.container.height.medium, which is sys.control.height.medium held at sys.target.minimum, and of a small list at comp.list.container.height.small, the small step; the item's block padding SHALL give up half of what its height loses below the control height's reference, so that one line of its content still fits, and the pointer and touch targets SHALL still hold an item up where they are taller (LST-11).",
-      "verify": "With the control height at 32, 36 and 40 and the minimum target no higher, an option of plain text and an interactive item holding a one-line List row in a medium list are 32, 36 and 40 tall under a fine pointer, their text whole inside them."
+      "verify": "With the control height at 32, 36 and 40 and the minimum target no higher, an option of plain text and an interactive item holding a one-line List row in a medium list are 32, 36 and 40 tall under a fine pointer, their text whole inside them. The fixtures single-selected-control-height-32 and size-small-control-height-32 draw a medium and a small list at a control height of 32: every option holding one line is 32 tall at either size (a small list's, the small step of 24, held at the minimum target), and the small list's option holding a two-line row 52."
     }
   ],
   "accessibility": {
@@ -1450,6 +1450,88 @@
           "content": "None"
         }
       ]
+    },
+    {
+      "id": "single-selected-control-height-32",
+      "props": {
+        "selection": "single",
+        "label": "Theme",
+        "value": "light"
+      },
+      "items": [
+        {
+          "kind": "list-item",
+          "props": {
+            "value": "light"
+          },
+          "content": "Light"
+        },
+        {
+          "kind": "list-item",
+          "props": {
+            "value": "dark"
+          },
+          "content": "Dark"
+        },
+        {
+          "kind": "list-item",
+          "props": {
+            "value": "system"
+          },
+          "content": "Match the system"
+        }
+      ],
+      "controlHeight": 32
+    },
+    {
+      "id": "size-small-control-height-32",
+      "props": {
+        "selection": "single",
+        "label": "Network",
+        "value": "wifi",
+        "size": "small"
+      },
+      "items": [
+        {
+          "kind": "list-item",
+          "props": {
+            "value": "wifi"
+          },
+          "items": [
+            {
+              "kind": "list-row",
+              "props": {
+                "headline": "Wi-Fi",
+                "leadingIcon": "wifi"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "list-item",
+          "props": {
+            "value": "bluetooth"
+          },
+          "items": [
+            {
+              "kind": "list-row",
+              "props": {
+                "headline": "Bluetooth",
+                "leadingIcon": "bluetooth",
+                "supportingText": "Two devices"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "list-item",
+          "props": {
+            "value": "none"
+          },
+          "content": "None"
+        }
+      ],
+      "controlHeight": 32
     }
   ],
   "platforms": {
