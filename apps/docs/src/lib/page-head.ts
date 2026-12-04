@@ -15,6 +15,14 @@ export function specOfPage(id: string, known: Record<string, Spec> = specs): Spe
 }
 
 /**
+ * The id of what closes a component page's head: the platforms the component is on and their statuses
+ * (components/ComponentAvailability.astro), under the facts and the links of the page's head (PageTitle.astro). The
+ * document's head asks the browser not to draw the page until this element has been read whole
+ * (components/frame/Head.astro), and every page `specOfPage` names holds it once (test/page-head.test.mjs).
+ */
+export const AVAILABILITY_ID = 'docs-availability';
+
+/**
  * Whether a page is the page that was not found, of any language (`404`, `ja/404`). It has no head of its own: its
  * heading is the title of the empty state that fills its main region (components/NotFound.astro).
  */
