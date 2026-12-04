@@ -21,6 +21,15 @@
 // framework's own stylesheets are linked at the end of the head, after the script. The tokens are the first sheet of
 // the page, so `tanrei.tokens` is the first cascade layer, before Starlight's (test/stylesheets.test.mjs).
 //
+// And on a component's page it asks the browser not to draw the page until the page's head has been read whole, down
+// to the platforms the component is on (`<link rel="expect" blocking="render">`, to lib/page-head.ts's
+// `AVAILABILITY_ID`). A browser draws a long page while it is still reading it, and the head's facts and platforms are
+// description lists laid out in as many columns as the facts read so far: a frame drawn with three of the five
+// platforms read gave them a third of the width each, and they moved along the line when the other two were read (the
+// Button page, folded sidebar, at 1440: by 0.0047, where nothing may move at all). The head is a small part of the
+// page (the Button page's first 100 KB of 1 MB); what follows it is drawn as it is read. An engine that does not know
+// the link draws the page as before.
+//
 // And it names the page's version in Markdown, `<path>.md` beside the page, for a program that reads the page
 // (`<link rel="alternate" type="text/markdown">`): every page the site's search reads has one, written from it when the
 // site is built (lib/page-markdown.mjs). A page left out of the search (the page that was not found) has none.
@@ -30,6 +39,7 @@ import inter from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff
 import robotoMono from '@fontsource-variable/roboto-mono/files/roboto-mono-latin-wght-normal.woff2?url';
 import { firstFamilies } from '../../lib/first-faces.mjs';
 import { markdownPathOf } from '../../lib/page-markdown.mjs';
+import { AVAILABILITY_ID, specOfPage } from '../../lib/page-head';
 import { sampleGlyph } from '../../lib/repo';
 import { translations } from '../../../i18n/locales.mjs';
 import { ns, tokensIn } from '../../lib/tokens';
@@ -135,7 +145,10 @@ const iconsReady = `(() => {
 const keyboardPlatform = keyboardPlatformScript();
 const route = Astro.locals.starlightRoute;
 const markdown = route.entry.data.pagefind === false ? undefined : markdownPathOf(Astro.url.pathname, translations.map(({ dir }) => dir));
+const componentPage = Boolean(specOfPage(route.id));
 ---
+
+{componentPage && <link rel="expect" href={`#${AVAILABILITY_ID}`} blocking="render" />}
 
 {files.map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />)}
 {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}

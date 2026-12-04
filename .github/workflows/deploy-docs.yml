@@ -3,11 +3,12 @@ name: Deploy docs
 # Builds the docs site and uploads it to Cloudflare Pages (project "tanrei", served at https://tanrei.chnotchy.com).
 # main → production; a pull request → a preview at <branch>.tanrei.pages.dev, behind Cloudflare Access.
 #
-# Runs only where the repository variable DOCS_DEPLOY is "true" and the repository secrets CLOUDFLARE_API_TOKEN and
-# CLOUDFLARE_ACCOUNT_ID exist (repository secrets, not an Environment's: the job names no `environment`); a fork or a
-# copy without them deploys nothing. A pull request from a fork is given no secrets, so it gets no preview: the job
-# runs only for a pull request whose branch is in this repository. Deliberately not part of ci.yml, which release.yml
-# reuses: a release must not deploy the site.
+# Runs only where the repository variable DOCS_DEPLOY is "true" and the secrets CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID exist; a fork or a copy without them deploys nothing. The secrets live in the GitHub Environment
+# `docs`, which this job names and no other job does. The Environment has no branch restriction, since pull request
+# previews deploy through it too, and no required reviewer. A pull request from a fork is given no secrets, so it gets
+# no preview: the job runs only for a pull request whose branch is in this repository. Deliberately not part of ci.yml,
+# which release.yml reuses: a release must not deploy the site.
 #
 # CI's docs job builds the same site; both builds stay. CI's is the check that gates merges and releases everywhere
 # (including a fork, where this workflow deploys nothing), and it holds no secret; this one builds what it
@@ -94,6 +95,9 @@ jobs:
     # No Actions cache in or out: a cache is written by another run, an input nobody reviewed, and this job holds the
     # Cloudflare token and publishes the site (cache poisoning). The pnpm store is installed from scratch.
     cache-mode: none
+    environment:
+      name: docs
+      url: ${{ steps.deploy.outputs.deployment-url }}
     permissions:
       contents: read
       pull-requests: write # the preview URL is commented on the pull request

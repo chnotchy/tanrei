@@ -47,6 +47,29 @@ describe('the spec a page documents', () => {
       }
     }
   });
+  // The document's head of every page `specOfPage` names asks the browser to wait for the element of AVAILABILITY_ID
+  // before it draws the page (components/frame/Head.astro). A page without it would not be drawn until it had been
+  // read to its end; a page with two would end the wait at the first.
+  test('closes its head with the platforms the component is on, once, the element the document waits for', () => {
+    const availability = fs.readFileSync(new URL('../src/components/ComponentAvailability.astro', import.meta.url), 'utf8');
+    assert.match(availability, /\n<div id=\{AVAILABILITY_ID\} class="not-content availability"/);
+    const head = fs.readFileSync(new URL('../src/components/frame/Head.astro', import.meta.url), 'utf8');
+    assert.match(head, /\{componentPage && <link rel="expect" href=\{`#\$\{AVAILABILITY_ID\}`\} blocking="render" \/>\}/);
+    const docs = fileURLToPath(new URL('../src/content/docs/', import.meta.url));
+    const pages = [];
+    for (const prefix of ['', ...translations.map(({ dir }) => `${dir}/`)]) {
+      const folder = `${docs}${prefix}components/`;
+      if (!fs.existsSync(folder)) continue;
+      for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.mdx'))) {
+        const id = `${prefix}components/${file.replace(/\.mdx$/, '')}`;
+        if (!specOfPage(id)) continue;
+        pages.push(id);
+        const uses = fs.readFileSync(`${folder}${file}`, 'utf8').match(/<ComponentAvailability\b/g) ?? [];
+        assert.equal(uses.length, 1, `${id}: <ComponentAvailability> ${uses.length} times`);
+      }
+    }
+    assert.ok(pages.length > 0, 'no component page was read');
+  });
 });
 
 describe("a component's level and what it is built from, under the head of its page", () => {
