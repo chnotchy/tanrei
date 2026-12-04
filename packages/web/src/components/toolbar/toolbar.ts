@@ -300,7 +300,6 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
   constructor() {
     super();
     this.addEventListener('keydown', this.onKeyDown);
-    this.addEventListener('focusin', this.onFocusIn);
   }
 
   // ── Structure ──
@@ -957,6 +956,11 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     return this.stops().find((stop) => path.includes(stop.element)) ?? null;
   }
 
+  /**
+   * TBR-10, TBR-24: the stop focus reached becomes the Tab stop. Heard on the container, inside the shadow root, not on
+   * the host: a focus event whose target and related target are both inside the shadow root (focus given back from the
+   * overflow menu to the overflow button, MNU-1) is retargeted to the host on both sides there, and so never reaches it.
+   */
   private readonly onFocusIn = (event: FocusEvent) => {
     const stop = this.stopOf(event);
     if (!stop) return;
@@ -1294,7 +1298,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
           @toggle=${this.onOverflowMenuEvent}
         ></tanrei-menu>`
       : nothing;
-    return html`<div part="container" class="container" data-tanrei-shape @wheel=${containedWheel}>${line$}${overflow}${tail}</div>
+    return html`<div part="container" class="container" data-tanrei-shape @wheel=${containedWheel} @focusin=${this.onFocusIn}>${line$}${overflow}${tail}</div>
       <span class="menus"><slot class="menus-slot"></slot>${menu}</span>`;
   }
 
