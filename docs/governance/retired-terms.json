@@ -1,5 +1,5 @@
 {
-  "$comment": "Names the project stopped using. `pnpm validate` fails when one appears outside its `allow` list (path prefixes), so a hand-written file — a NOTICE, a README, a comment — cannot keep saying what is no longer true. Add a term in the same commit that retires it. `notFollowedBy` (a regular expression) spares a longer, living name that the retired one begins: `-` is a word break, so `tanrei-fab` alone would also match `tanrei-fab-menu`. `notPrecededBy` does the same for a longer name that ends with the retired one. History is allowed to remember: changesets, changelogs and the frozen oracle.",
+  "$comment": "Names the project stopped using. `pnpm validate` fails when one appears outside its `allow` list (path prefixes), so a hand-written file — a NOTICE, a README, a comment — cannot keep saying what is no longer true. Add a term in the same commit that retires it; a token renamed in design/figma/renames.json is retired too, and `pnpm validate` fails while its old name has no term (unless the rename only adds a step, such as gap → gap/medium, or a later rename reuses the name). `notFollowedBy` (a regular expression) spares a longer, living name that the retired one begins: `-` is a word break, so `tanrei-fab` alone would also match `tanrei-fab-menu`. `notPrecededBy` does the same for a longer name that ends with the retired one. History is allowed to remember: changesets, changelogs and the frozen oracle.",
   "terms": [
     {
       "term": "Geist",
@@ -4607,6 +4607,66 @@
       "since": "2026-11-19",
       "reason": "the navigation drawer's density is its size: compact is small",
       "replacedBy": "--tanrei-comp-navigation-drawer-heading-height-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "sys.focus.ring-width",
+      "since": "2026-10-11",
+      "reason": "the focus indicator's tokens are named for its outer line and its offset",
+      "replacedBy": "sys.focus.outer-width",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "sys.focus.ring-gap",
+      "since": "2026-10-11",
+      "reason": "the focus indicator's tokens are named for its outer line and its offset",
+      "replacedBy": "sys.focus.offset",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.button.container.padding-inline.small",
+      "since": "2026-10-11",
+      "reason": "the button's inline padding is set for each side",
+      "replacedBy": "comp.button.container.padding-inline-start.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.button.container.padding-inline.medium",
+      "since": "2026-10-11",
+      "reason": "the button's inline padding is set for each side",
+      "replacedBy": "comp.button.container.padding-inline-start.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.button.container.padding-inline.large",
+      "since": "2026-10-11",
+      "reason": "the button's inline padding is set for each side",
+      "replacedBy": "comp.button.container.padding-inline-start.large",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.collapsed.item.container.padding-inline",
+      "since": "2026-11-20",
+      "reason": "a collapsed drawer's short label holds the inline padding, not its cell",
+      "replacedBy": "comp.navigation-drawer.collapsed.item.label.padding-inline",
       "allow": [
         ".changeset/",
         "CHANGELOG.md"

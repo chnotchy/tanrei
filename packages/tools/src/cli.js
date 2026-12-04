@@ -8,7 +8,7 @@ import { lowerBudget, proseBudgetProblems } from './prose-budget.js';
 import { GENERATORS, regenerate } from './drift.js';
 import { citationFiles, writeCitation } from './citation.js';
 import { addedBaselineProblems } from './baselines.js';
-import { checkCompatCode, checkRetiredTerms, checkWorkMarkers } from './scans.js';
+import { checkCompatCode, checkRenamesRetired, checkRetiredTerms, checkWorkMarkers } from './scans.js';
 import { syntaxProblems, targetEdition } from './syntax.js';
 import { buildStatus, levelLine, listingLine, statusFiles, writeStatus } from './status.js';
 import { draftParts, manifestElements, withParts } from './parts.js';
@@ -33,6 +33,7 @@ function validate() {
     report('components live where their specs say', layerProblems()),
     report('publishable packages carry the license and NOTICE', validatePackages()),
     report('no retired names', checkRetiredTerms()),
+    report('every renamed token is a retired name', checkRenamesRetired()),
     report('work markers say what is missing', checkWorkMarkers()),
     report('nothing kept for an old name or shape (0.x)', checkCompatCode()),
     baselines(),
