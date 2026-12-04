@@ -110,6 +110,34 @@ interface Stop {
 const hundredths = (value: number) => Math.round(value * 100) / 100;
 const isItem = (element: Element) => element.localName === BUTTON || element.localName === BUTTON_WITH_MENU;
 
+/** Writes an attribute only where it differs: a string, present (`true`) or absent (`false`, `null`). */
+function mark(element: Element, name: string, value: string | boolean | null) {
+  if (value === false || value === null) {
+    if (element.hasAttribute(name)) element.removeAttribute(name);
+  } else {
+    const text = value === true ? '' : value;
+    if (element.getAttribute(name) !== text) element.setAttribute(name, text);
+  }
+}
+
+/**
+ * TBR-20: what a copy of a product's Menu row takes from the row it repeats — every attribute but where it is placed
+ * (`slot`, `id`) and what the overflow menu writes on its own rows (focus, a submenu's open state, roles and ARIA).
+ */
+const OWN_ATTRIBUTES: ReadonlySet<string> = new Set(['slot', 'id', 'tabindex', 'open', 'role', 'style']);
+const mirrored = (name: string) => !OWN_ATTRIBUTES.has(name) && !name.startsWith('aria-') && !name.startsWith('data-');
+
+/** TBR-20: a paint that keeps `copy` drawing what `original` has, taking off what the original has lost since. */
+function mirror(original: Element, copy: Element): () => void {
+  let names = new Set(original.getAttributeNames().filter(mirrored));
+  return () => {
+    const now = new Set(original.getAttributeNames().filter(mirrored));
+    for (const name of names) if (!now.has(name)) mark(copy, name, false);
+    for (const name of now) mark(copy, name, original.getAttribute(name));
+    names = now;
+  };
+}
+
 /**
  * Holds a set of related controls — actions, toggles, a menu — as one Tab stop: inline where its content needs it, docked
  * across the bottom edge, or floating over the content.
@@ -249,6 +277,13 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
   private readonly places = new Map<Element, GroupPlace>();
   /** TBR-18: the items hidden into the overflow menu now. */
   private folded = new Set<Element>();
+  /** TBR-20: how each row of the overflow menu is drawn from what it stands for — run as it opens and while it is open. */
+  private overflowPaints: Array<() => void> = [];
+  /** TBR-20: what changes in the hidden items while the overflow menu is open (see `watchOverflowRows`). */
+  private overflowWatch?: MutationObserver;
+  private overflowRepainting = false;
+  /** A change seen while the rows waited for the items to draw: they wait again, for what it made the items draw. */
+  private overflowRepaintAgain = false;
   /** TBR-8: the items need more length than the toolbar has, and it scrolls them. */
   private scrolls = false;
   /** The items observed for their length (shown ones only: a hidden item is drawn as nothing). */
@@ -416,10 +451,12 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     this.watchedAncestors.clear();
     this.watchedContainer = null;
     this.mutations?.disconnect();
+    this.overflowWatch?.disconnect();
   }
 
   private mutated(records: MutationRecord[]) {
-    // What changes inside a product's Menu (its items) is the Menu's; the overflow menu is built when it opens.
+    // What changes inside a product's Menu (its items) is the Menu's; the open overflow menu follows it on its own
+    // (`watchOverflowRows`).
     const relevant = records.filter((record) => !(record.target instanceof Element && record.target.closest(MENU) && record.target.localName !== MENU));
     if (!relevant.length) return;
     if (relevant.some((record) => record.type === 'childList' && record.target === this) || relevant.some((record) => record.attributeName === 'anchor' || record.attributeName === 'id')) this.readChildren();
@@ -1032,6 +1069,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     }
     this.buildOverflowMenu(menu);
     menu.open = true;
+    this.watchOverflowRows();
   };
 
   private readonly onOverflowMenuClose = () => {
@@ -1050,6 +1088,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
    */
   private buildOverflowMenu(menu: TanreiMenu) {
     menu.replaceChildren();
+    this.overflowPaints = [];
     const runs: Element[][] = [[]];
     for (const unit of this.units()) {
       if (unit.kind === 'sep') {
@@ -1069,6 +1108,40 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
       for (const item of run) group.append(...this.rowsFor(item as Item));
       menu.append(group);
     }
+    for (const paint of this.overflowPaints) paint();
+  }
+
+  /**
+   * TBR-20: while the overflow menu is open, each row follows the hidden item it stands for — the product disables it,
+   * enables it, selects it (a group's value or values), names it or gives it another glyph — in place: the rows stay the
+   * same elements, so the menu stays open and focus stays on its row. Read once the items have drawn what changed (a
+   * Button reflects `selected` and draws a link in its update), and never past the menu's closing.
+   */
+  private watchOverflowRows() {
+    this.overflowWatch ??= new MutationObserver(() => void this.repaintOverflowRows());
+    this.overflowWatch.disconnect();
+    this.overflowWatch.observe(this, { attributes: true, characterData: true, childList: true, subtree: true });
+  }
+
+  private async repaintOverflowRows() {
+    if (this.overflowRepainting) {
+      this.overflowRepaintAgain = true;
+      return;
+    }
+    this.overflowRepainting = true;
+    try {
+      do {
+        this.overflowRepaintAgain = false;
+        await Promise.all([...this.folded].map((item) => (item as Partial<LitElement>).updateComplete));
+      } while (this.overflowRepaintAgain);
+    } finally {
+      this.overflowRepainting = false;
+    }
+    if (!this.isConnected || !this.overflowMenu?.open) {
+      this.overflowWatch?.disconnect();
+      return;
+    }
+    for (const paint of this.overflowPaints) paint();
   }
 
   /** The glyph an item shows in its icon slot, by the icon set's name; empty for a drawing of the product's own. */
@@ -1088,42 +1161,48 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
       .trim();
   }
 
-  /** TBR-20: the rows of the overflow menu that stand for one hidden item. */
+  /** TBR-20: the rows of the overflow menu that stand for one hidden item; what they draw of it is in `overflowPaints`. */
   private rowsFor(item: Item): Element[] {
-    const disabled = isDisabledControl(item);
-    const glyph = this.glyphOf(item);
     if (item.localName === BUTTON_WITH_MENU) {
       const main = document.createElement('tanrei-menu-item');
-      main.setAttribute('label', item.label ?? '');
-      if (glyph) main.setAttribute('leading-icon', glyph);
-      main.toggleAttribute('disabled', disabled);
       main.addEventListener('click', () => (item[ROVING_HALVES]?.halves()[0] as HTMLElement | undefined)?.click());
       const sub = document.createElement('tanrei-submenu');
-      sub.setAttribute('label', item.menuLabel ?? '');
-      sub.toggleAttribute('disabled', disabled);
       sub.append(...this.copies([...item.querySelectorAll(':scope > [slot="menu"]')]));
+      this.overflowPaints.push(() => {
+        const disabled = isDisabledControl(item);
+        mark(main, 'label', item.label ?? '');
+        mark(main, 'leading-icon', this.glyphOf(item) || null);
+        mark(main, 'disabled', disabled);
+        mark(sub, 'label', item.menuLabel ?? '');
+        mark(sub, 'disabled', disabled);
+      });
       return [main, sub];
     }
     const own = this.menuOf(item);
     if (own) {
       const sub = document.createElement('tanrei-submenu');
-      sub.setAttribute('label', this.labelOf(item));
-      if (glyph) sub.setAttribute('leading-icon', glyph);
-      sub.toggleAttribute('disabled', disabled);
       sub.append(...this.copies([...own.children].filter((child) => child.matches(MENU_ROWS))));
+      this.overflowPaints.push(() => {
+        mark(sub, 'label', this.labelOf(item));
+        mark(sub, 'leading-icon', this.glyphOf(item) || null);
+        mark(sub, 'disabled', isDisabledControl(item));
+      });
       return [sub];
     }
-    const row = document.createElement(item.toggle ? 'tanrei-menu-checkbox-item' : 'tanrei-menu-item');
-    row.setAttribute('label', this.labelOf(item));
-    if (glyph) row.setAttribute('leading-icon', glyph);
-    if (item.toggle) row.toggleAttribute('checked', !!item.selected);
-    row.toggleAttribute('disabled', disabled);
-    // A Button that draws destructive is a destructive row (MNU-18). A toggle draws none (BTN-41), and neither does a
-    // link (BTN-43): the Button is a link exactly when its shadow root holds an anchor for its container.
-    const link = !!item.shadowRoot?.querySelector('a[part~="container"]');
-    if (!item.toggle) row.toggleAttribute('destructive', item.localName === BUTTON && !!item.destructive && !link);
+    const toggle = !!item.toggle;
+    const row = document.createElement(toggle ? 'tanrei-menu-checkbox-item' : 'tanrei-menu-item');
     // The hidden item is activated as a person would: its own button, so that it fires its own click (and change).
     row.addEventListener('click', () => (item.shadowRoot?.querySelector('[part~="container"]') as HTMLElement | null)?.click());
+    this.overflowPaints.push(() => {
+      mark(row, 'label', this.labelOf(item));
+      mark(row, 'leading-icon', this.glyphOf(item) || null);
+      if (toggle) mark(row, 'checked', !!item.selected);
+      mark(row, 'disabled', isDisabledControl(item));
+      // A Button that draws destructive is a destructive row (MNU-18). A toggle draws none (BTN-41), and neither does a
+      // link (BTN-43): the Button is a link exactly when its shadow root holds an anchor for its container.
+      const link = !!item.shadowRoot?.querySelector('a[part~="container"]');
+      if (!toggle) mark(row, 'destructive', item.localName === BUTTON && !!item.destructive && !link);
+    });
     return [row];
   }
 
@@ -1137,6 +1216,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
         element.removeAttribute('slot');
         element.removeAttribute('id');
         const original = originals[i] as HTMLElement;
+        this.overflowPaints.push(mirror(original, element));
         if (element.localName === 'tanrei-submenu' || element.localName === 'tanrei-menu-group') return;
         element.addEventListener('click', (event) => {
           if (event.target === element) original.click();

@@ -376,8 +376,6 @@ interface ToolbarModel {
   /** Its length across its axis at each size it was drawn at (TBR-19). */
   cross: Map<string, number>;
   size: string;
-  /** The items the product disabled, enabled or selected while the overflow menu was open, until it closes (`toolbarProblems`). */
-  stale: Set<string>;
 }
 
 /** What activating item `n` does from `seen` (TBR-9, TBR-28): its events, and the toggles' states after it. */
@@ -593,21 +591,15 @@ function toolbarProblems(config: PageConfig, seen: ToolbarSeen, model: ToolbarMo
   // TBR-18: the overflow button tells whether its menu is open.
   if (seen.overflow.drawn && seen.overflow.expanded !== String(seen.menu.open)) found.push(`the overflow button has aria-expanded ${seen.overflow.expanded}, its menu is ${seen.menu.open ? 'open' : 'closed'} (TBR-18)`);
   // TBR-20: the open menu holds the hidden items in reading order, a toggle as a checkbox row with its state, disabled
-  // while the item is.
+  // while the item is — as the item is now, whatever the product changed of it while the menu is open.
   if (seen.menu.open) {
     const rows = seen.menu.rows;
     const got = rows.map((row) => ({ label: row.label, kind: row.kind, checked: row.kind === 'tanrei-menu-checkbox-item' && row.checked, disabled: row.disabled }));
-    // Left out: a hidden item the product disables, enables or selects while the menu is open keeps the row it had as
-    // the menu opened (TBR-20 has a row disabled while its item is, a toggle's row with its selected state): the menu is
-    // built as it opens and not again. Shortest sequences: the eleven items 200 px wide, the overflow menu opened,
-    // `disabled` set on Print — its row stays enabled; with the two selection groups 150 px wide, the menu opened, the
-    // multiple group's `values` set to [] — Bold's row stays checked. Checked again once the menu has closed.
-    const row = (label: string) => got.find((each) => each.label === label);
     const want = hidden.map((it) => ({
       label: it.label,
       kind: it.toggle ? 'tanrei-menu-checkbox-item' : 'tanrei-menu-item',
-      checked: model.stale.has(it.label) ? !!row(it.label)?.checked : it.toggle && it.selected,
-      disabled: model.stale.has(it.label) ? !!row(it.label)?.disabled : it.disabled,
+      checked: it.toggle && it.selected,
+      disabled: it.disabled,
     }));
     if (JSON.stringify(got) !== JSON.stringify(want)) found.push(`the overflow menu holds ${JSON.stringify(got)}, expected ${JSON.stringify(want)} (TBR-20)`);
   }
@@ -1093,7 +1085,7 @@ for (const run of sequences()) {
   test(`${run.title}: ${IDS[config.component]}: after every step of a seeded run of resizes across the overflow and the scroll, arrow keys, Home, End, Enter, Space, Tab, presses, drags, wheels, values set by script, items disabled, the size and the direction switched and the container hidden and shown, the row is one Tab stop, focus is where the spec puts it and on a drawn item, overflowed items are reachable through the overflow menu alone, the selected tab is in view with the thumb on it, and events come only for the spec's reasons`, async ({ page, browserName }) => {
     await mount(page, config);
     const toolbar = config.component === 'toolbar';
-    const toolbarModel: ToolbarModel = { selected: [], stop: null, cross: new Map(), size: config.size, stale: new Set() };
+    const toolbarModel: ToolbarModel = { selected: [], stop: null, cross: new Map(), size: config.size };
     const tabsModel: TabsModel = { value: [...firstValues(config)].slice(0, config.shared ? 2 : 1), choice: null, inView: [true, true] };
     // The first frame: TBR-10 makes the first enabled item the stop; TAB-11 and TAB-15 draw each row's value, in view.
     if (toolbar) {
@@ -1135,8 +1127,6 @@ for (const run of sequences()) {
       if (action.kind === 'size') toolbarModel.size = action.size;
       // A press on the overflow button gives it focus, and so the stop, where the engine focuses a button on a click.
       if (action.kind === 'overflow') toolbarModel.stop = null;
-      if (action.kind === 'disable' && beforeToolbar?.menu.open) toolbarModel.stale.add(beforeToolbar.items[did.item!]!.label);
-      if (action.kind === 'script-value' && beforeToolbar?.menu.open) for (const it of beforeToolbar.items.filter((each) => each.group === did.row)) toolbarModel.stale.add(it.label);
       await settle(page);
       // Left out: in WebKit, focus given back to the overflow button as its menu closes (MNU-1) does not make it the Tab
       // stop, which stays on the item it was on before the menu opened — where TBR-10 makes the stop the item that had
@@ -1209,7 +1199,6 @@ for (const run of sequences()) {
         const after = await observeToolbar(page);
         toolbarModel.selected = (want as ToolbarWant).selected;
         updateToolbarStop(after, toolbarModel, focusMakesStop);
-        if (!after.menu.open) toolbarModel.stale.clear();
       } else {
         const tw = want as TabsWant;
         Object.assign(tabsModel, { value: tw.value, choice: tw.choice, inView: tw.inView });
