@@ -34,7 +34,7 @@ const look = LOOKS[status];
       <span class="sr-only">{label}</span>
     </span>
   ) : (
-    <tanrei-tag class="status-tag" data-status={status} size="small" variant={look?.variant} status={look?.status} label={label} data-pagefind-index-attrs="label">
+    <tanrei-tag class="status-tag" data-status={status} data-icon={look?.icon} size="small" variant={look?.variant} status={look?.status} label={label} data-pagefind-index-attrs="label">
       {look && <span slot="icon" data-pagefind-ignore>{look.icon}</span>}
     </tanrei-tag>
   )
@@ -50,7 +50,10 @@ const look = LOOKS[status];
      stands in the box the tag draws, read from the tag's tokens at its small size, so that nothing around it (a row of
      the platforms, a row of the legend) moves when the tag is defined: at least container.height, the paddings around
      the taller of the label's line and the glyph's box (TAG-1, TAG-6), the glyph's room and its gap before the word, and
-     the label on the baseline it will have — the middle of the box, as the tag centres its row (TAG-13). */
+     the label on the baseline it will have — the middle of the box, as the tag centres its row (TAG-13).
+     Whether the glyph's room is held is said by the tag's own start tag (`data-icon`, the glyph's name), not by its
+     child: a browser draws a page while it is still reading it, and a frame drawn between the tag and its glyph's
+     `span` held no room for the glyph, so the word moved 18 px along the line once the `span` was read. */
   .status-tag:not(:defined) {
     box-sizing: border-box;
     display: inline-flex;
@@ -64,7 +67,7 @@ const look = LOOKS[status];
     color: var(--tanrei-sys-color-on-surface);
     white-space: nowrap;
   }
-  .status-tag:has(> [slot='icon']):not(:defined) {
+  .status-tag[data-icon]:not(:defined) {
     min-block-size: max(var(--tanrei-comp-tag-container-height-small), calc(2 * var(--tanrei-comp-tag-container-padding-block-small) + var(--tanrei-comp-tag-icon-size)));
     padding-inline-start: calc(var(--tanrei-comp-tag-container-padding-inline-with-icon-small) + var(--tanrei-comp-tag-icon-size) + var(--tanrei-comp-tag-container-gap));
   }
