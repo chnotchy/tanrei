@@ -16,6 +16,7 @@ import { expectBaseline } from '../../../test/baseline.js';
 import { decodePng } from '../../../test/png.js';
 import { INK } from '../../../test/drawn-box.js';
 import { restyle } from '../../../test/restyle.js';
+import { rewrite } from '../../../test/frame-asked.js';
 
 const spec = loadSpec('toolbar');
 type P = Page;
@@ -1587,6 +1588,81 @@ test.describe('inline, groups, separators and the overflow menu', () => {
     expect(rows['Pin']).toBe('tanrei-menu-checkbox-item:');
     expect(rows['Open trash']).toBe('tanrei-menu-item:');
     if (hidden.includes('Archive')) expect(rows['Archive']).toBe('tanrei-menu-item:');
+  });
+
+  test('TBR-20: while the overflow menu is open its rows follow the hidden items — disabled and enabled, a group’s values set by the product, a new label and glyph, a row of a repeated menu disabled — in place, the menu open and focus on its row', async ({ page }) => {
+    await mountFixtures(page, spec, {
+      icons: true,
+      fixtures: [
+        {
+          id: 'live',
+          props: { label: 'Editor', overflowLabel: 'More actions' },
+          content: [
+            B('Undo', 'undo'),
+            `<tanrei-toolbar-group label="Text style" selection="multiple" values="bold">${B('Bold', 'format_bold', 'toggle value="bold"')}${B('Italic', 'format_italic', 'toggle value="italic"')}</tanrei-toolbar-group>`,
+            B('Print', 'print'),
+            `${B('Sort', 'sort', 'id="live-sort"')}<tanrei-menu anchor="live-sort"><tanrei-menu-item label="Name"></tanrei-menu-item><tanrei-menu-item label="Size"></tanrei-menu-item></tanrei-menu>`,
+          ].join(''),
+        },
+      ],
+    });
+    // Narrower than its first item: every item is in the overflow menu.
+    await page.addStyleTag({ content: `.stage[data-fixture='live'] { inline-size: 56px; margin-inline-start: 400px; }` });
+    const id = 'live';
+    const menu = overflowMenu(page, id);
+    await expect.poll(() => bar(page, id).evaluate((el) => [...el.querySelectorAll('tanrei-button')].filter((b) => b.getBoundingClientRect().width === 0).map((b) => b.getAttribute('label')))).toEqual(['Undo', 'Bold', 'Italic', 'Print', 'Sort']);
+    await overflowButton(page, id).click();
+    await expect(menu).toHaveAttribute('open', '');
+    await page.keyboard.press('ArrowDown');
+    /** Each row as `label:glyph:checked:disabled`, the submenu's own rows after it; and whether they and focus are those of the opening. */
+    const rows = () =>
+      menu.evaluate((el) => {
+        let active = document.activeElement;
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+        const all = [...el.querySelectorAll('[label]')];
+        const w = window as unknown as { opened?: Element[]; focusedRow?: Element | null };
+        w.opened ??= all;
+        w.focusedRow ??= active?.closest('[label]') ?? null;
+        return {
+          rows: all.map((row) => `${row.getAttribute('label')}:${row.getAttribute('leading-icon') ?? ''}:${row.hasAttribute('checked') ? 'checked' : ''}:${row.hasAttribute('disabled') ? 'disabled' : ''}`),
+          same: all.length === w.opened.length && all.every((row, i) => row === w.opened![i]),
+          focus: active?.closest('[label]')?.getAttribute('label') ?? null,
+          focusKept: !!w.focusedRow && active?.closest('[label]') === w.focusedRow,
+        };
+      });
+    const opened = await rows();
+    expect(opened.rows).toEqual(['Undo:undo::', 'Bold:format_bold:checked:', 'Italic:format_italic::', 'Print:print::', 'Sort:sort::', 'Name:::', 'Size:::']);
+    expect(opened.focus).toBe('Bold');
+    const follows = async (what: string, want: string[]) => {
+      await expect.poll(async () => (await rows()).rows, what).toEqual(want);
+      const now = await rows();
+      expect(now.same, `${what}: the rows are the same elements`).toBe(true);
+      expect(now.focusKept, `${what}: focus stays on the row it was on`).toBe(true);
+      await expect(menu, what).toHaveAttribute('open', '');
+    };
+    const button = (label: string) => bar(page, id).locator(`tanrei-button[label="${label}"]`);
+    await rewrite(button('Print'), (el) => el.toggleAttribute('disabled', true));
+    await follows('Print disabled', ['Undo:undo::', 'Bold:format_bold:checked:', 'Italic:format_italic::', 'Print:print::disabled', 'Sort:sort::', 'Name:::', 'Size:::']);
+    await rewrite(bar(page, id).locator('tanrei-toolbar-group'), (el) => ((el as HTMLElement & { values: string[] }).values = ['italic']));
+    await follows('the group’s values set', ['Undo:undo::', 'Bold:format_bold::', 'Italic:format_italic:checked:', 'Print:print::disabled', 'Sort:sort::', 'Name:::', 'Size:::']);
+    await rewrite(button('Undo'), (el) => {
+      el.querySelector('[slot="icon"]')!.textContent = 'redo';
+      el.setAttribute('label', 'Redo');
+    });
+    await follows('Undo renamed', ['Redo:redo::', 'Bold:format_bold::', 'Italic:format_italic:checked:', 'Print:print::disabled', 'Sort:sort::', 'Name:::', 'Size:::']);
+    await rewrite(bar(page, id).locator(':scope > tanrei-menu > tanrei-menu-item[label="Size"]'), (el) => el.toggleAttribute('disabled', true));
+    await follows('a row of Sort’s menu disabled', ['Redo:redo::', 'Bold:format_bold::', 'Italic:format_italic:checked:', 'Print:print::disabled', 'Sort:sort::', 'Name:::', 'Size:::disabled']);
+    await rewrite(button('Print'), (el) => el.toggleAttribute('disabled', false));
+    await follows('Print enabled', ['Redo:redo::', 'Bold:format_bold::', 'Italic:format_italic:checked:', 'Print:print::', 'Sort:sort::', 'Name:::', 'Size:::disabled']);
+    // The row that follows still does what its item does: Print's row prints, once, and closes the menu.
+    await bar(page, id).evaluate((el) => {
+      const w = window as unknown as { printed: number };
+      w.printed = 0;
+      el.querySelector('tanrei-button[label="Print"]')!.addEventListener('click', () => w.printed++);
+    });
+    await menu.locator('tanrei-menu-item[label="Print"]').click();
+    await expect(menu).not.toHaveAttribute('open');
+    expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
   });
 
   test('TBR-21: the item that was the Tab stop, or had focus, hands both to the overflow button when it is hidden; the overflow button is the last stop of the arrow keys', async ({ page }) => {
