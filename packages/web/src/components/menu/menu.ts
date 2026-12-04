@@ -35,6 +35,7 @@ import {
   countWork,
   deepActive,
   hostAria,
+  keepOverlayFocusAfterPress,
   linkAttributes,
   cssZoom,
   layoutSize,
@@ -1454,6 +1455,8 @@ export class TanreiMenu extends TanreiElement {
   /** MNU-7: the arrow keys and the typeahead of each surface; each remembers what was typed in it. */
   private readonly keys = new WeakMap<Level, RovingKeys>();
   private closeRequested = false;
+  /** MNU-5: the reason of the close it last asked for, until the menu closes or opens. */
+  private closeReason: TanreiMenuCloseReason | null = null;
   private shown = false;
   /**
    * MNU-65: open while what it is placed against has not been drawn since it opened (in a dialog not shown yet): it waits
@@ -2095,6 +2098,7 @@ export class TanreiMenu extends TanreiElement {
   private requestClose(reason: TanreiMenuCloseReason) {
     if (!this.open || this.closeRequested) return;
     this.closeRequested = true;
+    this.closeReason = reason;
     this.dispatchEvent(new CustomEvent<TanreiMenuCloseDetail>('close', { detail: { reason } }));
   }
 
@@ -2769,8 +2773,11 @@ export class TanreiMenu extends TanreiElement {
     if (!this.focusless) this.focusFirstItem();
   }
 
-  /** MNU-1, MNU-4, MNU-49: focus back to the anchor if it was inside; every submenu closed with it; leaving, then out of the top layer. */
-  private hide() {
+  /**
+   * MNU-1, MNU-4, MNU-49: focus back to the anchor if it was inside or lost with it; every submenu closed with it;
+   * leaving, then out of the top layer. `reason` is the close the menu asked for, where it asked for one (MNU-5).
+   */
+  private hide(reason: TanreiMenuCloseReason | null = null) {
     const surface = this.surface;
     this.waiting = false;
     this.stopFollowing();
@@ -2792,13 +2799,20 @@ export class TanreiMenu extends TanreiElement {
     // Not :focus-within: it does not match the host while a slotted item has focus inside the top-layer surface. The
     // focused element, through shadow roots: a forwarded item is not in the menu's own tree. MNU-49: from whatever level.
     // MNU-62: a context menu's to the element that had focus when it was asked for; where none had, out of the menu.
+    // MNU-1, POP-22: focus lost with it — on the page, where a press that landed on nothing that takes focus left it: a
+    // press on the anchor in WebKit on macOS, where a click focuses no button — goes back as focus inside it does.
     const active = deepActive();
-    const back = this.owns(active) ? this.focusReturn : null;
-    if (this.owns(active)) {
+    const inside = this.owns(active);
+    const lost = !active || active === document.body || active === document.documentElement;
+    const back = inside || lost ? this.focusReturn : null;
+    if (inside || lost) {
       back?.focus();
       // MNU-65: an anchor that is no longer drawn takes no focus, and focus does not stay in a closed menu.
-      if (this.owns(deepActive())) (active as HTMLElement).blur?.();
+      if (inside && this.owns(deepActive())) (active as HTMLElement).blur?.();
     }
+    // MNU-1, POP-22: a press outside closes the menu as it goes down, before it moves focus; landing on nothing that takes
+    // focus, it then takes focus from the anchor to the page, and the anchor takes it again once the press is over.
+    if (reason === 'outside' && back) keepOverlayFocusAfterPress(back);
     // MNU-1, MNU-4: what closing began — the colors of the item focus left and of the anchor it went back to — begins
     // in the first frame drawn after this task, as its exit does (statesFromNextFrame). WebKit dated it from the frame
     // drawn before the task, and where closing took longer than it lasts drew it over at once.
@@ -2849,9 +2863,11 @@ export class TanreiMenu extends TanreiElement {
     hostAria(this, { role: this.open ? 'menu' : null });
     this.syncAnchor();
     if (changed.has('open') || changed.has('inline')) {
+      const reason = this.closeReason;
       this.closeRequested = false;
+      this.closeReason = null;
       if (this.open) this.show();
-      else this.hide();
+      else this.hide(reason);
     }
     if ((changed.has('placement') || changed.has('trigger')) && this.open) this.place();
     this.syncs.now();
