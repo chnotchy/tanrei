@@ -1115,7 +1115,8 @@ test.describe('overlay', () => {
     await reopen();
     await anchor(page, 'edit').click();
     expect(await log(page)).toEqual(['close:escape', 'close:outside', 'click:after', 'close:tab', 'close:focus-out']);
-    // Once: a menu the product leaves open asks once, and a closed menu asks nothing.
+    // Once for each act: a menu the product leaves open asks once for each Escape and each press outside, and a closed
+    // menu asks nothing.
     await mountFixtures(page, spec, { fixtures: [overlay('edit', EDIT)] });
     await menu(page, 'edit').evaluate((el: any) => {
       (window as any).raw = 0;
@@ -1126,10 +1127,10 @@ test.describe('overlay', () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await page.mouse.click(5, 5);
-    expect(await page.evaluate(() => (window as any).raw)).toBe(1);
+    expect(await page.evaluate(() => (window as any).raw)).toBe(3);
     await menu(page, 'edit').evaluate((el: any) => (el.open = false));
     await page.keyboard.press('Escape');
-    expect(await page.evaluate(() => (window as any).raw)).toBe(1);
+    expect(await page.evaluate(() => (window as any).raw)).toBe(3);
   });
 
   test('MNU-25: not modal — no focus trap, nothing made inert, no scrim', async ({ page }) => {
