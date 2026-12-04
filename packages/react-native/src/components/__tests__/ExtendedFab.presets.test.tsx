@@ -3,8 +3,8 @@
 // only where a preset's value is pinned on purpose.
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
-import { cupertino } from '@tanrei/react-native-showcase/systems/cupertino';
-import { m3Like } from '@tanrei/react-native-showcase/systems/m3-like';
+import { cupertino } from '@tanrei/react-native-gallery/systems/cupertino';
+import { m3Like } from '@tanrei/react-native-gallery/systems/m3-like';
 import type { TanreiColorRole, TanreiCoreExtendedFabVariant, TanreiSystem } from '../../generated/vocabulary';
 import { SHIPPED_SYSTEMS, byTestID, describeFixtureBaselines, describeSharedVocabulary, settleMotion, textStyle, viewStyle } from '../../testing/harness';
 import { formatColor } from '../../theme/paint';

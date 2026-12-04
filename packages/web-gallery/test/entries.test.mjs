@@ -1,9 +1,9 @@
 // What this package holds for each shipped system but the default, and that its entries register what the systems'
-// components manifests list (tokens/generated/<id>/components.json): `@tanrei/web-showcase/<id>` registers what system
+// components manifests list (tokens/generated/<id>/components.json): `@tanrei/web-gallery/<id>` registers what system
 // <id> ships — everything `@tanrei/web` registers and the system's own components, from @tanrei/web's own modules —
 // and nothing it leaves out. esbuild is the judge, as in @tanrei/web's test/entries.test.mjs: each entry is bundled as a
 // product would import it, and the bundle holds the modules it reaches and no other. Run after the builds (@tanrei/web's,
-// then this package's), by `pnpm --filter @tanrei/web-showcase test`.
+// then this package's), by `pnpm --filter @tanrei/web-gallery test`.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -90,7 +90,7 @@ test('it depends on @tanrei/web at its own version, so one install line brings t
   assert.equal(pkg.version, web.version);
 });
 
-test('`@tanrei/web-showcase/<id>` registers exactly what system <id> ships, for every shipped system but the default', async () => {
+test('`@tanrei/web-gallery/<id>` registers exactly what system <id> ships, for every shipped system but the default', async () => {
   assert.equal(exported(`./${DEFAULT_SYSTEM}`), undefined, 'the default system’s entry is @tanrei/web');
   for (const id of presets) {
     const entry = `./${id}`;
@@ -143,7 +143,7 @@ test('each preset’s manifest names this package’s entry, and the entry reach
   }
 });
 
-// `@tanrei/web-showcase/custom-elements/<id>.json`: @tanrei/web's elements' manifest without the elements of the
+// `@tanrei/web-gallery/custom-elements/<id>.json`: @tanrei/web's elements' manifest without the elements of the
 // components system <id> does not ship, for a reader that works in one system.
 test('each preset’s elements manifest lists what the preset ships and nothing it leaves out', () => {
   const tagsOf = (id) => new Set(JSON.parse(fs.readFileSync(path.join(root, 'dist/custom-elements', `${id}.json`), 'utf8')).modules.flatMap((module) => (module.declarations ?? []).map((declaration) => declaration.tagName).filter(Boolean)));

@@ -4,8 +4,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Animated, Dimensions, Text } from 'react-native';
 import * as ReactNative from 'react-native';
-import { cupertino } from '@tanrei/react-native-showcase/systems/cupertino';
-import { m3Like } from '@tanrei/react-native-showcase/systems/m3-like';
+import { cupertino } from '@tanrei/react-native-gallery/systems/cupertino';
+import { m3Like } from '@tanrei/react-native-gallery/systems/m3-like';
 import { tanrei } from '../../generated/systems/tanrei';
 import type { TanreiButtonGroupTokens, TanreiSystem } from '../../generated/vocabulary';
 import { describeFixtureBaselines, textStyle, viewStyle, withComponent } from '../../testing/harness';

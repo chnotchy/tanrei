@@ -7,7 +7,7 @@
 // It runs twice over: as the first step of `pnpm build`, and as the package's `clean` task, which turbo.json runs,
 // uncached, before every `build` task. On a cache hit turbo does not run the build script: it copies the cached dist/
 // over the one on disk and removes nothing, so the `clean` task is what empties dist/ first. build/ is the build's too
-// (what it leaves for the showcase package's build), and goes with it.
+// (what it leaves for the gallery package's build), and goes with it.
 import fs from 'node:fs';
 
 fs.rmSync(new URL('../dist', import.meta.url), { recursive: true, force: true });

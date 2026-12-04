@@ -29,7 +29,7 @@ const css = (locator: Locator, property: string) => locator.evaluate((el, p) => 
 const read = (file: string) => fs.readFileSync(new URL(`../../../dist/${file}`, import.meta.url), 'utf8');
 /** A page of the product's own markup, with the default system and every element; every element has updated. */
 async function mountHtml(page: P, body: string, system = '') {
-  const sheet = system ? read(`../../web-showcase/dist/systems/${system}.css`) : '';
+  const sheet = system ? read(`../../web-gallery/dist/systems/${system}.css`) : '';
   await page.setContent(`<!doctype html><html lang="en" data-tanrei-theme="light"${system ? ` data-tanrei-system="${system}"` : ''}><head><meta charset="utf-8" /><style>${read('tokens.css')}${sheet} body { margin: 16px; }</style></head><body>${body}<script type="module">${read('tanrei.bundle.js')}</script></body></html>`);
   await page.waitForFunction((tag) => !!customElements.get(tag), TAG);
   await settle(page);

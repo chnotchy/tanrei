@@ -8,10 +8,10 @@
 
 Without a bundler a browser resolves no bare specifier: serve `node_modules/@tanrei/web/dist/` and reference the files
 by path (`dist/tokens.css`, `dist/tanrei.bundle.js` — a self-contained ES module, Lit included, that registers every
-element). A preset (in `@tanrei/web-showcase`) or a product's layer is one more stylesheet scoped to
+element). A preset (in `@tanrei/web-gallery`) or a product's layer is one more stylesheet scoped to
 `[data-tanrei-system="<id>"]`, on `<html>` or any subtree; `data-tanrei-theme` and `data-tanrei-contrast` work the same
 way. Each entry registers what a system ships: `@tanrei/web` the default system's components, `@tanrei/web/all` every
-element, `@tanrei/web-showcase/<id>` a preset's; the builds write the last two and `dist/custom-elements/<id>.json` from
+element, `@tanrei/web-gallery/<id>` a preset's; the builds write the last two and `dist/custom-elements/<id>.json` from
 the components manifests (`scripts/entries.js`). `custom-elements.json` lists the public surface only: no private or
 protected member, no styles' text (`custom-elements-manifest.config.mjs`).
 
@@ -1429,7 +1429,7 @@ a `ButtonText` edge is drawn.
 
 ## `<tanrei-fab-menu>` and `<tanrei-fab-menu-item>`
 
-It lives in the m3-like layer: `@tanrei/web-showcase/m3-like` registers it.
+It lives in the m3-like layer: `@tanrei/web-gallery/m3-like` registers it.
 
 **The toggle** draws the collapsed main action button from the FAB menu's own tokens. Until the icon set can draw
 `close`, the open toggle's icon box is empty and keeps its size; the glyph then appears without the cross-fade. The round
@@ -2945,7 +2945,7 @@ scroll offset.
 `@media (width >= token(comp.app-shell.breakpoint.expanded))` and the build (`scripts/build.js`, `scripts/conditions.js`)
 writes each resolved value, in rem, in its place and in the two properties the element reads back for its `matchMedia`
 listeners, so they cannot part. Rem, so a reader's zoom (and in Chromium a larger default text size) moves the frame to a
-narrower class. A shipped system that moves a width gets `@tanrei/web-showcase/systems/<id>.app-shell.css` written the same
+narrower class. A shipped system that moves a width gets `@tanrei/web-gallery/systems/<id>.app-shell.css` written the same
 way (from `build/conditioned/`). **A product layer that sets `sys.breakpoint.*` must have the stylesheet written for it**
 (`writeConditions(source, declarations(layerCss, defaults))`); a debug build reports a frame whose stylesheet and tokens
 disagree. `<tanrei-page-header>`'s wide width is written the same way.

@@ -21,12 +21,12 @@ const NOT_YET = {
 const paused = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages/tools/paused-platforms.json'), 'utf8')).paused;
 const manifestOf = (dir) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf8'));
 
-/** Every package a release publishes: not `private`, and not of a paused platform, its showcase with it (release.yml's rule). */
+/** Every package a release publishes: not `private`, and not of a paused platform, its gallery package with it (release.yml's rule). */
 const published = () =>
   fs
     .readdirSync(path.join(REPO_ROOT, 'packages'))
     .filter((dir) => fs.existsSync(path.join(REPO_ROOT, 'packages', dir, 'package.json')))
-    .filter((dir) => !manifestOf(dir).private && !paused.includes(dir.replace(/-showcase$/, '')));
+    .filter((dir) => !manifestOf(dir).private && !paused.includes(dir.replace(/-gallery$/, '')));
 
 test('the homepage is the docs page on the site, the bugs are the issues, and the namespace is a keyword once', () => {
   assert.deepEqual(metadata('web', { docs: '/getting-started/web/', keywords: ['design-system', 'acme'] }, config), {

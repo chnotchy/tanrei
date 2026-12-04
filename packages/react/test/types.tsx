@@ -54,8 +54,8 @@ use(NoFabMenu, NoSegmentedButton, NoTextInput);
 
 // Each entry is one system's components (packages/react/scripts/entries.js, from the components manifests): what the
 // system leaves out is not there, and a variant value it leaves out is not a value of the prop there. The values are
-// the same component's: `/advanced` and `/all` take every value, as another system's entry does (the showcase
-// package's, packages/react-showcase/test/types.tsx).
+// the same component's: `/advanced` and `/all` take every value, as another system's entry does (the gallery
+// package's, packages/react-gallery/test/types.tsx).
 export const systems = (
   <>
     <TextField label="Name" variant="stacked" />

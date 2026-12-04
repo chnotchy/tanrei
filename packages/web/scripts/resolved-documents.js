@@ -1,6 +1,6 @@
 // A system's resolved DTCG documents, one per scheme, as `pnpm generate` writes them for design tools
 // (design/tokens/ for the default system, design/tokens/<id>/ for another): scheme → document. The web build reads
-// the default system's for its theme colors, and the showcase package's build each other system's.
+// the default system's for its theme colors, and the gallery package's build each other system's.
 import fs from 'node:fs';
 import path from 'node:path';
 import { CONFIG } from '@tanrei/tokens-build/config';

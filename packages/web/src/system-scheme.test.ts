@@ -9,9 +9,9 @@ import { type Page, expect, test } from '@playwright/test';
 
 const pkg = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file: string) => fs.readFileSync(path.join(pkg, file), 'utf8');
-/** The shipped presets: each one's opt-in sheet (the showcase package's `dist/systems/<id>.css`; the other files there are per-component). */
+/** The shipped presets: each one's opt-in sheet (the gallery package's `dist/systems/<id>.css`; the other files there are per-component). */
 const SYSTEMS = fs
-  .readdirSync(path.join(pkg, '../web-showcase/dist/systems'))
+  .readdirSync(path.join(pkg, '../web-gallery/dist/systems'))
   .filter((file) => /^[a-z0-9-]+\.css$/.test(file))
   .map((file) => file.slice(0, -'.css'.length));
 
@@ -22,7 +22,7 @@ const SYSTEMS = fs
  */
 async function mount(page: Page, forced: 'light' | 'dark' | null) {
   await page.setContent(`<!doctype html><html lang="en"${forced ? ` data-tanrei-theme="${forced}"` : ''}><head>
-<style>${read('dist/tokens.css')}</style>${SYSTEMS.map((id) => `<style>${read(`../web-showcase/dist/systems/${id}.css`)}</style>`).join('')}
+<style>${read('dist/tokens.css')}</style>${SYSTEMS.map((id) => `<style>${read(`../web-gallery/dist/systems/${id}.css`)}</style>`).join('')}
 <style>.probe { background: var(--tanrei-sys-color-surface); block-size: 8px }</style></head><body>
 ${SYSTEMS.map((id) => `<section data-tanrei-system="${id}" data-scope="${id}"><div class="probe"></div></section>
 <section data-tanrei-system="${id}" data-tanrei-theme="light" data-reference="${id}-light"><div class="probe"></div></section>

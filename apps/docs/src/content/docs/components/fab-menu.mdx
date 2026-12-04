@@ -57,7 +57,7 @@ The toggle is drawn as a collapsed [main action button](/components/main-action-
 
     <script type="module">
       // The FAB menu lives in the m3-like layer: the entry of an m3-like system registers it with the rest.
-      import '@tanrei/web-showcase/m3-like';
+      import '@tanrei/web-gallery/m3-like';
       const fabMenu = document.querySelector('tanrei-fab-menu');
       // The toggle asks to open or close; you set open.
       fabMenu.addEventListener('toggle', (e) => (fabMenu.open = e.detail.open));
@@ -71,7 +71,7 @@ The toggle is drawn as a collapsed [main action button](/components/main-action-
   <TabItem label="React">
     ```tsx
     // The FAB menu lives in the m3-like layer: it is in the m3-like entry, and in /all.
-    import { FabMenu, FabMenuItem } from '@tanrei/react-showcase/m3-like';
+    import { FabMenu, FabMenuItem } from '@tanrei/react-gallery/m3-like';
 
     <FabMenu
       className="primary-action"

@@ -38,7 +38,7 @@ test('off by default: the default system’s sheet and a preset’s are the file
 
   const preset = 'cupertino';
   const presetModel = await (await resolveSystem({ system: preset })).model();
-  const written = fs.readFileSync(path.join(REPO_ROOT, `packages/web-showcase/src/generated/systems/${preset}.css`), 'utf8');
+  const written = fs.readFileSync(path.join(REPO_ROOT, `packages/web-gallery/src/generated/systems/${preset}.css`), 'utf8');
   // The preset's file may open with a note on the measurements that do not apply to it (src/cli.js); the sheet follows it.
   // The build writes it under the default system's sheet, whose contrast properties it restates.
   assert.ok(written.endsWith(emitCss(presetModel, { scope: preset, defaultModel: model, ...availability(preset) })));

@@ -19,8 +19,8 @@ import { acme, acmeTokens, type AcmeTokens } from './__fixtures__/acme';
 import { buttonSubject } from './Button.subject';
 
 const PACKAGE = path.resolve(__dirname, '../../..');
-/** The showcase package, which holds the presets' values. */
-const SHOWCASE = path.resolve(PACKAGE, '../react-native-showcase');
+/** The gallery package, which holds the presets' values. */
+const GALLERY = path.resolve(PACKAGE, '../react-native-gallery');
 const ID = 'button';
 const SCHEMES = schemesOf(acme);
 
@@ -63,7 +63,7 @@ describe('the generated files', () => {
     ['m3-like', ['displayLarge', 'displaySmall'], true],
     ['cupertino', ['bodyCallout', 'bodySubhead', 'captionSmall'], false],
   ] as const)('%s extends the vocabulary: ONE marked section in its values file (type roles %s; Button sizes: %s)', (id, roles, addsSizes) => {
-    const source = fs.readFileSync(path.join(SHOWCASE, 'src/generated/systems', `${id}.ts`), 'utf8');
+    const source = fs.readFileSync(path.join(GALLERY, 'src/generated/systems', `${id}.ts`), 'utf8');
     expect(source.match(/Vocabulary "[^"]+" ADDS to the core/g)).toHaveLength(1);
     expect(source).toMatch(new RegExp(`interface TanreiTypescale \\{\\s+${roles.map((role) => `readonly ${role}\\?: TanreiTypography;`).join('\\s+')}\\s+\\}`));
     expect(/interface TanreiButtonSizeRegistry \{\s+xlarge: true;\s+xxlarge: true;\s+\}/.test(source)).toBe(addsSizes);
@@ -92,8 +92,8 @@ describe('the generated files', () => {
     expect(plain).not.toMatch(/seriesStep|Steps = /);
     expect(plain.match(/^import .*$/gm)).toEqual([expect.stringMatching(/^import type /)]);
     for (const [id, name] of [['cupertino', 'cupertinoSteps'], ['m3-like', 'm3LikeSteps']]) {
-      const system = fs.readFileSync(path.join(SHOWCASE, 'src/generated/systems', `${id}.ts`), 'utf8');
-      // A preset ships in the showcase package and imports this one by its name, as a product's system does.
+      const system = fs.readFileSync(path.join(GALLERY, 'src/generated/systems', `${id}.ts`), 'utf8');
+      // A preset ships in the gallery package and imports this one by its name, as a product's system does.
       expect(system).toContain("import { seriesStep } from '@tanrei/react-native';");
       expect(system.match(/^import .*$/gm)).toHaveLength(2);
       expect(system.match(/^export const \w+/gm)).toEqual([`export const ${id === 'm3-like' ? 'm3Like' : id}`, `export const ${name}`]);

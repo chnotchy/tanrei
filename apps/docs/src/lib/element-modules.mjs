@@ -10,7 +10,7 @@
 // Beside the table it serves `outside`: each tag of a component the default system does not have, with that component,
 // the shipped systems that have it and what the default system uses instead — read from the components manifests the
 // entries are built from (`@tanrei/web/systems/<id>.components.json` for the default system,
-// `@tanrei/web-showcase/systems/<id>.components.json` for the others). `@tanrei/web` registers no such component, so
+// `@tanrei/web-gallery/systems/<id>.components.json` for the others). `@tanrei/web` registers no such component, so
 // the site defines one only where it shows a system that has it (lib/omitted-elements.ts).
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -92,14 +92,14 @@ export function elementModulesSource(rows, outside = {}, system = DEFAULT_SYSTEM
 
 /**
  * Each shipped system's components manifest, by id, as the installed packages hold them (`systems/<id>.components.json`):
- * `@tanrei/web` the default system's, `@tanrei/web-showcase` every other's. The shipped systems are those the
+ * `@tanrei/web` the default system's, `@tanrei/web-gallery` every other's. The shipped systems are those the
  * repository generates a manifest for (tokens/generated/<id>/components.json); `files` is where each was read.
  */
 export function systemManifests(require = createRequire(import.meta.url)) {
   const { packages } = JSON.parse(fs.readFileSync(CONFIG, 'utf8'));
   const generated = new URL('../../../../tokens/generated/', import.meta.url);
   const ids = fs.readdirSync(generated).filter((id) => fs.existsSync(new URL(`${id}/components.json`, generated))).sort();
-  const files = new Map(ids.map((id) => [id, require.resolve(`${packages.npmScope}/${id === DEFAULT_SYSTEM ? 'web' : 'web-showcase'}/systems/${id}.components.json`)]));
+  const files = new Map(ids.map((id) => [id, require.resolve(`${packages.npmScope}/${id === DEFAULT_SYSTEM ? 'web' : 'web-gallery'}/systems/${id}.components.json`)]));
   return { files, manifests: new Map([...files].map(([id, file]) => [id, JSON.parse(fs.readFileSync(file, 'utf8'))])) };
 }
 

@@ -148,8 +148,8 @@ test('the manifest lists no private or protected member, and no styles’ text',
 });
 
 // `@tanrei/web/custom-elements/<id>.json`: the elements' manifest of what the default system <id> ships, for a reader
-// that works in one system (scripts/entries.js); every other system's is the showcase package's
-// (packages/web-showcase/test/entries.test.mjs). Run after the build (`dist/`).
+// that works in one system (scripts/entries.js); every other system's is the gallery package's
+// (packages/web-gallery/test/entries.test.mjs). Run after the build (`dist/`).
 test('the default system has its own elements manifest, with neither the FAB menu nor the segmented button; no other system’s is here', () => {
   const pkg = JSON.parse(read('../package.json'));
   assert.equal(pkg.exports['./custom-elements/*.json'], './dist/custom-elements/*.json');

@@ -267,12 +267,12 @@ test.describe('the frame and its regions', () => {
     const conditions = [...built.matchAll(/@media \(width (>=|<) ([\d.]+rem)\)/g)].map((match) => match[2]);
     expect(conditions.length).toBeGreaterThanOrEqual(6);
     // The built conditions are what the page's tokens resolve to, under each shipped system.
-    const systems = ['', ...fs.readdirSync(path.join(pkg, '../web-showcase/dist/systems')).filter((file) => /^[a-z0-9-]+\.css$/.test(file)).map((file) => file.replace('.css', ''))];
+    const systems = ['', ...fs.readdirSync(path.join(pkg, '../web-gallery/dist/systems')).filter((file) => /^[a-z0-9-]+\.css$/.test(file)).map((file) => file.replace('.css', ''))];
     expect(systems.length).toBeGreaterThan(3);
     for (const system of systems) {
       await mount(page, 'expanded-main-only', system ? { system } : {});
       const [medium, expanded] = [await resolveToken(page, T('breakpoint-medium')), await resolveToken(page, T('breakpoint-expanded'))];
-      const sheet = system && fs.existsSync(path.join(pkg, `../web-showcase/dist/systems/${system}.app-shell.css`)) ? fs.readFileSync(path.join(pkg, `../web-showcase/dist/systems/${system}.app-shell.css`), 'utf8') : built;
+      const sheet = system && fs.existsSync(path.join(pkg, `../web-gallery/dist/systems/${system}.app-shell.css`)) ? fs.readFileSync(path.join(pkg, `../web-gallery/dist/systems/${system}.app-shell.css`), 'utf8') : built;
       const written = [...new Set([...sheet.matchAll(/@media \(width (>=|<) ([\d.]+)rem\)/g)].map((match) => Number(match[2]) * 16))].sort((a, b) => a - b);
       expect(written, system || 'default').toEqual([medium, expanded]);
       // …and what the element listens to is what the stylesheet says.

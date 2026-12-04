@@ -3,7 +3,7 @@
 // A page defines the elements it draws, and no others: a script of the site imports the module of each element it
 // needs (`@tanrei/web/components/<name>`), and lib/register-web.ts defines the elements of a page's demos from the
 // table of the package's manifest (lib/element-modules.mjs, lib/define-on-demand.ts). The entries (`@tanrei/web`,
-// `@tanrei/web/all`, and a preset's `@tanrei/web-showcase/<id>`) import every module of their system — about
+// `@tanrei/web/all`, and a preset's `@tanrei/web-gallery/<id>`) import every module of their system — about
 // 2.4 MB, 540 KB compressed — so no script of the site imports one, but for the console's `await tanrei`, which
 // fetches `@tanrei/web`, the default system's, only when a person asks for it.
 //
@@ -30,10 +30,10 @@ const rel = (file) => path.relative(docs, file);
 /** Every tag the package's manifest declares. */
 const declared = manifest.modules.flatMap((module) => (module.declarations ?? []).filter((declaration) => declaration.customElement && declaration.tagName).map((declaration) => declaration.tagName));
 
-/** The entries: the package's own and `all`, and every other shipped system's (`@tanrei/web-showcase/<id>`, from the generated manifests). */
+/** The entries: the package's own and `all`, and every other shipped system's (`@tanrei/web-gallery/<id>`, from the generated manifests). */
 const generated = path.join(docs, '../../tokens/generated');
 const systemIds = fs.readdirSync(generated).filter((id) => fs.existsSync(path.join(generated, id, 'components.json')));
-const entry = `(?:@tanrei/web(?:/all)?|@tanrei/web-showcase/(?:${systemIds.join('|')}))`;
+const entry = `(?:@tanrei/web(?:/all)?|@tanrei/web-gallery/(?:${systemIds.join('|')}))`;
 
 describe('the package’s entries', () => {
   test('no script of the site imports one: neither for its elements nor for a function, which its own module exports', () => {

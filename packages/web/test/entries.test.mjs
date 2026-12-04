@@ -1,7 +1,7 @@
 // Which entry registers which component. `@tanrei/web` registers the default system's components and no other, so a
 // product on it reaches only what its system ships; `@tanrei/web/all` every component; a component's own module,
-// `@tanrei/web/components/<name>`, the component alone. Every other system's entry is the showcase package's
-// (`@tanrei/web-showcase/<id>`, packages/web-showcase/test/entries.test.mjs), and none is this package's.
+// `@tanrei/web/components/<name>`, the component alone. Every other system's entry is the gallery package's
+// (`@tanrei/web-gallery/<id>`, packages/web-gallery/test/entries.test.mjs), and none is this package's.
 // The default system ships neither the FAB menu (it lives in the m3-like layer) nor the segmented button (it leaves it
 // out), so the main entry registers neither. esbuild is the judge: each entry is bundled as a product would import it,
 // and the bundle holds the modules it reaches and no other — an element is registered by the module that declares it
@@ -100,7 +100,7 @@ test('`@tanrei/web` registers exactly the default system’s components: neither
   assert.ok(tags.has(tag('button')) && tags.has(tag('main-action-button')), 'the premise: it defines the default system’s components');
 });
 
-test('no other system is this package’s: its entry, its tokens, its manifests and its theme colors are the showcase’s', () => {
+test('no other system is this package’s: its entry, its tokens, its manifests and its theme colors are the gallery package’s', () => {
   assert.equal(pkg.exports[`./${DEFAULT_SYSTEM}`], undefined, 'the default system’s entry is the main one');
   for (const id of systems.filter((each) => each !== DEFAULT_SYSTEM)) {
     assert.equal(exported(`./${id}`), undefined, `./${id} is not an export of the package`);

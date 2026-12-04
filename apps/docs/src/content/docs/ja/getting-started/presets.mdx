@@ -18,7 +18,7 @@ Tanrei は既定のシステム `tanrei` と、2 つのプリセット `m3-like`
 
    ```js
    import '@tanrei/web/tokens.css';
-   import '@tanrei/web-showcase/systems/m3-like.css';
+   import '@tanrei/web-gallery/systems/m3-like.css';
    ```
 
 2. 属性を `<html>` か、ページの任意の部分に付けます。1 つのページに複数のシステムを置けます。
@@ -30,14 +30,14 @@ Tanrei は既定のシステム `tanrei` と、2 つのプリセット `m3-like`
 3. `@tanrei/web` の代わりに、プリセットのエントリーでコンポーネントを登録します。エントリーが登録するのは、そのプリセットが持つコンポーネントだけです。
 
    ```js
-   import '@tanrei/web-showcase/m3-like';
+   import '@tanrei/web-gallery/m3-like';
    ```
 
 4. プリセットのフォントを、トークンが使うファミリー名のまま読み込みます（下に一覧があります）。Tanrei はフォントファイルを同梱しません。[フォント](/ja/getting-started/web/#フォント)を参照してください。
 
 </Steps>
 
-プリセットが持つものは、そのコンポーネントマニフェスト `@tanrei/web-showcase/systems/<id>.components.json` に載っており、エディターやコーディングエージェントはこれを読みます。このサイトでは、[コンポーネントの一覧](/ja/components/)の横か、サイドバーの上端でデザインシステムを選ぶと、一覧はそのシステムが持つものだけを表示します。
+プリセットが持つものは、そのコンポーネントマニフェスト `@tanrei/web-gallery/systems/<id>.components.json` に載っており、エディターやコーディングエージェントはこれを読みます。このサイトでは、[コンポーネントの一覧](/ja/components/)の横か、サイドバーの上端でデザインシステムを選ぶと、一覧はそのシステムが持つものだけを表示します。
 
 ## プリセット
 

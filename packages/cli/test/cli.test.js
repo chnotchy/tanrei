@@ -176,7 +176,7 @@ test('a product’s stylesheet says what its system does not have, in its own sc
     const value = new RegExp(`^\\s*${escaped(name)}: "([^"]*)";$`, 'm').exec(scope)?.[1];
     return value === undefined ? undefined : value.split(' ').filter(Boolean);
   };
-  const shipped = (id) => fs.readFileSync(path.resolve(pkg, `../web-showcase/src/generated/systems/${id}.css`), 'utf8');
+  const shipped = (id) => fs.readFileSync(path.resolve(pkg, `../web-gallery/src/generated/systems/${id}.css`), 'utf8');
 
   // On m3-like: m3-like's lists and the product's own omit, none of the default system's — its outlined text input
   // and its FAB menu are there, and an element under the product's scope must not be told they are left out.

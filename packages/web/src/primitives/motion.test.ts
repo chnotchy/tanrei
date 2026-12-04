@@ -541,7 +541,7 @@ test.describe('appearStyles and AppearController', () => {
     expect(above.frames[0]!.probe).toMatchObject({ ty: 8 });
     await expect(page.locator('#b .motion')).toHaveCSS('transform-origin', '60px 80px');
 
-    await open(page, '<div id="stage"></div>', { head: `<style>${read('../web-showcase/dist/systems/m3-like.css')}</style>`, html: 'data-tanrei-system="m3-like"' });
+    await open(page, '<div id="stage"></div>', { head: `<style>${read('../web-gallery/dist/systems/m3-like.css')}</style>`, html: 'data-tanrei-system="m3-like"' });
     await painted(page);
     const unfolded = await sampleFrames(stage, () => stage.evaluate((el) => el.insertAdjacentHTML('beforeend', '<x-appear id="c" open></x-appear><x-anchored id="d" open style="--x-appear-scale: var(--tanrei-sys-motion-appear-scale); --x-appear-distance: 0px"></x-anchored>')), {
       probe: (root) => {
@@ -559,7 +559,7 @@ test.describe('appearStyles and AppearController', () => {
   });
 
   test('a surface grown from an edge unfolds under unfold along the one axis that leaves it, and on both axes from that edge where it asks for no unfolding (unfold: false, a FAB menu’s item)', async ({ page }) => {
-    await open(page, '<div id="stage"></div>', { head: `<style>${read('../web-showcase/dist/systems/m3-like.css')}</style>`, html: 'data-tanrei-system="m3-like"' });
+    await open(page, '<div id="stage"></div>', { head: `<style>${read('../web-gallery/dist/systems/m3-like.css')}</style>`, html: 'data-tanrei-system="m3-like"' });
     await painted(page);
     const stage = page.locator('#stage');
     const seen = await sampleFrames(stage, () => stage.evaluate((el) => el.insertAdjacentHTML('beforeend', '<x-edge open></x-edge><x-edge-whole open></x-edge-whole>')), {

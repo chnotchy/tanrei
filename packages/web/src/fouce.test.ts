@@ -435,7 +435,7 @@ test.describe('the cloak holds the width of an element as it is drawn, in every 
     // A component that lives in a layer (the FAB Menu, in m3-like) is drawn in the systems that ship it: its tokens are
     // in their stylesheets. The default system's fixtures are drawn under the layer that ships it (test/harness.ts).
     const tokens = `--tanrei-comp-${tag.replace(/^tanrei-/, '')}-`;
-    const ships = (system: string) => dist(`../../web-showcase/dist/systems/${system}.css`).includes(tokens) || dist('tokens.css').includes(tokens);
+    const ships = (system: string) => dist(`../../web-gallery/dist/systems/${system}.css`).includes(tokens) || dist('tokens.css').includes(tokens);
     for (const system of [undefined, ...PRESETS.filter(ships)]) {
       test(`${system ?? 'the default system'}, ${tag.replace(/^tanrei-/, '')}: with the cloak and no script, each fixture is as wide and as high as once it is defined`, async ({ page: first, browserName }) => {
         const { spec, page, before, after } = await mountedLate(first, tag, browserName, system ? { system } : {});

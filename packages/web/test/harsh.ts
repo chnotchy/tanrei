@@ -156,11 +156,11 @@ export const pressHoldAsRun = (own: number): number => own + (harsh?.pressHold ?
 
 /**
  * The custom property that holds press-hold, and the token sheets that declare it: the default system's (this
- * package's generated one) and every preset's (the showcase package's).
+ * package's generated one) and every preset's (the gallery package's).
  */
 const PRESS_HOLD = '--tanrei-sys-motion-duration-press-hold';
 const generated = path.join(here, '..', 'src', 'generated');
-const presetSheets = path.join(here, '..', '..', 'web-showcase', 'src', 'generated', 'systems');
+const presetSheets = path.join(here, '..', '..', 'web-gallery', 'src', 'generated', 'systems');
 
 /**
  * Each rule of the generated token sheets (the default system's and every preset's) that declares press-hold: its

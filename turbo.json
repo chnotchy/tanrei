@@ -107,7 +107,7 @@
     "@tanrei/web#test:node": {
       "dependsOn": [
         "build",
-        "@tanrei/web-showcase#build"
+        "@tanrei/web-gallery#build"
       ],
       "outputs": []
     },
@@ -115,14 +115,14 @@
       "dependsOn": [
         "build",
         "test:node",
-        "@tanrei/web-showcase#build"
+        "@tanrei/web-gallery#build"
       ],
       "outputs": []
     },
     "@tanrei/react#test": {
       "dependsOn": [
         "build",
-        "@tanrei/react-showcase#build"
+        "@tanrei/react-gallery#build"
       ],
       "outputs": []
     },
