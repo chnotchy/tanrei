@@ -680,7 +680,9 @@ const PLANTED = {
 const files = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === 'generated' || entry.name === 'fixtures' ? [] : files(file);
+    // test-results/ holds what a run that may still be going writes and removes (the harsh self tests keep their own
+    // under test/harsh/self): reading it races that run, and it holds no source.
+    if (entry.isDirectory()) return ['generated', 'fixtures', 'test-results'].includes(entry.name) ? [] : files(file);
     return /\.ts$/.test(entry.name) ? [file] : [];
   });
 
