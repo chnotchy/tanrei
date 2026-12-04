@@ -1,6 +1,9 @@
 // <tanrei-snackbar> and <tanrei-snackbar-host>, driven by specs/snackbar.spec.json: a test's title cites
 // each behaviour id it checks, every fixture has a baseline (drawn in place, SNK-19), and every value is read back from the
 // tokens — never from a number written here.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { type Fixture, acmeSystemCss, iconFaceArrives, innerStrokeAtEdges, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, tab, tabTo, withoutIconFont, rootTokens, rootTokensInPage, setWords, warnings } from '../../../test/harness.js';
@@ -3180,5 +3183,125 @@ test.describe('accessibility: what is drawn over the text', () => {
     expect(checked.violations, 'the faint message is reported').toEqual(['Faint']);
     expect(checked.passes, 'the form\'s own colors pass').toEqual(['Readable', 'Readable too', 'Saved']);
     expect(checked.incomplete, 'nothing is left unchecked').toEqual([]);
+  });
+});
+
+/**
+ * SNK-16, SNK-23: a change that only the text sees — its face arriving, a token of its type written on the root — is
+ * laid out in the frame that draws the text so: the action's own row and the expand button are drawn with that text,
+ * never a frame after it. The snackbar stands in a box of fixed size, as in src/resize-loop.test.ts, where a write in a
+ * resize observer's report would leave a box undelivered; the frames in which anything it draws changes size or place
+ * are counted, each read in a task after the frame that drew it.
+ */
+test.describe('a change of the text alone, laid out in the frame that draws it', () => {
+  interface Seen {
+    errors: string[];
+    changed: number;
+    last: string;
+    element: HTMLElement;
+  }
+  /** In the page: a holder of fixed size, a snackbar drawn in place in it, and the counter of the frames that change it. */
+  const setUp = ({ message, width }: { message: string; width: number }) => {
+    const errors: string[] = [];
+    window.addEventListener('error', (event) => {
+      if (/ResizeObserver/.test(event.message)) errors.push(event.message);
+    });
+    // Fixed: the snackbar changes the size of nothing above it, so that its own boxes are the shallowest a frame reports.
+    const holder = document.createElement('div');
+    holder.style.cssText = `position: fixed; inset-block-start: 0; inset-inline-start: 0; inline-size: ${width}px; block-size: 400px; display: flex; flex-direction: column; align-items: stretch`;
+    const element = document.createElement('tanrei-snackbar');
+    Object.assign(element, { message, action: 'Undo', closable: true, closeLabel: 'Close', expandLabel: 'Show more' });
+    holder.append(element);
+    document.body.append(holder);
+    const seen: Seen = { errors, changed: 0, last: '', element };
+    // Every box the snackbar draws: the host and what its shadow root, and each shadow root in it, holds.
+    const signature = () => {
+      const boxes: Element[] = [element];
+      const add = (from: Element | ShadowRoot) => {
+        for (const box of from.querySelectorAll('*')) {
+          boxes.push(box);
+          if (box.shadowRoot) add(box.shadowRoot);
+        }
+      };
+      if (element.shadowRoot) add(element.shadowRoot);
+      return boxes.map((box) => {
+        const { x, y, width: w, height: h } = box.getBoundingClientRect();
+        return [x, y, w, h].map((n) => Math.round(n * 10)).join(',');
+      }).join(';');
+    };
+    // Read in a task after each frame: what that frame drew.
+    const sample = () => {
+      const now = signature();
+      if (now !== seen.last) seen.changed++;
+      seen.last = now;
+      requestAnimationFrame(() => setTimeout(sample));
+    };
+    requestAnimationFrame(() => setTimeout(sample));
+    (window as unknown as { seen: Seen }).seen = seen;
+  };
+  /** In the page, after eight frames: whether the action is on its own row and the expand button drawn, and the frames that changed what the snackbar draws since the last call. */
+  const settled = async () => {
+    const seen = (window as unknown as { seen: Seen }).seen;
+    for (let i = 0; i < 8; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    const root = seen.element.shadowRoot!;
+    const frames = seen.changed;
+    seen.changed = 0;
+    return { stacked: root.querySelector('.bar')!.classList.contains('stacked'), expand: !!root.querySelector('tanrei-button.expand'), frames };
+  };
+  const loopErrors = (page: P) => page.evaluate(() => (window as unknown as { seen: Seen }).seen.errors);
+  /** One line beside the controls in 360 px at the default system's size; more than three lines at three and a half times it. */
+  const MESSAGE = 'Three files could not be uploaded to the folder.';
+  const WIDTH = 360;
+
+  test('SNK-16, SNK-23: a token of the text’s type written on the root is drawn with the action on its own row and the expand button in the frame it changes the text', async ({ page }) => {
+    await mountFixtures(page, spec, { fixtures: [], reducedMotion: true });
+    await rootTokensInPage(page);
+    await page.evaluate(setUp, { message: MESSAGE, width: WIDTH });
+    expect(await page.evaluate(settled), 'one line beside the controls, at rest').toMatchObject({ stacked: false, expand: false });
+    // Written in a frame callback, before that frame's layout, as a product's script may write it.
+    const size = `${3.5 * (await resolveToken(page, T('supporting-text-typescale-font-size')))}px`;
+    await page.evaluate(
+      (vars) =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => {
+            (window as unknown as { rootTokens: (v: Record<string, string>) => void }).rootTokens(vars);
+            resolve();
+          }),
+        ),
+      { [T('supporting-text-typescale-font-size')]: size },
+    );
+    expect(await page.evaluate(settled), 'the larger text, its action on its own row and cut, drawn whole in one frame').toEqual({ stacked: true, expand: true, frames: 1 });
+    expect(await loopErrors(page)).toEqual([]);
+  });
+
+  test('SNK-16, SNK-23: a face that arrives is drawn with the action on its own row and the expand button in the frame it changes the text', async ({ page }) => {
+    // The late face: the page's text face, drawn three and a half times as large, its file held back until the test
+    // lets it go. Until then the text is drawn in the face after it (`font-display: swap`).
+    const LATE = 'Tanrei Late';
+    const url = 'http://snackbar-faces.test/late.woff2';
+    const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../node_modules/@fontsource-variable/inter/files');
+    const file = fs.readdirSync(dir).find((name) => name.includes('latin-wght-normal') && name.endsWith('.woff2'))!;
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    let asked!: () => void;
+    const askedFor = new Promise<void>((done) => (asked = done));
+    await page.route(url, async (route) => {
+      asked();
+      await held;
+      await route.fulfill({ contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(dir, file)) });
+    });
+    const lead = `<style>@font-face { font-family: "${LATE}"; src: url(${url}) format("woff2"); size-adjust: 350%; font-display: swap; }</style>`;
+    await mountFixtures(page, spec, { fixtures: [], reducedMotion: true, lead });
+    await page.evaluate(setUp, { message: MESSAGE, width: WIDTH });
+    const family = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tanrei-sys-typescale-body-font-family').trim());
+    await rootTokens(page, { [T('supporting-text-typescale-font-family')]: `"${LATE}", ${family}` });
+    // Its file asked for (WebKit says the face is in error while it is drawn in the face after it, past the face's
+    // block period: its status says nothing of the load).
+    await askedFor;
+    expect(await page.evaluate(settled), 'one line beside the controls in the face after it').toMatchObject({ stacked: false, expand: false });
+    release();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(settled), 'the text in the face that arrived, its action on its own row and cut, drawn whole in one frame').toEqual({ stacked: true, expand: true, frames: 1 });
+    expect(await loopErrors(page)).toEqual([]);
   });
 });
