@@ -1,6 +1,6 @@
-// What `npm pack` puts in the tarball of @tanrei/web-showcase, read from the build (`dist/`): the presets' stylesheets,
+// What `npm pack` puts in the tarball of @tanrei/web-gallery, read from the build (`dist/`): the presets' stylesheets,
 // manifests and entries, and nothing of the repository's own (packages/tools/src/pack-contents.js says what). Run after
-// the build, by `pnpm --filter @tanrei/web-showcase test`.
+// the build, by `pnpm --filter @tanrei/web-gallery test`.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';

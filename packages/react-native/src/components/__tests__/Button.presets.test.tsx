@@ -2,8 +2,8 @@
 // the same Button, given another system object, reads as that system — with no preset-specific code.
 // Expected values are READ FROM THE SYSTEM INSTANCE; a literal appears only where the brief names one.
 import { act, fireEvent, render } from '@testing-library/react-native';
-import { cupertino } from '@tanrei/react-native-showcase/systems/cupertino';
-import { m3Like } from '@tanrei/react-native-showcase/systems/m3-like';
+import { cupertino } from '@tanrei/react-native-gallery/systems/cupertino';
+import { m3Like } from '@tanrei/react-native-gallery/systems/m3-like';
 import { tanrei } from '../../generated/systems/tanrei';
 import type { TanreiButtonTokens, TanreiButtonVariantStateTokens, TanreiColorRole, TanreiCoreButtonVariant, TanreiPaint, TanreiSystem } from '../../generated/vocabulary';
 import { byTestID, describeAxisExtensions, describeFixtureBaselines, describeSharedVocabulary, settleMotion, textStyle, viewStyle, withComponent } from '../../testing/harness';

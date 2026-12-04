@@ -65,7 +65,7 @@ import Example from '../../../../components/visuals/Example.astro';
   <TabItem label="React">
     ```tsx
     // 默认系统不包含分段按钮：它在 m3-like 和 cupertino 的入口中，也在 /all 中。
-    import { Segment, SegmentedButton } from '@tanrei/react-showcase/m3-like';
+    import { Segment, SegmentedButton } from '@tanrei/react-gallery/m3-like';
 
     // 单选时 detail 是 { value }，多选时是 { values }。
     <SegmentedButton label="范围" value={range} onChange={(e) => 'value' in e.detail && setRange(e.detail.value)}>

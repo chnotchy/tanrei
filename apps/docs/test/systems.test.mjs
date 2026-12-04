@@ -28,7 +28,7 @@ describe('where a component is', () => {
     const where = availabilityOf('fab-menu');
     assert.deepEqual(where.has, manifests.filter((manifest) => has(manifest, 'fab-menu')).map((manifest) => manifest.system));
     assert.ok(where.has.includes('m3-like') && !where.has.includes(DEFAULT));
-    assert.deepEqual(where.entries, where.has.map((id) => `${WEB}-showcase/${id}`), 'each system’s own entry registers it');
+    assert.deepEqual(where.entries, where.has.map((id) => `${WEB}-gallery/${id}`), 'each system’s own entry registers it');
     assert.equal(where.lacks.length, 1, 'the default system and cupertino are told the same');
     assert.deepEqual(where.lacks[0].systems, [DEFAULT, 'cupertino']);
     assert.equal(where.lacks[0].providedBy, 'm3-like');
@@ -106,7 +106,7 @@ describe('the presets', () => {
       const facts = presetComponents(manifest);
       const own = manifestOf(manifest.system);
       assert.equal(facts.count, own.components.length);
-      assert.equal(facts.entry, `${WEB}-showcase/${manifest.system}`, `${manifest.system}: its entry`);
+      assert.equal(facts.entry, `${WEB}-gallery/${manifest.system}`, `${manifest.system}: its entry`);
       assert.deepEqual(facts.beyond, own.components.filter((entry) => !has(base, entry.name)).map((entry) => entry.name));
       assert.deepEqual(facts.lacks.map((lack) => lack.name), own.omitted.map((entry) => entry.name));
       assert.deepEqual(facts.variantsOut.flatMap((group) => group.components).sort(), Object.keys(own.omittedVariants).sort());
@@ -135,8 +135,8 @@ describe('the presets', () => {
     assert.match(read('src/lib/sidebar.mjs'), /'getting-started\/react-native',\n\s*'getting-started\/presets',\n\s*'getting-started\/your-design-system',/);
   });
   test('the page’s code names only what the packages export', () => {
-    // The web packages: the core one, and the showcase, which holds every system but the default.
-    const packages = ['web', 'web-showcase'].map((dir) => JSON.parse(read(`../../packages/${dir}/package.json`)));
+    // The web packages: the core one, and the gallery package, which holds every system but the default.
+    const packages = ['web', 'web-gallery'].map((dir) => JSON.parse(read(`../../packages/${dir}/package.json`)));
     const allowed = (specifier) => packages.some(({ name, exports }) => (specifier === name || specifier.startsWith(`${name}/`)) && Object.keys(exports).some((entry) => {
       const subpath = `.${specifier.slice(name.length)}`;
       return entry.includes('*') ? new RegExp(`^${entry.replace(/[.]/g, '\\.').replace('*', '[a-z0-9-]+')}$`).test(subpath) : entry === subpath;
@@ -145,13 +145,13 @@ describe('the presets', () => {
     const specifiers = [...page.matchAll(/import '(@tanrei\/web[^']*)'/g)].map((match) => match[1]);
     assert.ok(specifiers.length > 4);
     for (const specifier of specifiers) assert.ok(allowed(specifier), specifier);
-    for (const id of presetManifests.map((manifest) => manifest.system)) assert.ok(allowed(`${WEB}-showcase/systems/${id}.css`) && allowed(`${WEB}-showcase/${id}`), id);
+    for (const id of presetManifests.map((manifest) => manifest.system)) assert.ok(allowed(`${WEB}-gallery/systems/${id}.css`) && allowed(`${WEB}-gallery/${id}`), id);
     for (const id of presetManifests.map((manifest) => manifest.system)) assert.ok(!allowed(`${WEB}/systems/${id}.css`) && !allowed(`${WEB}/${id}`), `${id} is not the core package's`);
   });
   test('its facts are drawn from the manifests, the resolved tokens and the font packages, with the names of the configuration', () => {
     const text = read('src/components/PresetFacts.astro');
     assert.match(text, /const facts = presetComponents\(manifest\);/);
-    assert.match(text, /const stylesheet = `\$\{config\.packages\.npmScope\}\/web-showcase\/systems\/\$\{system\}\.css`;/);
+    assert.match(text, /const stylesheet = `\$\{config\.packages\.npmScope\}\/web-gallery\/systems\/\$\{system\}\.css`;/);
     assert.match(text, /const attribute = `data-\$\{config\.namespace\}-system="\$\{system\}"`;/);
     assert.match(text, /resolved\.tree\?\.\[ns\]\?\.ref\?\.typeface\?\.\[role\]\?\.\$value/);
     assert.match(text, /import \{ FONT_PACKAGES \} from '..\/..\/..\/..\/packages\/tools\/src\/font-faces\.js';/);

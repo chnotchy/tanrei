@@ -113,19 +113,19 @@ const checkLayers = () => shippedLayerProblems(REPO_ROOT, readLayer);
 /** The systems built from their own bundle: every shipped one but the default, which is the documents in tokens/. */
 const presetIds = () => shippedSystems(REPO_ROOT).filter((id) => id !== DEFAULT_SYSTEM);
 
-// Every system but the default ships in the showcase packages, not in the core ones: a product on the default system
+// Every system but the default ships in the gallery packages, not in the core ones: a product on the default system
 // installs none of their values. On the web, each one's stylesheet (and the root's, drawn to compare); in React Native,
 // each one's values, which import the core package as a product's do.
-/** A system's stylesheet other than the default's, in the web showcase package. */
-const showcaseSheet = (id) => `packages/web-showcase/src/generated/systems/${id}.css`;
+/** A system's stylesheet other than the default's, in the web gallery package. */
+const gallerySheet = (id) => `packages/web-gallery/src/generated/systems/${id}.css`;
 const REACT_NATIVE_GENERATED = 'packages/react-native/src/generated/';
-const REACT_NATIVE_SHOWCASE_GENERATED = 'packages/react-native-showcase/src/generated/';
-/** A preset's React Native values, written into the showcase package and importing the core package by its name. */
-function showcaseTs(ir) {
+const REACT_NATIVE_GALLERY_GENERATED = 'packages/react-native-gallery/src/generated/';
+/** A preset's React Native values, written into the gallery package and importing the core package by its name. */
+function galleryTs(ir) {
   return Object.fromEntries(
     Object.entries(emitTs(ir, { vocabulary: false, external: true })).map(([file, text]) => {
       if (!file.startsWith(REACT_NATIVE_GENERATED)) throw new Error(`emitTs wrote ${file}, outside ${REACT_NATIVE_GENERATED}`);
-      return [REACT_NATIVE_SHOWCASE_GENERATED + file.slice(REACT_NATIVE_GENERATED.length), text];
+      return [REACT_NATIVE_GALLERY_GENERATED + file.slice(REACT_NATIVE_GENERATED.length), text];
     }),
   );
 }
@@ -141,7 +141,7 @@ function nativeSystemFiles(ir, banner) {
   const files = {
     // `import 'package:tanrei/systems/<id>.dart'` — the preset's public entry point on Flutter.
     [`packages/flutter/lib/systems/${dart.file.replace('_system.g.dart', '.dart')}`]: `${GENERATED_HEADER.map((l) => `// ${l}`).join('\n')}\n/// The "${ir.system}" design system: \`${dart.constant}\`.\nlibrary;\n\nexport '../src/generated/${dart.file}';\n`,
-    ...showcaseTs(ir), ...emitSwift(ir, { vocabulary: false }), ...emitKotlin(ir, { vocabulary: false }), ...emitDart(ir, { vocabulary: false }) };
+    ...galleryTs(ir), ...emitSwift(ir, { vocabulary: false }), ...emitKotlin(ir, { vocabulary: false }), ...emitDart(ir, { vocabulary: false }) };
   return Object.fromEntries(Object.entries(files).map(([file, text]) => [file, banner.replace('/* ', '// ').replace(' */', '') + text]));
 }
 
@@ -197,7 +197,7 @@ async function generateSystems(outputs, iconSets, systemIconSets, lockLayers, de
       [`${bundleDir}/a11y-report.json`]: presetAccessibilityReport(id, measurements, checked),
       // Exactness, measured against the published system this preset reproduces.
       ...(fidelityMaps(REPO_ROOT).includes(id) ? { [`${bundleDir}/fidelity.json`]: measureFidelity(model, loadFidelityMap(id)) } : {}),
-      [showcaseSheet(id)]: banner + emitCss(model, { scope: id, defaultModel, ...sheetAvailability(layerChain(id, readLayer), held(), standIns()) }),
+      [gallerySheet(id)]: banner + emitCss(model, { scope: id, defaultModel, ...sheetAvailability(layerChain(id, readLayer), held(), standIns()) }),
       ...designToolExports(model, `design/tokens/${id}`),
       // Native values of the preset, next to the default system's: same vocabulary types, one more value.
       // Opt-in by reference — an app that never names the constant does not carry it.
@@ -242,7 +242,7 @@ async function generate() {
     outputs.push(rel);
   }
   const root = await rootSystem();
-  const rootSheet = showcaseSheet(ROOT_SYSTEM);
+  const rootSheet = gallerySheet(ROOT_SYSTEM);
   write(rootSheet, emitCss(root.model, { scope: ROOT_SYSTEM, defaultModel: model, ...sheetAvailability(root.chain, held(), standIns()) }));
   outputs.push(rootSheet);
   console.log(`✔ root system "${ROOT_SYSTEM}": ${Object.keys(root.model.tokens).length} tokens, all invariants hold — ${checkedLine(root.checked)}`);

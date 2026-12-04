@@ -1,14 +1,14 @@
 // A product that imports one wrapper bundles that wrapper and its element, not the whole of @tanrei/web
 // (scripts/generate.js: one module per wrapper, package.json `sideEffects: false`, every call at load marked pure), from
 // whichever entry it imports it (scripts/entries.js: the default system's, `/advanced` and `/all`, and one entry per
-// other system in the showcase package, @tanrei/react-showcase), and an entry holds what the components manifests say
+// other system in the gallery package, @tanrei/react-gallery), and an entry holds what the components manifests say
 // of it (tokens/generated/<id>/components.json).
 //
 // esbuild is the bundler here, as a product would use it: each entry imports from the package by its name, minified
 // for the browser. Every wrapper is held, from every entry that exports it, to the element's own module bundled alone
 // (`import '@tanrei/web/components/…'`): the same definitions, and no more bytes than React and `@lit/react` add. Then
 // bundles are run, under Node with Lit's DOM shim, to see what each entry exports and which elements they define.
-// Reads the packages' builds (`pnpm --filter @tanrei/web build`, then this package's, then the showcase's).
+// Reads the packages' builds (`pnpm --filter @tanrei/web build`, then this package's, then the gallery package's).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -44,13 +44,13 @@ const tags = manifest.modules
   .filter(Boolean)
   .sort();
 
-// The entries, as the packages' `exports` name them — this package's and the showcase's — and the components manifest
+// The entries, as the packages' `exports` name them — this package's and the gallery package's — and the components manifest
 // of every shipped system.
 const REACT = `${packages.npmScope}/react`;
-const SHOWCASE_DIR = new URL('../../react-showcase/', import.meta.url);
-const showcase = readJson(new URL('package.json', SHOWCASE_DIR));
+const GALLERY_DIR = new URL('../../react-gallery/', import.meta.url);
+const gallery = readJson(new URL('package.json', GALLERY_DIR));
 const entriesOf = (name, exports) => Object.keys(exports).map((subpath) => (subpath === '.' ? name : `${name}${subpath.slice(1)}`));
-const entries = [...entriesOf(REACT, readJson(new URL('../package.json', import.meta.url)).exports), ...entriesOf(showcase.name, showcase.exports)];
+const entries = [...entriesOf(REACT, readJson(new URL('../package.json', import.meta.url)).exports), ...entriesOf(gallery.name, gallery.exports)];
 const ALL = `${REACT}/all`;
 const generated = new URL('../../../tokens/generated/', import.meta.url);
 const systems = fs
@@ -74,11 +74,11 @@ async function bundle(sources, options) {
         name: 'entries',
         setup(bundler) {
           bundler.onResolve({ filter: /^entry:/ }, (args) => ({ path: args.path, namespace: 'entries' }));
-          // The showcase is not a dependency of this package (it depends on this one): its entries are its built files,
+          // The gallery package is not a dependency of this package (it depends on this one): its entries are its built files,
           // which import this package by its name from where they are, as a product's bundler resolves them.
-          bundler.onResolve({ filter: new RegExp(`^${showcase.name.replace(/[/.]/g, '\\$&')}/`) }, (args) => {
-            const target = showcase.exports[`.${args.path.slice(showcase.name.length)}`]?.default;
-            return target ? { path: path.join(fileURLToPath(SHOWCASE_DIR), target) } : undefined;
+          bundler.onResolve({ filter: new RegExp(`^${gallery.name.replace(/[/.]/g, '\\$&')}/`) }, (args) => {
+            const target = gallery.exports[`.${args.path.slice(gallery.name.length)}`]?.default;
+            return target ? { path: path.join(fileURLToPath(GALLERY_DIR), target) } : undefined;
           });
           bundler.onLoad({ filter: /.*/, namespace: 'entries' }, (args) => ({ contents: sources[Number(args.path.slice('entry:'.length))], resolveDir: root, loader: 'js' }));
         },

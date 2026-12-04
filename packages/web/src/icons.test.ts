@@ -167,7 +167,7 @@ test('m3-like is drawn in ITS faces when they are registered: Material Symbols O
   await mount(
     page,
     `<style>${faces}</style><div class="row"><span id="icon" class="tanrei-icon" aria-hidden="true">favorite</span><span id="on" class="tanrei-icon" data-selected aria-hidden="true">favorite</span><tanrei-button id="b">Label</tanrei-button></div>`,
-    { id: 'm3-like', css: read('../web-showcase/dist/systems/m3-like.css') },
+    { id: 'm3-like', css: read('../web-gallery/dist/systems/m3-like.css') },
   );
   await page.waitForFunction(() => !!customElements.get('tanrei-button'));
   await page.evaluate(() => document.fonts.ready);

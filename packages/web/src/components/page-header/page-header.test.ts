@@ -1153,10 +1153,10 @@ test.describe('the element and its stylesheet', () => {
     expect(tokensIn(source)).toEqual([id]);
     expect(source.match(/@container[^{]*\d/g)).toBeNull();
     expect(built).not.toMatch(/(?<!`)token\(/);
-    const systems = ['', ...fs.readdirSync(path.join(pkg, '../web-showcase/dist/systems')).filter((file) => /^[a-z0-9-]+\.css$/.test(file)).map((file) => file.replace('.css', ''))];
+    const systems = ['', ...fs.readdirSync(path.join(pkg, '../web-gallery/dist/systems')).filter((file) => /^[a-z0-9-]+\.css$/.test(file)).map((file) => file.replace('.css', ''))];
     for (const system of systems) {
       await mount(page, some('medium'), system ? { system } : {});
-      const sheet = system && fs.existsSync(path.join(pkg, `../web-showcase/dist/systems/${system}.page-header.css`)) ? fs.readFileSync(path.join(pkg, `../web-showcase/dist/systems/${system}.page-header.css`), 'utf8') : built;
+      const sheet = system && fs.existsSync(path.join(pkg, `../web-gallery/dist/systems/${system}.page-header.css`)) ? fs.readFileSync(path.join(pkg, `../web-gallery/dist/systems/${system}.page-header.css`), 'utf8') : built;
       const written = [...sheet.matchAll(/@container \(inline-size >= ([\d.]+)rem\)/g)].map((match) => Number(match[1]) * 16);
       expect(written, system || 'default').toEqual([await resolveToken(page, T('wide-container-width'))]);
     }

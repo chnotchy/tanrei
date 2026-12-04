@@ -71,17 +71,17 @@ The package has an entry for each design system Tanrei ships, so that your edito
 | Entry | What it exports |
 |---|---|
 | `@tanrei/react` | The components of the default system, Tanrei. The FAB menu, which lives in the m3-like layer, and the segmented button, which Tanrei leaves out, are not in it, and a variant Tanrei leaves out is not a value of the prop: `<TextField variant="outlined">` does not type-check |
-| `@tanrei/react-showcase/m3-like`, `@tanrei/react-showcase/cupertino` | The components of that preset, with its variants |
+| `@tanrei/react-gallery/m3-like`, `@tanrei/react-gallery/cupertino` | The components of that preset, with its variants |
 | `@tanrei/react/advanced` | The advanced components, the building blocks of others: `TextInput`, `ModalLayer`, `Combobox` and the rest. A product usually writes the component built from one — `TextField`, `Dialog`, `ComboboxField` |
 | `@tanrei/react/all` | Every component, whichever system has it: for a design system of your own, and for building one |
 
 ```tsx
 import '@tanrei/web/tokens.css';
-import '@tanrei/web-showcase/systems/m3-like.css';
-import { FabMenu, FabMenuItem, TextField } from '@tanrei/react-showcase/m3-like';
+import '@tanrei/web-gallery/systems/m3-like.css';
+import { FabMenu, FabMenuItem, TextField } from '@tanrei/react-gallery/m3-like';
 ```
 
-A component is the same in every entry, so a bundler still keeps only what you import. Every entry also exports `setWords`, `missingWords` and the `TanreiEvent` type. The entries are generated from each system's components manifest, `@tanrei/web/systems/tanrei.components.json` / `@tanrei/web-showcase/systems/<id>.components.json`, which names the entry of each component (`react.import`); the manifest of your own system, which `tanrei build` writes, names `@tanrei/react/all`.
+A component is the same in every entry, so a bundler still keeps only what you import. Every entry also exports `setWords`, `missingWords` and the `TanreiEvent` type. The entries are generated from each system's components manifest, `@tanrei/web/systems/tanrei.components.json` / `@tanrei/web-gallery/systems/<id>.components.json`, which names the entry of each component (`react.import`); the manifest of your own system, which `tanrei build` writes, names `@tanrei/react/all`.
 
 ## Server rendering
 

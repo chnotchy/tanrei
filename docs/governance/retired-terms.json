@@ -4009,6 +4009,16 @@
         ".changeset/",
         "CHANGELOG.md"
       ]
+    },
+    {
+      "term": "-showcase",
+      "since": "2026-12-04",
+      "reason": "the packages that hold the shipped systems other than the default are named after the gallery, the name the documentation presents them under; the suffix covers all three (web, react, react-native)",
+      "replacedBy": "-gallery: @tanrei/web-gallery, @tanrei/react-gallery, @tanrei/react-native-gallery",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
     }
   ]
 }

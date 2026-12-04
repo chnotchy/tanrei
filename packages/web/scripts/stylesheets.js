@@ -12,8 +12,8 @@ export const OPT_IN = ['./cloak.css'];
 
 /**
  * The stylesheets `tanrei.css` holds, as their exports name them: the base and the tokens, then every other `.css`
- * export in the order the exports list them. Not one of `OPT_IN` and not itself; a preset's tokens are the showcase
- * package's (`@tanrei/web-showcase/systems/<id>.css`), which a page opts into.
+ * export in the order the exports list them. Not one of `OPT_IN` and not itself; a preset's tokens are the gallery
+ * package's (`@tanrei/web-gallery/systems/<id>.css`), which a page opts into.
  */
 export function stylesheetExports(pkg) {
   const css = Object.keys(pkg.exports).filter((name) => name.endsWith('.css') && !name.includes('*') && name !== ALL && !OPT_IN.includes(name));
@@ -24,5 +24,5 @@ export function stylesheetExports(pkg) {
 /** The text of `tanrei.css`: each stylesheet whole, under a line that names it. `read` reads a file of the package. */
 export function allStylesheets(pkg, read) {
   const parts = stylesheetExports(pkg).map((name) => `/* ── @tanrei/web/${name.slice(2)} ── */\n${read(pkg.exports[name].replace(/^\.\//, ''))}`);
-  return `/* @tanrei/web/tanrei.css: the page's base, the default system's tokens and every stylesheet of the package, in one file. A preset's tokens (@tanrei/web-showcase/systems/<id>.css) are not in it. */\n${parts.join('\n')}`;
+  return `/* @tanrei/web/tanrei.css: the page's base, the default system's tokens and every stylesheet of the package, in one file. A preset's tokens (@tanrei/web-gallery/systems/<id>.css) are not in it. */\n${parts.join('\n')}`;
 }

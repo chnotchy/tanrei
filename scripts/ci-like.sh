@@ -66,10 +66,10 @@ as_user=(docker exec -u pwuser -e HOME="$home" -e CI=1)
 for var in $(compgen -e | grep -E '^(TANREI_HARSH|PLAYWRIGHT_)' || true); do as_user+=(-e "$var=${!var}"); done
 
 "${as_user[@]}" -w "$repo" "$name" sh -c 'git init -q && git add -A && git -c user.name=ci-like -c user.email=ci-like@localhost commit -qm "ci-like copy" --no-gpg-sign'
-# Only the web package, the showcase (the presets' stylesheets the tests draw under) and what they depend on (CI installs
+# Only the web package, the gallery package (the presets' stylesheets the tests draw under) and what they depend on (CI installs
 # every package; the others change nothing these tests run).
-step "installing and building @tanrei/web and @tanrei/web-showcase"
-"${as_user[@]}" -w "$repo" "$name" sh -c 'pnpm config set store-dir /pnpm-store >/dev/null && pnpm install --frozen-lockfile --reporter=silent --filter "@tanrei/web..." --filter "@tanrei/web-showcase..." && pnpm --filter @tanrei/web --filter @tanrei/web-showcase build >/dev/null'
+step "installing and building @tanrei/web and @tanrei/web-gallery"
+"${as_user[@]}" -w "$repo" "$name" sh -c 'pnpm config set store-dir /pnpm-store >/dev/null && pnpm install --frozen-lockfile --reporter=silent --filter "@tanrei/web..." --filter "@tanrei/web-gallery..." && pnpm --filter @tanrei/web --filter @tanrei/web-gallery build >/dev/null'
 
 step "running Playwright"
 status=0

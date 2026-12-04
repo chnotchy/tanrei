@@ -24,7 +24,7 @@ if (!manifest || !resolved || system === manifests[0]?.system) throw new Error(`
 const t = strings(contentLang(Astro));
 const base = localeBase(Astro);
 const facts = presetComponents(manifest);
-const stylesheet = `${config.packages.npmScope}/web-showcase/systems/${system}.css`;
+const stylesheet = `${config.packages.npmScope}/web-gallery/systems/${system}.css`;
 const attribute = `data-${config.namespace}-system="${system}"`;
 
 /** A typeface role's stack as the preset resolves it (`ref.typeface.<role>`). */

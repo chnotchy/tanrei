@@ -5,11 +5,11 @@
       "docs": "/getting-started/web/",
       "keywords": ["design-system", "design-tokens", "dtcg", "web-components", "custom-elements", "lit", "css-custom-properties", "accessibility", "wcag", "ui-components", "theming", "dark-mode"]
     },
-    "web-showcase": {
+    "web-gallery": {
       "docs": "/getting-started/presets/",
       "keywords": ["design-system", "design-tokens", "web-components", "custom-elements", "css-custom-properties", "theming", "presets"]
     },
-    "react-showcase": {
+    "react-gallery": {
       "docs": "/getting-started/react/",
       "keywords": ["design-system", "react", "web-components", "ui-components", "theming", "presets"]
     },

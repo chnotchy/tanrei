@@ -1,7 +1,7 @@
 // A design system's components manifest: the one list of what a system ships, for whatever suggests or checks a
 // component — a coding assistant, an editor, a lint, the documentation, a platform's entries. A system has a manifest
 // at tokens/generated/<id>/components.json (`@tanrei/web/systems/<id>.components.json` for the default system,
-// `@tanrei/web-showcase/systems/<id>.components.json` for another), and `tanrei build` writes a product's into its
+// `@tanrei/web-gallery/systems/<id>.components.json` for another), and `tanrei build` writes a product's into its
 // `tokens` output.
 //
 // It is worked out, never written by hand, from two things:
@@ -13,14 +13,14 @@
 //     (components-catalog.js writes it from the specs and from what the platforms generate from them).
 //
 // A component's `import` is the module a product imports to have it registered in this system: on the web, the entry
-// of the shipped system that ships it — `@tanrei/web` for the default system's components, `@tanrei/web-showcase/<id>`
+// of the shipped system that ships it — `@tanrei/web` for the default system's components, `@tanrei/web-gallery/<id>`
 // for another system's — and, for a component no system the product is built on ships (one the product brings back
 // or includes from another layer), its own module; in React, the entry of the system — the package's main entry for
-// the default system, `@tanrei/react-showcase/<id>` for another shipped system, `@tanrei/react/all` for a product's — and
+// the default system, `@tanrei/react-gallery/<id>` for another shipped system, `@tanrei/react/all` for a product's — and
 // `@tanrei/react/advanced` for a component listed as advanced, in every system. That is decided in one place,
 // `importOf`, so that an entry that changes what it registers changes every manifest with it; the React package's
-// entries, and the showcase package's, are generated from what the manifests say (packages/react/scripts/entries.js).
-// The systems other than the default ship in the showcase packages, which depend on the core ones: a product on the
+// entries, and the gallery package's, are generated from what the manifests say (packages/react/scripts/entries.js).
+// The systems other than the default ship in the gallery packages, which depend on the core ones: a product on the
 // default system installs none of their values. `module` is the component's
 // own module: it registers the component, and the components it is drawn with, in any system.
 import fs from 'node:fs';
@@ -36,21 +36,21 @@ export const manifestFile = (id) => `tokens/generated/${id}/components.json`;
 const WEB = `${CONFIG.packages.npmScope}/web`;
 const REACT = `${CONFIG.packages.npmScope}/react`;
 /** The packages that hold every shipped system but the default: its stylesheets and entries, beside the core packages. */
-export const WEB_SHOWCASE = `${WEB}-showcase`;
-export const REACT_SHOWCASE = `${REACT}-showcase`;
+export const WEB_GALLERY = `${WEB}-gallery`;
+export const REACT_GALLERY = `${REACT}-gallery`;
 
 /** The React entry of a component listed as advanced, in every system, and the entry of every wrapper. */
 export const REACT_ADVANCED = `${REACT}/advanced`;
 export const REACT_ALL = `${REACT}/all`;
 
 /** The React entry that holds the components of shipped system `id`: the package's main entry for the default system. */
-export const reactEntryOf = (id) => (id === DEFAULT_SYSTEM ? REACT : `${REACT_SHOWCASE}/${id}`);
+export const reactEntryOf = (id) => (id === DEFAULT_SYSTEM ? REACT : `${REACT_GALLERY}/${id}`);
 
 /**
  * The web entry that registers a shipped system's components: `@tanrei/web` the default system's, and
- * `@tanrei/web-showcase/<id>` another's (packages/web-showcase/scripts/build.js writes those from the systems' manifests).
+ * `@tanrei/web-gallery/<id>` another's (packages/web-gallery/scripts/build.js writes those from the systems' manifests).
  */
-export const webEntryOf = (system) => (system === DEFAULT_SYSTEM ? WEB : `${WEB_SHOWCASE}/${system}`);
+export const webEntryOf = (system) => (system === DEFAULT_SYSTEM ? WEB : `${WEB_GALLERY}/${system}`);
 
 /**
  * The module of each platform's package that registers `component` (a catalog entry) for a product of system `system`:

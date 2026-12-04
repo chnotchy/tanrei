@@ -6,7 +6,7 @@
 //   @tanrei/react                  the default system's components
 //   @tanrei/react/advanced         the components listed as advanced (building blocks), in every system
 //   @tanrei/react/all              every wrapper (a product's own system, a system builder, the docs)
-//   @tanrei/react-showcase/<id>    another shipped system's components, in the showcase package, which depends on
+//   @tanrei/react-gallery/<id>    another shipped system's components, in the gallery package, which depends on
 //                                  this one and takes each wrapper from `@tanrei/react/all`
 //
 // A wrapper of an element a component draws among its children (`ListItem` for the list, `Option` for the select) is in
@@ -16,7 +16,7 @@
 //
 //   node packages/react/scripts/entries.js   (pnpm generate runs it after the manifests; pnpm drift fails while one is stale)
 //
-// It writes packages/react/src/entries/generated/ and packages/react-showcase/src/entries/generated/ whole, and fails
+// It writes packages/react/src/entries/generated/ and packages/react-gallery/src/entries/generated/ whole, and fails
 // where a package's `exports` (package.json) do not name each of its entries, or a manifest names a wrapper the package
 // does not have.
 import fs from 'node:fs';
@@ -25,25 +25,25 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const PACKAGE = path.join(ROOT, 'packages/react');
-const SHOWCASE = path.join(ROOT, 'packages/react-showcase');
+const GALLERY = path.join(ROOT, 'packages/react-gallery');
 const OUT = path.join(PACKAGE, 'src/entries/generated');
-const SHOWCASE_OUT = path.join(SHOWCASE, 'src/entries/generated');
+const GALLERY_OUT = path.join(GALLERY, 'src/entries/generated');
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const { web: { tagPrefix }, packages: { npmScope } } = readJson(path.join(ROOT, 'tanrei.config.json'));
 const REACT = `${npmScope}/react`;
-const REACT_SHOWCASE = `${REACT}-showcase`;
+const REACT_GALLERY = `${REACT}-gallery`;
 const ALL = `${REACT}/all`;
 const pkg = readJson(path.join(PACKAGE, 'package.json'));
 if (pkg.name !== REACT) throw new Error(`packages/react/package.json is "${pkg.name}", and tanrei.config.json makes it "${REACT}"`);
-const showcasePkg = readJson(path.join(SHOWCASE, 'package.json'));
-if (showcasePkg.name !== REACT_SHOWCASE) throw new Error(`packages/react-showcase/package.json is "${showcasePkg.name}", and tanrei.config.json makes it "${REACT_SHOWCASE}"`);
-/** Whether an entry is the showcase package's. */
-const inShowcase = (specifier) => specifier.startsWith(`${REACT_SHOWCASE}/`);
-// What every entry exports beside its wrappers (src/common.ts), by name: a showcase entry takes them from ALL.
+const galleryPkg = readJson(path.join(GALLERY, 'package.json'));
+if (galleryPkg.name !== REACT_GALLERY) throw new Error(`packages/react-gallery/package.json is "${galleryPkg.name}", and tanrei.config.json makes it "${REACT_GALLERY}"`);
+/** Whether an entry is the gallery package's. */
+const inGallery = (specifier) => specifier.startsWith(`${REACT_GALLERY}/`);
+// What every entry exports beside its wrappers (src/common.ts), by name: a gallery entry takes them from ALL.
 const common = [...fs.readFileSync(path.join(PACKAGE, 'src/common.ts'), 'utf8').matchAll(/^export (type )?\{([^}]*)\}/gm)].flatMap(([, typeOnly, names]) =>
   names.split(',').map((name) => name.trim()).filter(Boolean).map((name) => (typeOnly && !name.startsWith('type ') ? `type ${name}` : name)),
 );
-if (!common.length) throw new Error('src/common.ts exports nothing: a showcase entry would export no words');
+if (!common.length) throw new Error('src/common.ts exports nothing: a gallery entry would export no words');
 
 // Every wrapper, as src/generated/components.ts exports it, with what its module says of it.
 const wrappersDir = path.join(PACKAGE, 'src/generated/wrappers');
@@ -94,7 +94,7 @@ for (const manifest of manifests) {
     if (!component.react) continue;
     if (!wrappers.has(component.react.name)) throw new Error(`tokens/generated/${manifest.system}/components.json names ${component.react.name}, and src/generated/components.ts exports no such wrapper`);
     const { import: specifier } = component.react;
-    if (specifier !== REACT && !specifier.startsWith(`${REACT}/`) && !inShowcase(specifier)) throw new Error(`tokens/generated/${manifest.system}/components.json: ${component.name} is imported from "${specifier}", outside ${REACT} and ${REACT_SHOWCASE}`);
+    if (specifier !== REACT && !specifier.startsWith(`${REACT}/`) && !inGallery(specifier)) throw new Error(`tokens/generated/${manifest.system}/components.json: ${component.name} is imported from "${specifier}", outside ${REACT} and ${REACT_GALLERY}`);
     if (specifier === ALL) throw new Error(`tokens/generated/${manifest.system}/components.json: a shipped system's ${component.name} is imported from ${ALL}, the entry of every wrapper`);
     if (!entries.has(specifier)) entries.set(specifier, { specifier, systems: new Set(), components: new Map() });
     const entry = entries.get(specifier);
@@ -106,7 +106,7 @@ for (const manifest of manifests) {
   }
 }
 
-const packageOf = (specifier) => (inShowcase(specifier) ? REACT_SHOWCASE : REACT);
+const packageOf = (specifier) => (inGallery(specifier) ? REACT_GALLERY : REACT);
 const fileOf = (specifier) => (specifier === REACT ? 'index' : specifier.slice(packageOf(specifier).length + 1));
 const subpath = (specifier) => (specifier === REACT ? '.' : `.${specifier.slice(packageOf(specifier).length)}`);
 const HEADER = ['// GENERATED FILE — DO NOT EDIT.', '// Source: tokens/generated/<id>/components.json, the components manifests. Regenerate with `pnpm generate`.'];
@@ -126,9 +126,9 @@ function builtOn(name) {
 
 function entryModule(entry) {
   const { specifier, components } = entry;
-  // A wrapper's module, and what every entry exports beside them: this package's own, or — for the showcase — ALL.
-  const showcase = inShowcase(specifier);
-  const wrapperFrom = (wrapper) => (showcase ? ALL : `../../generated/wrappers/${wrapper.file}.js`);
+  // A wrapper's module, and what every entry exports beside them: this package's own, or — for the gallery package — ALL.
+  const gallery = inGallery(specifier);
+  const wrapperFrom = (wrapper) => (gallery ? ALL : `../../generated/wrappers/${wrapper.file}.js`);
   const systems = [...entry.systems].sort();
   const advanced = [...components.values()].every((component) => component.listing === 'advanced');
   const lines = [
@@ -172,7 +172,7 @@ function entryModule(entry) {
     ...(renamed.some((each) => each.lines.at(-1).includes('Narrowed<')) ? ["import type { Narrowed } from '../../narrowed.js';"] : []),
     ...renamed.map((each) => each.imports),
     '',
-    showcase ? `export { ${common.join(', ')} } from '${ALL}';` : "export * from '../../common.js';",
+    gallery ? `export { ${common.join(', ')} } from '${ALL}';` : "export * from '../../common.js';",
     ...plain,
     ...renamed.flatMap((each) => ['', ...each.lines]),
     '',
@@ -180,8 +180,8 @@ function entryModule(entry) {
 }
 
 const files = new Map();
-const showcaseFiles = new Map();
-for (const entry of [...entries.values()].sort((a, b) => a.specifier.localeCompare(b.specifier))) (inShowcase(entry.specifier) ? showcaseFiles : files).set(`${fileOf(entry.specifier)}.ts`, entryModule(entry));
+const galleryFiles = new Map();
+for (const entry of [...entries.values()].sort((a, b) => a.specifier.localeCompare(b.specifier))) (inGallery(entry.specifier) ? galleryFiles : files).set(`${fileOf(entry.specifier)}.ts`, entryModule(entry));
 if (files.has('all.ts')) throw new Error(`a system's entry is named "all", which is ${ALL}, the entry of every wrapper`);
 files.set('all.ts', [...HEADER, `// ${ALL}: every wrapper, whichever system ships its component.`, "export * from '../../common.js';", "export * from '../../generated/components.js';", ''].join('\n'));
 
@@ -193,8 +193,8 @@ const exportsOf = (specifiers) =>
       .map((specifier) => [subpath(specifier), { types: `./dist/entries/generated/${fileOf(specifier)}.d.ts`, default: `./dist/entries/generated/${fileOf(specifier)}.js` }]),
   );
 for (const [dir, manifest, specifiers] of [
-  ['packages/react', pkg, [...entries.keys()].filter((specifier) => !inShowcase(specifier)).concat(ALL)],
-  ['packages/react-showcase', showcasePkg, [...entries.keys()].filter(inShowcase)],
+  ['packages/react', pkg, [...entries.keys()].filter((specifier) => !inGallery(specifier)).concat(ALL)],
+  ['packages/react-gallery', galleryPkg, [...entries.keys()].filter(inGallery)],
 ]) {
   const expected = exportsOf(specifiers);
   if (JSON.stringify(manifest.exports) !== JSON.stringify(expected)) {
@@ -202,9 +202,9 @@ for (const [dir, manifest, specifiers] of [
   }
 }
 
-for (const [out, written] of [[OUT, files], [SHOWCASE_OUT, showcaseFiles]]) {
+for (const [out, written] of [[OUT, files], [GALLERY_OUT, galleryFiles]]) {
   fs.mkdirSync(out, { recursive: true });
   for (const file of fs.readdirSync(out)) if (!written.has(file)) fs.rmSync(path.join(out, file));
   for (const [file, text] of written) if (!fs.existsSync(path.join(out, file)) || fs.readFileSync(path.join(out, file), 'utf8') !== text) fs.writeFileSync(path.join(out, file), text);
 }
-console.log(`✔ react: ${[...files.keys()].map((file) => `src/entries/generated/${file}`).join(', ')}; react-showcase: ${[...showcaseFiles.keys()].map((file) => `src/entries/generated/${file}`).join(', ')}`);
+console.log(`✔ react: ${[...files.keys()].map((file) => `src/entries/generated/${file}`).join(', ')}; react-gallery: ${[...galleryFiles.keys()].map((file) => `src/entries/generated/${file}`).join(', ')}`);

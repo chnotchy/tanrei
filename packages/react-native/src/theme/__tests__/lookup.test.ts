@@ -1,7 +1,7 @@
 // Series extensions never throw: a generated accessor of a step
 // ONE system added is total — under a system that lacks the step it returns the value the declaring system gave it,
 // and reports once in development builds.
-import { cupertino } from '@tanrei/react-native-showcase/systems/cupertino';
+import { cupertino } from '@tanrei/react-native-gallery/systems/cupertino';
 import { tanrei } from '../../generated/systems/tanrei';
 import type { TanreiSystem } from '../../generated/vocabulary';
 import { acme, acmeSteps } from '../../components/__tests__/__fixtures__/acme';
