@@ -32,6 +32,7 @@ import { STACKED_DIALOG, STACKED_LAYER, addStackedSurfaces, expectStackedInOrder
 import { CONTROL_HEIGHTS, atControlHeight } from '../../../test/control-height.js';
 import { contrastChecked } from '../../../test/contrast-checked.js';
 import { restyle } from '../../../test/restyle.js';
+import { askForFrame } from '../../../test/frame-asked.js';
 
 const spec = loadSpec('navigation-drawer');
 type P = Page;
@@ -1735,6 +1736,45 @@ test.describe('the collapsed form', () => {
       }, after);
       await motionEnded(page);
       expect(await measure(), `shown ${after} frame(s) after its first update`).toEqual(own);
+    }
+  });
+
+  /** A collapsible modal drawer of eighteen destinations and a group of four after the ninth, its column as tall as the window. */
+  const tallColumn = (value: string, groupOpen: boolean) =>
+    rail(
+      'tall',
+      Array.from({ length: 18 }, (_, i) => [d(`d${i}`, `Destination ${i}`, 'inbox'), ...(i === 8 ? [grp('Archive', ['a0', 'a1', 'a2', 'a3'].map((v) => d(v, `Archived ${v}`, 'label')), { icon: 'archive', open: groupOpen })] : [])]).flat(),
+      { variant: 'modal', open: false, value, expanded: true },
+    );
+  /** The drawer's dialog and its column (the host), and the items' space and the row of the destination `value`, as drawn. */
+  const tallLook = (page: P, value: string) =>
+    drawer(page, 'tall').evaluate((el: HTMLElement, v) => {
+      const box = (e: Element | null | undefined) => {
+        const r = e?.getBoundingClientRect();
+        return r ? { top: Math.round(r.top * 100) / 100, bottom: Math.round(r.bottom * 100) / 100, height: Math.round(r.height * 100) / 100 } : null;
+      };
+      const items = el.shadowRoot!.querySelector<HTMLElement>('.items[part~="content"]')!;
+      const space = items.getBoundingClientRect();
+      const row = [...el.querySelectorAll('tanrei-navigation-drawer-item')].find((item) => item.getAttribute('value') === v)!.shadowRoot!.querySelector('.container');
+      return { dialog: box(el.shadowRoot!.querySelector('dialog')), column: box(el), space: { top: space.top + items.clientTop, bottom: space.top + items.clientTop + items.clientHeight }, row: box(row) };
+    }, value);
+
+  test('NVD-40: the dialog of an open collapsible modal drawer keeps standing over its column while the column changes height — a column as tall as the window, the window made taller and lower — its top and height the column’s', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 480 });
+    await mount(page, [tallColumn('d0', false)], { reducedMotion: true });
+    await restyle(drawer(page, 'tall'), { 'block-size': '100vh' });
+    await setProps(page, 'tall', { open: true });
+    await askForFrame(page);
+    await motionEnded(page);
+    for (const height of [480, 560, 400]) {
+      await page.setViewportSize({ width: 600, height });
+      await askForFrame(page);
+      await expect
+        .poll(async () => {
+          const { dialog, column } = await tallLook(page, 'd0');
+          return { column: column!.height, top: dialog!.top - column!.top, height: dialog!.height - column!.height };
+        }, { message: `the window ${height} high` })
+        .toEqual({ column: height, top: 0, height: 0 });
     }
   });
 
