@@ -949,6 +949,8 @@ test.describe('reordering', () => {
       window.addEventListener('pointermove', (event) => el.hasAttribute('data-pointer-carrying') && carried.push(event.defaultPrevented));
     });
     const carry = async () => {
+      // The items rest where the last order put them (they slide there over the reorder motion, LST-39).
+      await motionEnded(list(page, 'reorderable'));
       const [first, third] = [await bounds(item(page, 'reorderable', 0)), await bounds(item(page, 'reorderable', 2))];
       await dragBy(page, item(page, 'reorderable', 0).locator('.content').first(), 40, third.y - first.y + 4);
       await expect(list(page, 'reorderable')).toHaveAttribute('data-pointer-carrying', '');
