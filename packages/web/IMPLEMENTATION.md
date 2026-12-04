@@ -1775,12 +1775,13 @@ see them, and the arrow's filter is on the placed box (`shadeOn()`). A closed or
 closed one is taken out of the top layer once `exit()` resolves. **Warm tooltips**: the time is kept per window, beside
 the one showing tooltip; it is a wait, kept under reduced motion.
 
-**Triggers.** The gap between the anchor and the tooltip is measured by the document's `pointermove` listener, not
-drawn, so a press there reaches what is under it; the same listener sees the pointer leave when the browser sends no
-`pointerleave`. A touch long-press is the platform's `contextmenu` with `pointerType: 'touch'`, whose menu and callout it
-prevents; iOS Safari fires no `contextmenu` on a long-press, so there it does not open by touch. Escape is consumed
-(`preventDefault` and `stopImmediatePropagation` in the window's capture phase), so an enclosing dialog stays open. The
-delay attributes are milliseconds used as written: the motion dial scales the tokens, not these; `show-delay=""` is not 0.
+**Triggers.** The gap between the anchor and the tooltip is measured from the document's pointer moves
+(`DocumentPointerMoves`), not drawn, so a press there reaches what is under it; they see the pointer leave when the
+browser sends no `pointerleave`. A touch long-press is the platform's `contextmenu` with `pointerType: 'touch'`, whose
+menu and callout it prevents; iOS Safari fires no `contextmenu` on a long-press, so there it does not open by touch.
+Escape is consumed (`preventDefault` and `stopImmediatePropagation` in the window's capture phase), so an enclosing
+dialog stays open. The delay attributes are milliseconds used as written: the motion dial scales the tokens, not these;
+`show-delay=""` is not 0.
 
 **Semantics.** The text is `aria-description` on the anchor's focusable element — the first slotted element that is,
 holds or draws one (a Tanrei component takes it on its host and forwards it) — whether or not the tooltip is open.
@@ -1821,7 +1822,7 @@ acted inside — is the popover's own: `registerOverlay()` (`src/primitives/dism
 picker or a search view opened from inside is not closed with it yet.
 
 **Hover and focus.** The waits are read from the `.timing` probe's `transition-delay` and `transition-duration` as each
-starts. While open by hover or focus, a window `pointermove` listener follows the pointer; the host hears
+starts. While open by hover or focus, the document's pointer moves are followed; the host hears
 `pointerenter`/`pointerleave` from its top-layer surface, and the **gap** between the anchor and the placed box
 (`data-side`) is measured, not drawn. A `click` on the opener while it is open by hover or focus adopts it: no event,
 focus moves in.

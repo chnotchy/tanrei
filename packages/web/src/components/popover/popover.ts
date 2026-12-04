@@ -70,6 +70,7 @@ import { statesFromNextFrame } from '../../primitives/motion.js';
 import { ARRANGEMENTS, ARROW_PROPERTY, CHOICE, PREFIX, styles } from './popover.styles.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { DocumentPointerMoves } from '../../primitives/document-pointer-moves.js';
 
 /**
  * Where the popover prefers to stand (POP-2): a side of the anchor (`top`, `bottom`, `start`, `end`), alone to centre it
@@ -440,8 +441,8 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   private hideTimer: ReturnType<typeof setTimeout> | undefined;
   /** The anchor and the opener whose press, pointer and focus it hears. */
   private heard: HTMLElement[] = [];
-  /** POP-48: the window's pointer-move listener is there. */
-  private tracking = false;
+  /** POP-48: the document's pointer moves, followed while the pointer is the popover's or it is open by hover or focus. */
+  private readonly moves = new DocumentPointerMoves(this, (event) => this.onPointerMove(event));
 
   private get surface(): HTMLElement | null {
     return this.renderRoot?.querySelector<HTMLElement>('.surface') ?? null;
@@ -789,12 +790,13 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   private readonly onPointerLeave = (event: PointerEvent) => this.point(event, event.relatedTarget);
   private readonly onPointerMove = (event: PointerEvent) => this.point(event, event.composedPath()[0] ?? null);
 
-  /** POP-48: the window's pointer moves are heard while the pointer is the popover's or it is open by hover or focus. */
+  /**
+   * POP-48: the document's pointer moves are heard while the pointer is the popover's or it is open by hover or focus —
+   * by the one listener `DocumentPointerMoves` keeps, never one added and taken off from one hover to the next (WebKit
+   * on Linux restyles the whole document for that).
+   */
   private track(on: boolean) {
-    if (on === this.tracking) return;
-    this.tracking = on;
-    if (on) document.addEventListener('pointermove', this.onPointerMove, true);
-    else document.removeEventListener('pointermove', this.onPointerMove, true);
+    this.moves.follow(on);
   }
 
   /** POP-22, POP-50: focus the popover gives back to its opener is no new focus, and opens nothing. */
