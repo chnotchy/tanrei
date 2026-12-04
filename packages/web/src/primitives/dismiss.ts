@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { deepActive } from './modal.js';
-import { focusedByAnchorPress, watchPress } from './overlay-focus.js';
+import { focusedByAnchorPress, pressGoingOn, watchPress } from './overlay-focus.js';
 
 // How an operated overlay that is not modal is dismissed — a popover (POP-21 to POP-24), and every
 // surface that opens beside a control and cites its rules: Escape, a press outside, and focus leaving. Two halves:
@@ -136,13 +136,14 @@ export class DismissController implements ReactiveController {
   /** Whether the person's last press or key was inside the surface: a modal overlay that opens next is its own. */
   private actedInside = false;
   /**
-   * The act that last asked, and the event it asked with: the next request waits until that act is over. A press is
-   * over only at the next press or key (a touch moves focus after it is lifted, which is still that press); Escape, or
-   * focus arriving outside, is over once its event has been dispatched — what the host and the product do while it is
-   * (focus they move, a request they decline) is part of it. Never a timer: the browser may run a timer after later
-   * tasks, and a later act — focus the product or assistive technology moves — would then ask nothing.
+   * The act that last asked, the event it asked with and, for a press, that press (`pressGoingOn()`): the next request
+   * waits until that act is over. A press is over once it has been handled (`watchPress()`: a touch moves focus after
+   * it is lifted, as its click is dispatched, which is still that press), and at the latest at the next press or key;
+   * Escape, or focus arriving outside, is over once its event has been dispatched — what the host and the product do
+   * while it is (focus they move, a request they decline) is part of it. A later act — focus the product or assistive
+   * technology moves once the press is over — asks again.
    */
-  private asked: { reason: DismissReason; event: Event } | null = null;
+  private asked: { reason: DismissReason; event: Event; press: object | null } | null = null;
 
   constructor(
     private readonly host: Host,
@@ -213,7 +214,7 @@ export class DismissController implements ReactiveController {
   ask(reason: DismissReason, event: Event) {
     if (!this.active || this.asking()) return;
     // The host may decline (a product that keeps the surface open): the next act asks again.
-    this.asked = { reason, event };
+    this.asked = { reason, event, press: reason === 'outside' ? pressGoingOn() : null };
     this.options.request(reason, event);
   }
 
@@ -221,7 +222,7 @@ export class DismissController implements ReactiveController {
   private asking(): boolean {
     const asked = this.asked;
     if (!asked) return false;
-    return asked.reason === 'outside' || asked.event.eventPhase !== Event.NONE;
+    return asked.event.eventPhase !== Event.NONE || (asked.press !== null && asked.press === pressGoingOn());
   }
 
   /**
