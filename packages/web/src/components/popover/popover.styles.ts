@@ -7,6 +7,7 @@ import {
   closeHeights,
   compactProbeStyles,
   cornerRadius,
+  directionProbeStyles,
   dividerVisibilityHost,
   focusRing,
   focusRingBox,
@@ -94,6 +95,16 @@ export const styles = css`
     inline-size: var(--_anchored-anchor-inline, auto);
     min-inline-size: min(${t('container-min-width')}, ${unsafeCSS(MAX_INLINE)});
     max-inline-size: ${unsafeCSS(MAX_INLINE)};
+  }
+  /* POP-7, POP-15: the container's width, which the script watches (popover.ts, TanreiPopover.sizes): the last of its
+     children, as wide as it and of no height, so that turning the actions to a column or back — which changes the
+     container's height — changes nothing of it. Nothing is drawn. */
+  .container > .width {
+    display: block;
+    flex: none;
+    block-size: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
   /* POP-19: the container takes focus when the popover opens; its indicator shows only for the keyboard. */
   ${focusRing((focus) => `.container${focus}`)}
@@ -315,6 +326,9 @@ export const styles = css`
   /* POP-10: the arrow — a triangle on the container's edge that faces the anchor, in the container's color, its tip
      where the placement says. The elevation is drawn round the container and the arrow as one shape. */
   ${arrowStyles({ surface: '.surface', box: '.container', width: T('arrow-width'), height: T('arrow-height'), fill: T('container-color'), elevation: T('container-elevation') })}
+
+  /* POP-2: a box whose width changes with the direction, which the placement watches (src/primitives/direction.ts). */
+  ${directionProbeStyles}
 
   /* POP-39: the resolved compact.window-width, which the script matches the window against. */
   ${compactProbeStyles('.probe', `${PREFIX}-compact-window-width`)}
