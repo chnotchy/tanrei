@@ -470,10 +470,11 @@ function expectToolbar(config: PageConfig, action: Action, done: Done, before: T
       // TBR-10: Tab from before the toolbar lands on its one stop. Focus moved out of an open menu closes it (MNU-5).
       return { ...quiet, focus: before.shown ? toolbarStopsAtZero(before)[0] ?? null : '#other', menuOpen: false };
     case 'tab': {
-      // MNU-5: Tab or Shift+Tab in the menu closes it and moves on from its anchor, the overflow button: forward past the
-      // toolbar; backward to what stands before its Tab stop, which is the overflow button only while it is the stop.
-      if (inMenu) return { ...quiet, focus: action.back ? (before.overflow.tabindex === '0' ? '#before' : null) : '#other', menuOpen: false };
-      // Shift+Tab from a focused item that is not the stop (WebKit's overflow button: see `focusMakesStop`) reaches the stop.
+      // MNU-5: Tab or Shift+Tab in the menu closes it and moves on from its anchor, the overflow button, which focus given
+      // back makes the Tab stop (TBR-24): forward past the toolbar, backward to what stands before it.
+      if (inMenu) return { ...quiet, focus: action.back ? '#before' : '#other', menuOpen: false };
+      // TBR-10: Shift+Tab from the stop goes on before the toolbar; from a focused item that is not the stop (one disabled
+      // while it had focus), where it goes is not checked.
       if (inToolbar) return { ...quiet, focus: action.back ? (toolbarStopsAtZero(before)[0] === before.focus ? '#before' : null) : '#other' };
       if (before.focus === '#before' && !action.back) return { ...quiet, focus: before.shown ? toolbarStopsAtZero(before)[0] ?? null : '#other' };
       if (before.focus === '#other' && action.back) return { ...quiet, focus: before.shown ? toolbarStopsAtZero(before)[0] ?? null : '#before' };
@@ -607,10 +608,9 @@ function toolbarProblems(config: PageConfig, seen: ToolbarSeen, model: ToolbarMo
 }
 
 /** Brings the toolbar's model up to what the step did: the stop focus reached, or where TBR-21 and TBR-10 move it. */
-function updateToolbarStop(seen: ToolbarSeen, model: ToolbarModel, focusMakesStop = true) {
+function updateToolbarStop(seen: ToolbarSeen, model: ToolbarModel) {
   if (!seen.shown) return;
-  if (!focusMakesStop) model.stop = null;
-  else if (seen.focus.startsWith('item:') || seen.focus === 'overflow') {
+  if (seen.focus.startsWith('item:') || seen.focus === 'overflow') {
     model.stop = seen.focus;
     return;
   }
@@ -849,18 +849,6 @@ const centre = (page: Page, selector: string, index: number) =>
     [selector, index] as const,
   );
 
-/**
- * Left out: in Firefox the tabs' strip, while it scrolls, is a Tab stop of its own before the tabs (Firefox makes a
- * scroll container focusable by the keyboard), where TAB-12 has the row be one Tab stop, the selected tab. Shortest
- * sequence: seven tabs in a row 200 px wide, focus on the button before it, Tab — focus is on the shadow root's
- * `.scroller`, and a second Tab reaches the selected tab. Tab is pressed once more where it landed there, so that the
- * steps after it go on from the tab.
- */
-async function pastScroller(page: Page, back: boolean) {
-  const onScroller = () => page.evaluate(() => document.activeElement?.localName === 'tanrei-tabs' && !!document.activeElement.shadowRoot?.activeElement?.classList.contains('scroller'));
-  if (page.context().browser()?.browserType().name() === 'firefox' && (await onScroller())) await tab(page, { back });
-}
-
 /** Does what the action says, and returns what it acted on — or false where there was nothing to do it on. */
 async function act(page: Page, config: PageConfig, action: Action, seenToolbar: ToolbarSeen | null, seenTabs: TabsSeen | null): Promise<Done | false> {
   const host = page.locator('#s');
@@ -878,11 +866,9 @@ async function act(page: Page, config: PageConfig, action: Action, seenToolbar: 
       await page.locator('#before').evaluate((el) => (el as HTMLElement).focus());
       await askForFrame(page);
       await tab(page);
-      await pastScroller(page, false);
       return {};
     case 'tab':
       await tab(page, { back: action.back });
-      await pastScroller(page, action.back);
       return {};
     case 'focus-elsewhere':
       await page.locator('#other').evaluate((el) => (el as HTMLElement).focus());
@@ -1127,15 +1113,10 @@ for (const run of sequences()) {
       if (action.kind === 'size') toolbarModel.size = action.size;
       // A press on the overflow button gives it focus, and so the stop, where the engine focuses a button on a click.
       if (action.kind === 'overflow') toolbarModel.stop = null;
+      // MNU-5, TBR-24: Tab or Shift+Tab in the menu gives focus back to the overflow button before it moves on, and so
+      // makes it the stop.
+      if (action.kind === 'tab' && beforeToolbar?.menu.open && (beforeToolbar.focus.startsWith('row:') || beforeToolbar.focus === 'menu')) toolbarModel.stop = 'overflow';
       await settle(page);
-      // Left out: in WebKit, focus given back to the overflow button as its menu closes (MNU-1) does not make it the Tab
-      // stop, which stays on the item it was on before the menu opened — where TBR-10 makes the stop the item that had
-      // focus last, and TBR-24 keeps a menu's anchor the stop. Shortest sequence: the eleven items 200 px wide, the
-      // overflow button pressed (WebKit gives it no focus), Escape — focus is on the overflow button and tabindex 0 on
-      // Undo, so Shift+Tab goes to Undo and the toolbar is two stops. The stop is not checked after a step that starts in
-      // the menu there, nor while focus stays on that overflow button that is not the stop.
-      const leftOnOverflow = !!beforeToolbar && beforeToolbar.focus === 'overflow' && toolbarStopsAtZero(beforeToolbar)[0] !== 'overflow';
-      const focusMakesStop = !(browserName === 'webkit' && !!beforeToolbar && (beforeToolbar.focus.startsWith('row:') || beforeToolbar.focus === 'menu' || leftOnOverflow));
       const want: ToolbarWant | TabsWant = toolbar ? expectToolbar(config, action, did, beforeToolbar!, toolbarModel, null, browserName) : expectTabs(config, action, did, beforeTabs!, tabsModel);
       const heardNow = async () => (await log(page)).slice(heardSoFar);
       const adopt = 'adopt' in want ? want.adopt : undefined;
@@ -1179,7 +1160,7 @@ for (const run of sequences()) {
               focusNow = after.focus;
               const tw = expectToolbar(config, action, did, beforeToolbar!, toolbarModel, after, browserName);
               const model: ToolbarModel = { ...toolbarModel, selected: tw.selected };
-              updateToolbarStop(after, model, focusMakesStop);
+              updateToolbarStop(after, model);
               found = toolbarProblems(config, after, model, tw.menuOpen);
               if (!focusOk(tw.focus, after.focus, before.focus)) found.push(`focus is on ${after.focus}, expected ${JSON.stringify(tw.focus)} (from ${before.focus})`);
               return found;
@@ -1198,7 +1179,7 @@ for (const run of sequences()) {
       if (toolbar) {
         const after = await observeToolbar(page);
         toolbarModel.selected = (want as ToolbarWant).selected;
-        updateToolbarStop(after, toolbarModel, focusMakesStop);
+        updateToolbarStop(after, toolbarModel);
       } else {
         const tw = want as TabsWant;
         Object.assign(tabsModel, { value: tw.value, choice: tw.choice, inView: tw.inView });
