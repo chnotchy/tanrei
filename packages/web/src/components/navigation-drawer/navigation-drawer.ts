@@ -164,6 +164,8 @@ const TOUCH_SLOP = 8;
 const FLING_VELOCITY = 0.5;
 /** Groups nested deeper than this are reported (NVD-48). */
 const DEEPEST = 3;
+/** The keys a browser scrolls a vertical list by: `keepWhole` yields to the reader at them. */
+const SCROLLING_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 /**
  * NVD-40: what a collapsible modal drawer's dialog moves between its column and its full width besides its place — its
  * width, container color, elevation and corners (the styles' `dialog.drawer.widening`), by the names the engines give
@@ -2236,6 +2238,8 @@ export class TanreiNavigationDrawer extends TanreiElement {
    */
   private readonly unfolding = new ResizeWatch(() => this.keptWhole?.());
   private keptWhole: (() => void) | null = null;
+  /** The listeners for the reader's own scroll inputs on the items while the row is kept whole (`keepWhole`). */
+  private readerInputs: AbortController | null = null;
 
   /** @internal NVD-62: the drawer's first frame is not drawn yet: its groups read it (a group opened for the selection stays open until then, NVD-58). */
   get arriving(): boolean {
@@ -3450,8 +3454,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
     // to be measured.
     this.itemsSizes.stop();
     this.columnSizes.stop();
-    this.unfolding.stop();
-    this.keptWhole = null;
+    this.stopKeepingWhole();
     cancelPhaseRead(this.resizeRead);
     cancelPhaseRead(this.sizesRead);
     cancelPhaseRead(this.mainActionRead);
@@ -4126,25 +4129,45 @@ export class TanreiNavigationDrawer extends TanreiElement {
    * items over its change of form, and the rows after them move down as they do. Each change of a group's size shows
    * the row whole again, by the least distance, for as long as it has focus and the drawer is shown; once every group
    * has settled the watch ends. Where nothing unfolds, nothing moves.
+   *
+   * The reader comes first: as soon as they scroll the items themselves — a wheel, a touch that moves, a key that
+   * scrolls — the watch ends, and the items stay where they took them. Their own inputs are what is listened to, not
+   * the scroll event, which the watch's own corrections fire too.
    */
   private keepWhole(cell: DrawerCell) {
-    this.unfolding.stop();
+    this.stopKeepingWhole();
     const groups = this.groups.filter((group) => group.open);
-    if (!groups.length) {
-      this.keptWhole = null;
-      return;
-    }
+    if (!groups.length) return;
     const keep = () => {
       if (this.keptWhole === keep && this.shown && this.focusedCell() === cell) this.showWhole(cell);
     };
     this.keptWhole = keep;
     for (const group of groups) this.unfolding.watch(group, { box: 'border-box' });
+    const scroller = this.scroller;
+    if (scroller) {
+      const inputs = (this.readerInputs = new AbortController());
+      const yieldToReader = () => {
+        if (this.keptWhole === keep) this.stopKeepingWhole();
+      };
+      const options: AddEventListenerOptions = { signal: inputs.signal, passive: true };
+      // A wheel with Control held zooms the page (a pinch on a trackpad arrives so too): it scrolls nothing.
+      scroller.addEventListener('wheel', (event) => event.ctrlKey || yieldToReader(), options);
+      scroller.addEventListener('touchmove', yieldToReader, options);
+      scroller.addEventListener('keydown', (event) => SCROLLING_KEYS.has(event.key) && yieldToReader(), options);
+    }
     void Promise.all(groups.map((group) => group.settled())).then(() => {
       if (this.keptWhole !== keep) return;
       keep();
-      this.keptWhole = null;
-      this.unfolding.stop();
+      this.stopKeepingWhole();
     });
+  }
+
+  /** Ends `keepWhole`'s watch and stops listening for the reader's scroll inputs. */
+  private stopKeepingWhole() {
+    this.keptWhole = null;
+    this.unfolding.stop();
+    this.readerInputs?.abort();
+    this.readerInputs = null;
   }
 
   /**
