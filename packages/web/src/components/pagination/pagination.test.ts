@@ -1024,6 +1024,28 @@ test.describe('states', () => {
     expect((await target(first)).width).toBeCloseTo(firstBox.width + gap / 2 + Math.max(0, (touch - firstBox.width) / 2), 1);
   });
 
+  test('PGN-12, PGN-20: the fixtures drawn at a control height of 32 — medium items 32 high and a one-digit number 32 wide, small items 24 (the small step) and at least as wide, whose hit areas reach the 32 target, each number and arrow whole inside its item', async ({ page }) => {
+    await mountFixtures(page, spec, { icons: true, fixtures: [fixture('default-control-height-32'), fixture('small-control-height-32')] });
+    // The spec's verify: at a control height of 32 a medium item is 32 high and a small one 24, reaching the 32 target.
+    // A small item's width is not held to 24: a number and the padding on each side may be wider than that square.
+    const target = (locator: Locator) => locator.evaluate((el) => Number.parseFloat(getComputedStyle(el, '::before').height));
+    for (const [id, height, n] of [['default-control-height-32', 32, 2], ['small-control-height-32', 24, 5]] as const) {
+      const one = await bounds(pageItem(page, id, n));
+      expect(one.height, id).toBeCloseTo(height, 1);
+      if (height === 32) expect(one.width, id).toBeCloseTo(height, 1);
+      else expect(one.width, id).toBeGreaterThanOrEqual(height - 0.05);
+      expect(await target(pageItem(page, id, n)), `${id}: the hit area`).toBeCloseTo(32, 1);
+      for (const each of await items(page, id).all()) {
+        const [b, inner] = [await bounds(each), await bounds(each.locator('.label, .glyph').first())];
+        expect(b.height, id).toBeCloseTo(height, 1);
+        expect(inner.y, `${id}: its number or arrow inside the item`).toBeGreaterThanOrEqual(b.y - 0.5);
+        expect(inner.y + inner.height, id).toBeLessThanOrEqual(b.y + b.height + 0.5);
+        expect(inner.x, id).toBeGreaterThanOrEqual(b.x - 0.5);
+        expect(inner.x + inner.width, id).toBeLessThanOrEqual(b.x + b.width + 0.5);
+      }
+    }
+  });
+
   test('PGN-21: forced colors draw the numbers and arrows in the text or link color, the current page in the highlight colors, a disabled control in the disabled text color', async ({ page }) => {
     await mountFixtures(page, spec, { icons: true, fixtures: [fixture('default'), fixture('links-first'), fixture('compact')] });
     await page.emulateMedia({ forcedColors: 'active' });
