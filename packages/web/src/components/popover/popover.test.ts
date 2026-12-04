@@ -1850,6 +1850,43 @@ test.describe('dismissal', () => {
     expect(await isShown(page)).toBe(true);
   });
 
+  test('POP-21: a declined close for a press outside is over once that press has been handled — focus a script moves outside afterwards, with no press or key in between, asks to close with the reason focus-out, after a mouse press and after a touch alike; a press outside that also moves focus outside still asks once', async ({ page, browser }) => {
+    // A touch device, as Playwright emulates one in every engine: a tap is a press whose pointerType is touch.
+    const touch = await browser.newContext({ hasTouch: true });
+    const tapped = await touch.newPage();
+    for (const [at, how] of [
+      [tapped, 'tap'],
+      [page, 'click'],
+    ] as const) {
+      const press = (x: number, y: number) => (how === 'tap' ? at.touchscreen.tap(x, y) : at.mouse.click(x, y));
+      const focus = (selector: string) => at.locator(selector).evaluate((el) => (el as HTMLElement).focus());
+      // The product declines every close (`data-keep`).
+      await mount(at, `<div style="padding: 80px 200px"><button id="a" type="button">Storage</button> <button id="other" type="button">Other</button> <input id="field" aria-label="Field" /></div><${TAG} id="p" anchor="a" headline="Rename" data-keep><input id="one" aria-label="One" /></${TAG}>`);
+      await open(at);
+      // A press outside on nothing focusable asks, and is declined.
+      await focus('#one');
+      await press(550, 450);
+      await expect.poll(() => log(at), how).toEqual(['p:outside']);
+      await settle(at);
+      expect(await isShown(at), how).toBe(true);
+      // The press is over: focus the product moves outside now is not that press's.
+      await focus('#other');
+      await expect.poll(() => log(at), how).toEqual(['p:outside', 'p:focus-out']);
+      expect(await isShown(at), how).toBe(true);
+      // A press on a field outside, which that press focuses (a touch after it is lifted): one act, one request; then
+      // focus the product moves, once the press is over, asks again.
+      await clearLog(at);
+      await focus('#one');
+      await at.locator('#field')[how]();
+      await expect.poll(() => active(at), how).toBe('#field');
+      await settle(at);
+      expect(await log(at), how).toEqual(['p:outside']);
+      await focus('#other');
+      await expect.poll(() => log(at), how).toEqual(['p:outside', 'p:focus-out']);
+    }
+    await touch.close();
+  });
+
   test('POP-23: Escape closes the popover alone and goes no further — a dialog it stands in stays open — unless an overlay opened from inside it or an element inside it took the key; with several overlays open it closes only the topmost', async ({ page }) => {
     await mount(
       page,
