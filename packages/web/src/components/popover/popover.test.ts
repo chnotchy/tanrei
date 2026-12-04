@@ -5,6 +5,9 @@
 // `open` set from `toggle` (the opener's press, by default), and to false from `close`.
 // POP-44: the product's ARIA on the host is tested with every other control's, in every engine, in
 // src/primitives/delegated-aria.test.ts.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { coveredText } from '../../../test/covered-text.js';
 import { type Locator, type Page, expect, test } from '@playwright/test';
@@ -2987,5 +2990,109 @@ test.describe('accessibility: what is drawn over the content', () => {
     expect(checked.violations, 'the faint text is reported').toEqual(['faint']);
     expect(checked.passes, 'the popover\'s own colors pass').toEqual(expect.arrayContaining(['normal']));
     expect(checked.incomplete, 'nothing is left unchecked').toEqual([]);
+  });
+});
+
+/**
+ * POP-7, POP-15: a change that only the actions see — a face of their labels arriving — is laid out in the frame that
+ * draws the labels so: whether the actions are a row or a column is drawn with those labels, never a frame after them.
+ * The popover stands in a box of fixed size, as in src/resize-loop.test.ts, its content holding the container at its
+ * greatest width, so that nothing but the actions changes size; the frames in which anything it draws changes size or
+ * place are counted, each read in a task after the frame that drew it. (A token written on the document's root is
+ * src/resize-loop.test.ts's.)
+ */
+test.describe('a change of the actions alone, laid out in the frame that draws it', () => {
+  interface Seen {
+    errors: string[];
+    changed: number;
+    last: string;
+    element: HTMLElement;
+  }
+  /** In the page: a holder of fixed size, the popover open beside an anchor in it, and the counter of the frames that change it. */
+  const setUp = ({ content, actions }: { content: string; actions: string }) => {
+    const errors: string[] = [];
+    window.addEventListener('error', (event) => {
+      if (/ResizeObserver/.test(event.message)) errors.push(event.message);
+    });
+    const holder = document.createElement('div');
+    holder.style.cssText = 'position: fixed; inset-block-start: 0; inset-inline-start: 0; inline-size: 480px; block-size: 120px; display: flex; flex-direction: column';
+    // An anchor that reads no Button token: only the actions change.
+    holder.innerHTML = '<button id="probe-anchor">Storage</button>';
+    const element = document.createElement('tanrei-popover');
+    Object.assign(element, { open: true, headline: 'Storage', anchor: 'probe-anchor' });
+    element.innerHTML = `<p>${content}</p>${actions}`;
+    holder.append(element);
+    document.body.append(holder);
+    const seen: Seen = { errors, changed: 0, last: '', element };
+    // Every box the popover draws: the host and what its shadow root, and each shadow root in it, holds.
+    const signature = () => {
+      const boxes: Element[] = [element];
+      const add = (from: Element | ShadowRoot) => {
+        for (const box of from.querySelectorAll('*')) {
+          boxes.push(box);
+          if (box.shadowRoot) add(box.shadowRoot);
+        }
+      };
+      add(element);
+      if (element.shadowRoot) add(element.shadowRoot);
+      return boxes
+        .map((box) => {
+          const { x, y, width, height } = box.getBoundingClientRect();
+          return [x, y, width, height].map((n) => Math.round(n * 10)).join(',');
+        })
+        .join(';');
+    };
+    // Read in a task after each frame: what that frame drew.
+    const sample = () => {
+      const now = signature();
+      if (now !== seen.last) seen.changed++;
+      seen.last = now;
+      requestAnimationFrame(() => setTimeout(sample));
+    };
+    requestAnimationFrame(() => setTimeout(sample));
+    (window as unknown as { seen: Seen }).seen = seen;
+  };
+  /** In the page, after eight frames: whether the actions are a column, the container's width, and the frames that changed what the popover draws since the last call. */
+  const settled = async () => {
+    const seen = (window as unknown as { seen: Seen }).seen;
+    for (let i = 0; i < 8; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    const root = seen.element.shadowRoot!;
+    const frames = seen.changed;
+    seen.changed = 0;
+    return { stacked: root.querySelector('.actions')!.classList.contains('stacked'), width: Math.round(root.querySelector('.container')!.getBoundingClientRect().width), frames };
+  };
+  const loopErrors = (page: P) => page.evaluate(() => (window as unknown as { seen: Seen }).seen.errors);
+  const CONTENT = 'Your photos were moved to the shared album, and everyone in the family can now see and comment on them.';
+
+  test('POP-7, POP-15: a face that arrives for the actions’ labels is drawn with the actions turned to a column in the frame it changes the labels — the container as wide as before', async ({ page }) => {
+    // The late face: the page's text face, drawn half as large again, its file held back until the test lets it go.
+    // Until then the labels are drawn in the face after it (`font-display: swap`).
+    const LATE = 'Tanrei Late';
+    const url = 'http://popover-faces.test/late.woff2';
+    const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../node_modules/@fontsource-variable/inter/files');
+    const file = fs.readdirSync(dir).find((name) => name.includes('latin-wght-normal') && name.endsWith('.woff2'))!;
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    let asked!: () => void;
+    const askedFor = new Promise<void>((done) => (asked = done));
+    await page.route(url, async (route) => {
+      asked();
+      await held;
+      await route.fulfill({ contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(dir, file)) });
+    });
+    const lead = `<style>@font-face { font-family: "${LATE}"; src: url(${url}) format("woff2"); size-adjust: 150%; font-display: swap; }</style>`;
+    await mountFixtures(page, spec, { fixtures: [], reducedMotion: true, lead });
+    await page.evaluate(setUp, { content: CONTENT, actions: '<tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>' });
+    const family = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tanrei-sys-typescale-label-font-family').trim());
+    await rootTokens(page, { '--tanrei-comp-button-label-typescale-medium-font-family': `"${LATE}", ${family}` });
+    // Its file asked for (WebKit says the face is in error while it is drawn in the face after it, past the face's
+    // block period: its status says nothing of the load).
+    await askedFor;
+    const before = await page.evaluate(settled);
+    expect(before, 'a row in the face after it').toMatchObject({ stacked: false });
+    release();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(settled), 'the labels in the face that arrived, the actions a column, drawn whole in one frame').toEqual({ stacked: true, width: before.width, frames: 1 });
+    expect(await loopErrors(page)).toEqual([]);
   });
 });
