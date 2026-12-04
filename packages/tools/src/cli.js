@@ -2,12 +2,12 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { GENERATED_MANIFEST, checkParity, generatedFilesOnDisk, layerProblems, validateAvailability, validatePackages, validateSpecs } from './checks.js';
+import { GENERATED_MANIFEST, generatedFilesOnDisk, layerProblems, parityFindings, validateAvailability, validatePackages, validateSpecs } from './checks.js';
 import { CONFIG, PLATFORMS, REPO_ROOT, STAGED } from './conventions.js';
 import { lowerBudget, proseBudgetProblems } from './prose-budget.js';
 import { GENERATORS, regenerate } from './drift.js';
 import { citationFiles, writeCitation } from './citation.js';
-import { addedBaselineProblems } from './baselines.js';
+import { addedBaselineProblems, baselinesMayWait, newOnBranch, toRecordLines } from './baselines.js';
 import { checkCompatCode, checkRenamesRetired, checkRetiredTerms, checkWorkMarkers } from './scans.js';
 import { syntaxProblems, targetEdition } from './syntax.js';
 import { buildStatus, levelLine, listingLine, statusFiles, writeStatus } from './status.js';
@@ -23,6 +23,25 @@ function report(title, problems) {
   }
   console.error(`✖ ${title}: ${problems.length} problem(s)\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   return false;
+}
+
+/**
+ * Spec ↔ implementation parity. Under a local git hook (`baselinesMayWait`) a fixture new on the branch may still lack
+ * its baseline: it is listed as one to record, with the command, and does not fail the hook. CI fails on it.
+ */
+function parityReport() {
+  const wait = baselinesMayWait();
+  const { problems, toRecord } = parityFindings(wait ? { isNew: newOnBranch() } : {});
+  if (toRecord.length) {
+    let branch = '<branch>';
+    try {
+      branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+    } catch {
+      // Not a git checkout: the placeholder stays.
+    }
+    console.warn(toRecordLines(toRecord, branch).join('\n'));
+  }
+  return report('spec ↔ implementation parity', problems);
 }
 
 function validate() {
@@ -71,7 +90,7 @@ function status() {
  */
 function drift() {
   const checkOnly = process.argv.slice(3).includes('--check') || process.env.TANREI_CHECK_ONLY === '1';
-  let ok = report('spec ↔ implementation parity', checkParity());
+  let ok = parityReport();
   // The pack is generated from the list of keys, so a key a spec adds without its English word fails here too.
   ok = report('the English word pack has a word for every key', wordPackProblems()) && ok;
 
@@ -163,7 +182,7 @@ function parts() {
   return ok;
 }
 
-const parity = () => report('spec ↔ implementation parity', checkParity());
+const parity = parityReport;
 /**
  * The web package's `dist/**\/*.js` parses as the ECMAScript edition its tsconfig targets (syntax.js). The package's
  * build runs it last, so `pnpm build`, `pnpm check` and every CI job that builds the package run it.

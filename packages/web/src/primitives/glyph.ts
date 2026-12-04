@@ -421,16 +421,18 @@ export class GlyphDrawnController implements ReactiveController {
    * from the widths last reported — a box the observer has not reported yet is not drawn until it does.
    */
   hostUpdated() {
+    const glyphs = [...this.glyphs()];
+    this.letGoOfUndrawn(glyphs);
     if (this.options.slotted) {
       if (!this.connected) return;
-      if (observer) for (const glyph of this.glyphs()) if (this.slottedIn(glyph).some(isNamed)) this.watch(glyph, probeOf(glyph));
+      if (observer) for (const glyph of glyphs) if (this.slottedIn(glyph).some(isNamed)) this.watch(glyph, probeOf(glyph));
       mark(this.decided());
       this.marksWritten();
       return;
     }
     const watching = !!observer && this.connected;
     let decide = !watching || !this.options.firstInFrame;
-    for (const glyph of this.glyphs()) {
+    for (const glyph of glyphs) {
       const ink = glyph.firstElementChild;
       if (ink && watching && !this.observed.has(ink)) {
         this.watch(glyph, ink);
@@ -492,6 +494,32 @@ export class GlyphDrawnController implements ReactiveController {
     }
     if (readings.length) faces.measured();
     return readings;
+  }
+
+  /**
+   * The observer lets go of what the host's render took away: a glyph box no longer drawn, its ink, its probe. Watched
+   * still, each would be reported once more at no size, at its depth in the tree it was taken out with — shallower than
+   * the boxes around the place it left — and a render made in a resize observer's report (a snackbar's expand button taken away as it
+   * widens) would leave that report undelivered: the browser raises "ResizeObserver loop completed with undelivered
+   * notifications".
+   */
+  private letGoOfUndrawn(glyphs: readonly HTMLElement[]) {
+    if (!this.observed.size) return;
+    const drawn = new Set<Element>();
+    for (const glyph of glyphs) {
+      drawn.add(glyph);
+      if (glyph.firstElementChild) drawn.add(glyph.firstElementChild);
+      const probe = this.options.slotted ? glyph.querySelector(`:scope > [${PROBE}]`)?.firstElementChild : null;
+      if (probe) drawn.add(probe);
+    }
+    for (const element of this.observed) {
+      if (drawn.has(element)) continue;
+      observer?.unobserve(element);
+      this.observed.delete(element);
+      owners.delete(element);
+      readUnder.delete(element);
+      sizes.delete(element);
+    }
   }
 
   /** With `slotted`: gives the observer what it does not have yet of these elements. */

@@ -1111,6 +1111,35 @@ test.describe('behavior', () => {
       near(after.height, before[id].height, `${id}: the same block, its glyph drawn in the box it kept`, 1);
     }
   });
+
+  test('EMP-6, EMP-11: under the cloak, a Button action whose label is longer than its line is held at that line’s width and at the lines its label wraps to, as it is drawn once both are defined — in a narrow column and in a wide one', async ({
+    page,
+  }) => {
+    const markup = (id: string, width: string, size = '') =>
+      `<div class="stage" id="${id}" style="inline-size: ${width}"><tanrei-empty-state headline="No results">Check the spelling.<tanrei-button slot="actions" variant="outlined"${size}>Clear the search</tanrei-button><tanrei-button slot="actions" variant="text"${size}>Open the list of contents of the documentation</tanrei-button></tanrei-empty-state></div>`;
+    await page.setContent(`<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${dist('tokens.css')}</style><style>${dist('empty-state.css')}</style><style>${dist('cloak.css')}</style>
+      <style>body { margin: 0 } .stage { box-sizing: border-box; padding: 16px; }</style></head><body>
+      ${markup('narrow', '14rem')}${markup('narrow-small', '14rem', ' size="small"')}${markup('narrow-large', '14rem', ' size="large"')}${markup('wide', '40rem')}</body></html>`);
+    expect(await page.evaluate((tag) => !!customElements.get(tag), TAG)).toBe(false);
+    const measure = (): Promise<Record<string, number>> =>
+      page.evaluate(() =>
+        Object.fromEntries(
+          [...document.querySelectorAll('.stage')].flatMap((stage) => [
+            [stage.id, stage.getBoundingClientRect().height],
+            ...[...stage.querySelectorAll('tanrei-button')].map((button, i) => [`${stage.id} action ${i + 1}`, button.getBoundingClientRect().height]),
+          ]),
+        ),
+      );
+    const before = await measure();
+    // The long label wraps in the narrow column (more than one line of the Button's height), and not in the wide one.
+    expect(before['narrow action 2']).toBeGreaterThan(before['narrow action 1']);
+    expect(before['wide action 2']).toBe(before['wide action 1']);
+    await page.addScriptTag({ content: dist('tanrei.bundle.js'), type: 'module' });
+    await page.waitForFunction(() => !!customElements.get('tanrei-empty-state') && !!customElements.get('tanrei-button'));
+    await frames(page);
+    const after = await measure();
+    for (const [key, height] of Object.entries(before)) near(after[key], height, `${key}: as high held as drawn`, 0.5);
+  });
 });
 
 test.describe('accessibility', () => {
