@@ -6,8 +6,9 @@
 // what the specs say holds whatever came before:
 //
 //   one stop     the row is one Tab stop: exactly one item at tabindex 0, enabled and drawn — the toolbar's item focused
-//                last, or the overflow button once that item is hidden, or the first enabled item (TBR-10, TBR-21); the
-//                tabs' selected tab (TAB-12, TAB-2); Tab from before the row lands on it
+//                last, or the overflow button once that item is hidden, or the first enabled item, and once the stop has
+//                moved off an item that left, where it moved, though the item returns (TBR-10, TBR-21); the tabs'
+//                selected tab (TAB-12, TAB-2); Tab from before the row lands on it
 //   focus        focus is where the step puts it — the next or previous enabled item by the arrow keys, wrapping, Home
 //                and End to the ends, mirrored in right-to-left, the orthogonal arrows of a column or a row (TBR-10,
 //                TBR-7, TAB-12, TAB-42, TAB-54, TAB-21) — and, inside the row, never on an item that is hidden, disabled
@@ -607,7 +608,7 @@ function toolbarProblems(config: PageConfig, seen: ToolbarSeen, model: ToolbarMo
   return found;
 }
 
-/** Brings the toolbar's model up to what the step did: the stop focus reached, or where TBR-21 and TBR-10 move it. */
+/** Brings the toolbar's model up to what the step did: the stop focus reached, or where TBR-21 and TBR-10 move it and keep it. */
 function updateToolbarStop(seen: ToolbarSeen, model: ToolbarModel) {
   if (!seen.shown) return;
   if (seen.focus.startsWith('item:') || seen.focus === 'overflow') {
@@ -620,8 +621,8 @@ function updateToolbarStop(seen: ToolbarSeen, model: ToolbarModel) {
     if (!it.drawn && seen.overflow.drawn) model.stop = 'overflow';
     else if (it.disabled) model.stop = toolbarStops(seen)[0] ?? null;
   } else if (model.stop === 'overflow' && !seen.overflow.drawn) {
-    // The overflow button gone: the item focused last before it, or the first enabled one — not the spec's to say which.
-    model.stop = null;
+    // TBR-10: the overflow button gone, to the first enabled item, where the stop stays when the button comes back.
+    model.stop = toolbarStops(seen)[0] ?? null;
   }
   // A stop not known (above, or a press whose focus is the engine's) is the one the page shows, from now on.
   if (model.stop === null) {
