@@ -239,8 +239,10 @@ test.describe('overlay', () => {
     await mountFixtures(page, spec, { fixtures: [overlay('edit', EDIT)] });
     await page.evaluate(() => {
       const blank = Object.assign(document.createElement('div'), { id: 'blank' });
-      blank.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-end: 8px; inline-size: 80px; block-size: 80px;';
+      // Both in the window's top end corner, clear of the surface, which stands below its anchor.
+      blank.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-start: 8px; inline-size: 40px; block-size: 40px;';
       const field = Object.assign(document.createElement('input'), { id: 'else' });
+      field.style.cssText = 'position: fixed; inset-inline-end: 56px; inset-block-start: 8px; inline-size: 60px;';
       field.setAttribute('aria-label', 'Elsewhere');
       document.body.append(blank, field);
     });
@@ -253,7 +255,9 @@ test.describe('overlay', () => {
     // A press outside on nothing that takes focus: the menu closes as it goes down, and the anchor keeps focus after it.
     await reopen();
     const blank = await bounds(page.locator('#blank'));
-    await page.mouse.click(blank.x + blank.width / 2, blank.y + blank.height / 2);
+    const point = { x: blank.x + blank.width / 2, y: blank.y + blank.height / 2 };
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, point)).toBe('blank');
+    await page.mouse.click(point.x, point.y);
     await expect.poll(() => isOpen(page, 'edit')).toBe(false);
     await expect.poll(() => focused(page)).toBe('a-edit');
     // A press on the anchor closes it (the product's toggle): focus is on the anchor whether the press gave it focus

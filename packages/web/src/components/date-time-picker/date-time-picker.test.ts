@@ -527,8 +527,10 @@ test.describe('presentation, focus and closing', () => {
     await mount(page, [docked('d', { value: '2026-09-17' })]);
     await page.evaluate(() => {
       const blank = Object.assign(document.createElement('div'), { id: 'blank' });
-      blank.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-end: 8px; inline-size: 40px; block-size: 40px;';
+      // Both in the window's top end corner, clear of the surface, which stands below its anchor.
+      blank.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-start: 8px; inline-size: 40px; block-size: 40px;';
       const field = Object.assign(document.createElement('input'), { id: 'else' });
+      field.style.cssText = 'position: fixed; inset-inline-end: 56px; inset-block-start: 8px; inline-size: 60px;';
       field.setAttribute('aria-label', 'Elsewhere');
       document.body.append(blank, field);
     });
