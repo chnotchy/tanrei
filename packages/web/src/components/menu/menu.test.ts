@@ -315,6 +315,95 @@ test.describe('overlay', () => {
     }
   });
 
+  test('MNU-5, MNU-6: a declined close is over with the act that asked for it — Escape, focus moved out, an item activated and a press outside each ask again after the product declined the one before, by mouse and by touch; one act still asks once — a press outside that also moves focus, and Escape that the product answers by moving focus out', async ({ page, browser }) => {
+    // A touch device, as Playwright emulates one in every engine: a tap is a press whose pointerType is touch.
+    const touch = await browser.newContext({ hasTouch: true });
+    const tapped = await touch.newPage();
+    for (const [at, how] of [
+      [page, 'click'],
+      [tapped, 'tap'],
+    ] as const) {
+      await mountFixtures(at, spec, { fixtures: [overlay('edit', EDIT)] });
+      await at.evaluate(() => {
+        const blank = Object.assign(document.createElement('div'), { id: 'blank' });
+        // In the window's top end corner, clear of the surface, which stands below its anchor.
+        blank.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-start: 8px; inline-size: 40px; block-size: 40px;';
+        const field = Object.assign(document.createElement('input'), { id: 'field' });
+        field.style.cssText = 'position: fixed; inset-inline-end: 56px; inset-block-start: 8px; inline-size: 60px;';
+        field.setAttribute('aria-label', 'Field');
+        const other = Object.assign(document.createElement('button'), { id: 'other', type: 'button', textContent: 'Other' });
+        other.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-start: 56px;';
+        document.body.append(blank, field, other);
+        // The product logs every request and declines it: the menu stays open.
+        const log: string[] = ((window as any).log = []);
+        const m = document.querySelector<any>('tanrei-menu')!;
+        m.addEventListener('close', (e: CustomEvent) => log.push(`close:${e.detail.reason}`));
+        for (const el of document.querySelectorAll<any>('tanrei-menu-item')) el.addEventListener('click', () => log.push(`click:${el.label}`));
+      });
+      await askForFrame(at);
+      const clear = () => at.evaluate(() => ((window as any).log.length = 0));
+      const focus = (target: Locator) => target.evaluate((el) => (el as HTMLElement).focus());
+      await menu(at, 'edit').evaluate((el: HTMLElement & { open: boolean }) => (el.open = true));
+      await expect.poll(() => isOpen(at, 'edit')).toBe(true);
+      expect(await focused(at)).toBe('Cut');
+      if (how === 'click') {
+        // Escape, twice: each asks.
+        await at.keyboard.press('Escape');
+        expect(await log(at)).toEqual(['close:escape']);
+        await at.keyboard.press('Escape');
+        expect(await log(at)).toEqual(['close:escape', 'close:escape']);
+        // Focus the product moves out of the menu, twice, in tasks of its own: each asks.
+        await clear();
+        await focus(at.locator('#other'));
+        expect(await log(at)).toEqual(['close:focus-out']);
+        await focus(item(at, 'edit', 0));
+        await focus(at.locator('#other'));
+        expect(await log(at)).toEqual(['close:focus-out', 'close:focus-out']);
+        // An item activated by Enter, twice: each asks.
+        await clear();
+        await focus(item(at, 'edit', 0));
+        await at.keyboard.press('Enter');
+        await at.keyboard.press('Enter');
+        expect(await log(at)).toEqual(['click:Cut', 'close:item', 'click:Cut', 'close:item']);
+        // One act asks once: a product that answers Escape by moving focus out is not asked again by that move.
+        await clear();
+        await menu(at, 'edit').evaluate((el) => el.addEventListener('close', () => document.getElementById('other')!.focus(), { once: true }));
+        await at.keyboard.press('Escape');
+        expect(await focused(at)).toBe('other');
+        expect(await log(at)).toEqual(['close:escape']);
+        expect(await isOpen(at, 'edit')).toBe(true);
+      }
+      // A press outside on nothing that takes focus, twice: each asks.
+      await clear();
+      await focus(item(at, 'edit', 0));
+      const blank = await bounds(at.locator('#blank'));
+      const point = { x: blank.x + blank.width / 2, y: blank.y + blank.height / 2 };
+      expect(await at.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, point)).toBe('blank');
+      const press = () => (how === 'tap' ? at.touchscreen.tap(point.x, point.y) : at.mouse.click(point.x, point.y));
+      await press();
+      await expect.poll(() => log(at), how).toEqual(['close:outside']);
+      await allSettled(at);
+      await press();
+      await expect.poll(() => log(at), how).toEqual(['close:outside', 'close:outside']);
+      await allSettled(at);
+      expect(await isOpen(at, 'edit'), how).toBe(true);
+      // A press on a field outside, which that press focuses (a touch after it is lifted): one act, one request; then
+      // focus the product moves out of the menu, once the press is over, asks again.
+      await clear();
+      await focus(item(at, 'edit', 0));
+      await at.locator('#field')[how]();
+      await expect.poll(() => focused(at), how).toBe('field');
+      // The press is over once the task of its click is: a timer of the page's set now runs after that.
+      await at.evaluate(() => new Promise((done) => setTimeout(done, 0)));
+      expect(await log(at), how).toEqual(['close:outside']);
+      await focus(item(at, 'edit', 0));
+      await focus(at.locator('#other'));
+      expect(await log(at), how).toEqual(['close:outside', 'close:focus-out']);
+      expect(await isOpen(at, 'edit'), how).toBe(true);
+    }
+    await touch.close();
+  });
+
   test('MNU-1: a menu that never had focus — presented without moving it, as a split button’s menu open from hover (SPB-22) — leaves focus on the page when it closes, by the product or by a press outside', async ({ page }) => {
     await mountFixtures(page, spec, { fixtures: [overlay('edit', EDIT)] });
     await wire(page);
