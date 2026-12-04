@@ -4019,6 +4019,28 @@
         ".changeset/",
         "CHANGELOG.md"
       ]
+    },
+    {
+      "term": "showcase system",
+      "caseSensitive": false,
+      "since": "2026-12-04",
+      "reason": "the shipped systems other than the default are presented as the gallery, in the documentation's appearance panel and in Theme Studio alike",
+      "replacedBy": "gallery system, an example of the theme gallery",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "showcase systems",
+      "caseSensitive": false,
+      "since": "2026-12-04",
+      "reason": "the shipped systems other than the default are presented as the gallery, in the documentation's appearance panel and in Theme Studio alike",
+      "replacedBy": "the gallery's systems",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
     }
   ]
 }

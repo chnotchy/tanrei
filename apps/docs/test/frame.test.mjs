@@ -59,7 +59,7 @@ describe('the header’s controls', () => {
   const panel = read('components/frame/Appearance.astro');
   test('every word of the menu button, the appearance’s button and panel, the mode’s toggle, the language’s button and the repository’s link is in the six languages', async () => {
     const { strings } = await import('../src/lib/i18n.ts');
-    const keys = ['menu', 'appearance', 'appearanceOf', 'mode', 'modeAuto', 'darkMode', 'lookDefault', 'showcase', 'showcaseNote', 'copyLink', 'linkCopied', 'copyFailed', 'shared', 'keepShared', 'lateLook', 'lateShared', 'applyNow', 'close', 'editTheme', 'language', 'repository'];
+    const keys = ['menu', 'appearance', 'appearanceOf', 'mode', 'modeAuto', 'darkMode', 'lookDefault', 'gallery', 'galleryNote', 'copyLink', 'linkCopied', 'copyFailed', 'shared', 'keepShared', 'lateLook', 'lateShared', 'applyNow', 'close', 'editTheme', 'language', 'repository'];
     const english = strings(source.lang).frame;
     for (const { lang } of [source, ...translations]) {
       const words = strings(lang).frame;

@@ -19,7 +19,7 @@ const BUILD = '0123456789abcdef';
 const read = (file) => fs.readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8');
 const looks = manifests.map((manifest) => manifest.system);
 const DEFAULT = JSON.parse(read('../../tanrei.config.json')).namespace;
-const SHOWCASE = looks.find((id) => id !== DEFAULT);
+const GALLERY_LOOK = looks.find((id) => id !== DEFAULT);
 /** The address of each gallery example's stylesheet, as the build names them (lib/look-sheets.mjs). */
 const SHEETS = Object.fromEntries(looks.filter((id) => id !== DEFAULT).map((id) => [id, `/_astro/look-${id}.0a1b2c3d.css`]));
 
@@ -124,7 +124,7 @@ function boot({ stored = null, custom = null, sheets = null, held = (sheets && O
 describe('the appearance', () => {
   test('one shape: anything stored or asked for that is not an allowed value is the default’s', () => {
     assert.deepEqual(normalize(null, looks, DEFAULT), { mode: 'system', contrast: 'standard', look: DEFAULT });
-    assert.deepEqual(normalize({ mode: 'dark', contrast: 'high', look: SHOWCASE }, looks, DEFAULT), { mode: 'dark', contrast: 'high', look: SHOWCASE });
+    assert.deepEqual(normalize({ mode: 'dark', contrast: 'high', look: GALLERY_LOOK }, looks, DEFAULT), { mode: 'dark', contrast: 'high', look: GALLERY_LOOK });
     assert.deepEqual(normalize({ mode: 'dim', contrast: 'max', look: 'not-a-system' }, looks, DEFAULT), { mode: 'system', contrast: 'standard', look: DEFAULT });
     assert.deepEqual(normalize('"]{}*{display:none}', looks, DEFAULT), { mode: 'system', contrast: 'standard', look: DEFAULT });
   });
@@ -132,15 +132,15 @@ describe('the appearance', () => {
   test('the attributes of the root: the scheme drawn twice, the mode chosen, the contrast only when it is not standard, the look', () => {
     const names = bootConfig(looks).names;
     assert.deepEqual(attributesOf({ mode: 'system', contrast: 'standard', look: DEFAULT }, true, names), { [THEME_ATTR]: 'dark', [TANREI_THEME_ATTR]: 'dark', [MODE_ATTR]: 'system', [CONTRAST_ATTR]: null, [LOOK_ATTR]: DEFAULT });
-    assert.deepEqual(attributesOf({ mode: 'light', contrast: 'medium', look: SHOWCASE }, true, names), { [THEME_ATTR]: 'light', [TANREI_THEME_ATTR]: 'light', [MODE_ATTR]: 'light', [CONTRAST_ATTR]: 'medium', [LOOK_ATTR]: SHOWCASE });
+    assert.deepEqual(attributesOf({ mode: 'light', contrast: 'medium', look: GALLERY_LOOK }, true, names), { [THEME_ATTR]: 'light', [TANREI_THEME_ATTR]: 'light', [MODE_ATTR]: 'light', [CONTRAST_ATTR]: 'medium', [LOOK_ATTR]: GALLERY_LOOK });
     assert.equal(LOOK_ATTR, 'data-docs-look');
   });
 
   test('the address shares an appearance: ?look=&mode=&contrast=, and leaves the rest of the address alone', () => {
     assert.equal(sharedFrom('?q=1'), null);
-    assert.deepEqual(sharedFrom(`?look=${SHOWCASE}&mode=dark`), { look: SHOWCASE, mode: 'dark' });
-    const link = linkTo('https://example.com/components/button/?tab=specs#anatomy', { mode: 'dark', contrast: 'high', look: SHOWCASE });
-    assert.equal(link, `https://example.com/components/button/?tab=specs&look=${SHOWCASE}&mode=dark&contrast=high#anatomy`);
+    assert.deepEqual(sharedFrom(`?look=${GALLERY_LOOK}&mode=dark`), { look: GALLERY_LOOK, mode: 'dark' });
+    const link = linkTo('https://example.com/components/button/?tab=specs#anatomy', { mode: 'dark', contrast: 'high', look: GALLERY_LOOK });
+    assert.equal(link, `https://example.com/components/button/?tab=specs&look=${GALLERY_LOOK}&mode=dark&contrast=high#anatomy`);
     assert.equal(withoutShared(link), 'https://example.com/components/button/?tab=specs#anatomy');
   });
 
@@ -153,48 +153,48 @@ describe('the appearance', () => {
       assert.equal(attributes[CONTRAST_ATTR], undefined);
     }
     assert.equal(boot({ dark: true }).attributes[THEME_ATTR], 'dark');
-    const { attributes, head } = boot({ stored: JSON.stringify({ mode: 'dark', contrast: 'high', look: SHOWCASE }), blocking: true });
-    assert.deepEqual(attributes, { [THEME_ATTR]: 'dark', [TANREI_THEME_ATTR]: 'dark', [MODE_ATTR]: 'dark', [CONTRAST_ATTR]: 'high', [LOOK_ATTR]: SHOWCASE });
+    const { attributes, head } = boot({ stored: JSON.stringify({ mode: 'dark', contrast: 'high', look: GALLERY_LOOK }), blocking: true });
+    assert.deepEqual(attributes, { [THEME_ATTR]: 'dark', [TANREI_THEME_ATTR]: 'dark', [MODE_ATTR]: 'dark', [CONTRAST_ATTR]: 'high', [LOOK_ATTR]: GALLERY_LOOK });
     assert.deepEqual(head.map((node) => node.localName), ['link'], 'the look’s sheet, and nothing else');
     assert.deepEqual(boot().head, [], 'the default system: no sheet of its own');
   });
 
   test('the head’s script under a gallery example: its sheet linked on the root, the first paint held for it, at most REVEAL_AFTER', () => {
-    const stored = JSON.stringify({ look: SHOWCASE });
+    const stored = JSON.stringify({ look: GALLERY_LOOK });
     // An engine that blocks rendering on it: the first paint waits for the sheet, and nothing is hidden.
     const blocked = boot({ stored, blocking: true });
     assert.equal(blocked.sheet.localName, 'link');
-    assert.deepEqual([blocked.sheet.rel, blocked.sheet.href, blocked.sheet.blocking.tokens], ['stylesheet', SHEETS[SHOWCASE], ['render']]);
+    assert.deepEqual([blocked.sheet.rel, blocked.sheet.href, blocked.sheet.blocking.tokens], ['stylesheet', SHEETS[GALLERY_LOOK], ['render']]);
     assert.equal(blocked.sheet.getAttribute('data-docs-look-sheet'), '', 'marked as a look’s sheet');
     assert.equal(blocked.attributes[PENDING_ATTR], undefined);
     assert.deepEqual(blocked.timers, []);
     blocked.sheet.fire('load');
-    assert.equal(blocked.attributes[LOOK_ATTR], SHOWCASE);
+    assert.equal(blocked.attributes[LOOK_ATTR], GALLERY_LOOK);
     // An engine that does not: the page hidden until the sheet has loaded.
     const hidden = boot({ stored });
-    assert.equal(hidden.sheet.href, SHEETS[SHOWCASE]);
+    assert.equal(hidden.sheet.href, SHEETS[GALLERY_LOOK]);
     assert.equal(hidden.attributes[PENDING_ATTR], '');
     assert.deepEqual(hidden.timers.map((timer) => timer.ms), [REVEAL_AFTER]);
     hidden.sheet.fire('load');
     assert.equal(hidden.attributes[PENDING_ATTR], undefined, 'shown once it is in');
     hidden.timers[0].run();
-    assert.deepEqual([hidden.attributes[LOOK_ATTR], hidden.attributes[LATE_ATTR], hidden.sheet?.href], [SHOWCASE, undefined, SHEETS[SHOWCASE]], 'the time limit changes nothing once the sheet is in');
+    assert.deepEqual([hidden.attributes[LOOK_ATTR], hidden.attributes[LATE_ATTR], hidden.sheet?.href], [GALLERY_LOOK, undefined, SHEETS[GALLERY_LOOK]], 'the time limit changes nothing once the sheet is in');
     assert.deepEqual(hidden.events, [], 'and nothing is announced');
     // Not in after REVEAL_AFTER: the page is shown in the default system, and the sheet fetched for the next page.
     const slow = boot({ stored });
     const link = slow.sheet;
     slow.timers[0].run();
     assert.equal(slow.attributes[PENDING_ATTR], undefined);
-    assert.deepEqual([slow.attributes[LOOK_ATTR], slow.attributes[LATE_ATTR]], [DEFAULT, SHOWCASE], 'drawn in the default system, and marked with the look that came too late');
+    assert.deepEqual([slow.attributes[LOOK_ATTR], slow.attributes[LATE_ATTR]], [DEFAULT, GALLERY_LOOK], 'drawn in the default system, and marked with the look that came too late');
     assert.deepEqual(slow.events, [{ type: APPEARANCE_EVENT, detail: { appearance: { mode: 'system', contrast: 'standard', look: DEFAULT }, shared: false } }], 'and announced as any change of look is: the header says what is drawn');
     assert.equal(slow.sheet, undefined, 'no look’s sheet on this page');
-    assert.deepEqual(slow.head.map((node) => [node.rel, node.href]), [['prefetch', SHEETS[SHOWCASE]]]);
+    assert.deepEqual(slow.head.map((node) => [node.rel, node.href]), [['prefetch', SHEETS[GALLERY_LOOK]]]);
     link.fire('load');
     assert.equal(slow.attributes[LOOK_ATTR], DEFAULT, 'a sheet that arrives later is not put in: it would move everything drawn');
     // A sheet that cannot be had: the default system at once.
     const failed = boot({ stored, blocking: true });
     failed.sheet.fire('error');
-    assert.deepEqual([failed.attributes[LOOK_ATTR], failed.attributes[LATE_ATTR], failed.sheet], [DEFAULT, SHOWCASE, undefined]);
+    assert.deepEqual([failed.attributes[LOOK_ATTR], failed.attributes[LATE_ATTR], failed.sheet], [DEFAULT, GALLERY_LOOK, undefined]);
     assert.deepEqual(failed.events.map((event) => [event.type, event.detail.appearance.look]), [[APPEARANCE_EVENT, DEFAULT]]);
     // A look the build names no sheet for (the dev server's before it serves one) is drawn without one.
     assert.deepEqual(boot({ stored, script: appearanceBootstrap(bootConfig(looks, BUILD)) }).head, []);
@@ -202,9 +202,9 @@ describe('the appearance', () => {
 
   test('the head’s script shows what the address shares over what is stored, and marks it shared', () => {
     const stored = JSON.stringify({ mode: 'light', contrast: 'medium', look: DEFAULT });
-    const { attributes, sheet } = boot({ stored, search: `?look=${SHOWCASE}&mode=dark`, blocking: true });
-    assert.equal(sheet.href, SHEETS[SHOWCASE], 'drawn in the look it shares');
-    assert.deepEqual(attributes, { [THEME_ATTR]: 'dark', [TANREI_THEME_ATTR]: 'dark', [MODE_ATTR]: 'dark', [CONTRAST_ATTR]: 'medium', [LOOK_ATTR]: SHOWCASE, [SHARED_ATTR]: '' });
+    const { attributes, sheet } = boot({ stored, search: `?look=${GALLERY_LOOK}&mode=dark`, blocking: true });
+    assert.equal(sheet.href, SHEETS[GALLERY_LOOK], 'drawn in the look it shares');
+    assert.deepEqual(attributes, { [THEME_ATTR]: 'dark', [TANREI_THEME_ATTR]: 'dark', [MODE_ATTR]: 'dark', [CONTRAST_ATTR]: 'medium', [LOOK_ATTR]: GALLERY_LOOK, [SHARED_ATTR]: '' });
     assert.equal(boot({ search: '?look=not-a-system' }).attributes[LOOK_ATTR], DEFAULT, 'an unknown look is the default');
     assert.equal(boot({ stored }).attributes[SHARED_ATTR], undefined);
   });
@@ -213,13 +213,13 @@ describe('the appearance', () => {
     assert.equal(normalize({ look: CUSTOM_LOOK }, looks, DEFAULT).look, DEFAULT, 'no theme kept: the default look');
     assert.equal(normalize({ look: CUSTOM_LOOK }, looks, DEFAULT, true).look, CUSTOM_LOOK);
     assert.ok(!looks.includes(CUSTOM_LOOK), 'no shipped system has the look’s name');
-    assert.deepEqual(customOf({ hash: 'k3x9', layer: { id: 'acme', extends: SHOWCASE } }), { hash: 'k3x9' });
+    assert.deepEqual(customOf({ hash: 'k3x9', layer: { id: 'acme', extends: GALLERY_LOOK } }), { hash: 'k3x9' });
     for (const broken of [null, 'x', { hash: 'k3x9' }, { layer: {} }, { hash: '"]{}', layer: {} }, { hash: 'K', layer: {} }]) assert.equal(customOf(broken), null, JSON.stringify(broken));
     assert.equal(sheetKey(BUILD, 'k3x9'), `${BUILD}:k3x9`);
   });
 
   test('the head’s script under the reader’s theme: the look, the marks, and the page hidden until the sheet is in', async () => {
-    const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: SHOWCASE } });
+    const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: GALLERY_LOOK } });
     const stored = JSON.stringify({ mode: 'dark', contrast: 'standard', look: CUSTOM_LOOK });
     // No sheet yet (IndexedDB holds none): hidden, and shown after REVEAL_AFTER whatever happens — in the default system,
     // which that page keeps: a sheet put in later would move everything drawn.
@@ -263,7 +263,7 @@ describe('the appearance', () => {
   });
 
   test('the head’s script under the reader’s theme with no sheet kept: the module after it run at once, as a script of its own, once the parser has put it there', async () => {
-    const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: SHOWCASE } });
+    const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: GALLERY_LOOK } });
     const stored = JSON.stringify({ look: CUSTOM_LOOK });
     const module = { localName: 'script', type: 'module', src: '/_astro/ThemeProvider.js' };
     const started = (run) => run.head.filter((node) => node.localName === 'script').map((node) => [node.type, node.src]);
@@ -289,7 +289,7 @@ describe('the appearance', () => {
   });
 
   test('the head’s script under the reader’s theme with no sheet kept: the worker that computes it started at once, where the build names its script, and left for the module', async () => {
-    const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: SHOWCASE } });
+    const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: GALLERY_LOOK } });
     const stored = JSON.stringify({ look: CUSTOM_LOOK });
     const key = sheetKey(BUILD, 'k3x9');
     const WORKER = '/_astro/sheet-worker-0a1b2c3d.js';
@@ -311,7 +311,7 @@ describe('the appearance', () => {
     // A sheet kept, another look, or no address (`astro dev`): no worker.
     for (const [why, run] of [
       ['a sheet kept', boot({ stored, custom, sheets: { [key]: 'x' }, script })],
-      ['another look', boot({ stored: JSON.stringify({ look: SHOWCASE }), custom, sheets: {}, script })],
+      ['another look', boot({ stored: JSON.stringify({ look: GALLERY_LOOK }), custom, sheets: {}, script })],
       ['no address', boot({ stored, custom, sheets: {} })],
     ]) {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -321,11 +321,11 @@ describe('the appearance', () => {
 
   test('the head’s script with a theme kept and another look: nothing hidden for the theme, the mark that one is kept; with none kept, the look `custom` is the default', () => {
     const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: DEFAULT } });
-    const other = boot({ stored: JSON.stringify({ look: SHOWCASE }), custom, sheets: {}, blocking: true });
-    assert.equal(other.attributes[LOOK_ATTR], SHOWCASE);
+    const other = boot({ stored: JSON.stringify({ look: GALLERY_LOOK }), custom, sheets: {}, blocking: true });
+    assert.equal(other.attributes[LOOK_ATTR], GALLERY_LOOK);
     assert.equal(other.attributes[CUSTOM_ATTR], '');
     assert.equal(other.attributes[PENDING_ATTR], undefined);
-    assert.equal(other.sheet.href, SHEETS[SHOWCASE], 'the look’s own sheet');
+    assert.equal(other.sheet.href, SHEETS[GALLERY_LOOK], 'the look’s own sheet');
     assert.deepEqual(other.timers, []);
     const gone = boot({ stored: JSON.stringify({ look: CUSTOM_LOOK }), sheets: {} });
     assert.equal(gone.attributes[LOOK_ATTR], DEFAULT);
@@ -336,7 +336,7 @@ describe('the appearance', () => {
   });
 
   test('a document outside the frame reads the same key: the scheme the reader forced, and the contrast', () => {
-    assert.deepEqual(boot({ script: standaloneBootstrap, stored: JSON.stringify({ mode: 'dark', contrast: 'high', look: SHOWCASE }) }).attributes, { [TANREI_THEME_ATTR]: 'dark', [CONTRAST_ATTR]: 'high' });
+    assert.deepEqual(boot({ script: standaloneBootstrap, stored: JSON.stringify({ mode: 'dark', contrast: 'high', look: GALLERY_LOOK }) }).attributes, { [TANREI_THEME_ATTR]: 'dark', [CONTRAST_ATTR]: 'high' });
     assert.deepEqual(boot({ script: standaloneBootstrap, stored: JSON.stringify({ mode: 'system' }) }).attributes, {}, 'the device’s mode: the tokens follow the device');
     assert.deepEqual(boot({ script: standaloneBootstrap, stored: new Error('blocked') }).attributes, {});
   });

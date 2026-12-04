@@ -109,10 +109,10 @@ test('a brand color and a denser size: the root draws the layer at every contras
   assert.match(page, new RegExp(`^@layer ${NS}\\.tokens \\{`), 'in the default sheet’s cascade layer');
 });
 
-test('a layer on a showcase system: the root draws it, the components it does not have included', () => {
-  const showcase = studio.systems.find((system) => system.id !== studio.defaultId && !system.local);
-  assert.ok(showcase, 'a shipped system other than the default');
-  const { page } = assertDrawsTheLayer({ id: 'acme', extends: showcase.id }, showcase.id);
+test('a layer on a gallery system: the root draws it, the components it does not have included', () => {
+  const example = studio.systems.find((system) => system.id !== studio.defaultId && !system.local);
+  assert.ok(example, 'a shipped system other than the default');
+  const { page } = assertDrawsTheLayer({ id: 'acme', extends: example.id }, example.id);
   assert.match(page, new RegExp(`--${NS}-unavailable`), 'what the system does not have is the layer’s');
 });
 
@@ -120,22 +120,22 @@ test('a layer that cannot be computed has no page sheet', () => {
   assert.equal(studio.pageSheet(studio.preview({ id: 'acme', extends: 'nothing-like-this' })), null);
 });
 
-/** A layer of each kind the worker is asked for: on the default system, on the root, on each showcase system, and one that borrows a component from a layer it does not extend. */
+/** A layer of each kind the worker is asked for: on the default system, on the root, on each gallery system, and one that borrows a component from a layer it does not extend. */
 function layersToCompare() {
   const tone = (light, dark) => ({ derive: { fn: 'tone', palette: 'primary', tone: { light, dark } } });
   let own = studio.setPalette({ id: 'acme', extends: studio.defaultId }, 'primary', { source: { seed: '#0b6e4f' } });
   own = studio.setEssential(studio.setEssential(own, 'space.unit', 3), 'shape.unit', 6);
   own = { ...own, tokens: { ...own.tokens, [`${NS}.sys.color.primary`]: tone([45, 38, 30], [72, 80, 87]) } };
-  const showcases = studio.systems.filter((system) => system.id !== studio.defaultId && !system.local);
-  // A component that lives in a showcase system's layer, borrowed by a layer whose chain does not hold that layer.
-  const holder = showcases.find((system) => Object.values(json(`tokens/systems/${system.id}.system.json`).vocabulary ?? {}).some((entry) => entry.document));
+  const examples = studio.systems.filter((system) => system.id !== studio.defaultId && !system.local);
+  // A component that lives in a gallery system's layer, borrowed by a layer whose chain does not hold that layer.
+  const holder = examples.find((system) => Object.values(json(`tokens/systems/${system.id}.system.json`).vocabulary ?? {}).some((entry) => entry.document));
   const lent = holder && Object.keys(json(`tokens/systems/${holder.id}.system.json`).vocabulary).find((id) => json(`tokens/systems/${holder.id}.system.json`).vocabulary[id].document);
-  assert.ok(showcases.length >= 2 && lent, 'showcase systems, and a component that lives in one');
+  assert.ok(examples.length >= 2 && lent, 'gallery systems, and a component that lives in one');
   return [
     ['on the default system', own],
     ['on the default system, nothing changed', { id: 'acme', extends: studio.defaultId }],
     ['on the root', studio.setPalette({ id: 'acme', extends: studio.rootId }, 'primary', { source: { seed: '#7b2cbf' } })],
-    ...showcases.map((system) => [`on ${system.id}`, studio.setEssential(studio.setPalette({ id: 'acme', extends: system.id }, 'primary', { source: { seed: '#d00000' } }), 'shape.unit', 2)]),
+    ...examples.map((system) => [`on ${system.id}`, studio.setEssential(studio.setPalette({ id: 'acme', extends: system.id }, 'primary', { source: { seed: '#d00000' } }), 'shape.unit', 2)]),
     ['borrowing a component', { id: 'acme', extends: studio.defaultId, components: { include: [{ name: lent.split('.').at(-1), from: holder.id }] } }],
   ];
 }
