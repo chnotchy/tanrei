@@ -32,6 +32,7 @@ import { STACKED_DIALOG, STACKED_LAYER, addStackedSurfaces, expectStackedInOrder
 import { CONTROL_HEIGHTS, atControlHeight } from '../../../test/control-height.js';
 import { contrastChecked } from '../../../test/contrast-checked.js';
 import { restyle } from '../../../test/restyle.js';
+import { askForFrame } from '../../../test/frame-asked.js';
 
 const spec = loadSpec('navigation-drawer');
 type P = Page;
@@ -1737,6 +1738,62 @@ test.describe('the collapsed form', () => {
       expect(await measure(), `shown ${after} frame(s) after its first update`).toEqual(own);
     }
   });
+
+  /** A collapsible modal drawer of eighteen destinations and a group of four after the ninth, its column as tall as the window. */
+  const tallColumn = (value: string, groupOpen: boolean) =>
+    rail(
+      'tall',
+      Array.from({ length: 18 }, (_, i) => [d(`d${i}`, `Destination ${i}`, 'inbox'), ...(i === 8 ? [grp('Archive', ['a0', 'a1', 'a2', 'a3'].map((v) => d(v, `Archived ${v}`, 'label')), { icon: 'archive', open: groupOpen })] : [])]).flat(),
+      { variant: 'modal', open: false, value, expanded: true },
+    );
+  /** The drawer's dialog and its column (the host), and the items' space and the row of the destination `value`, as drawn. */
+  const tallLook = (page: P, value: string) =>
+    drawer(page, 'tall').evaluate((el: HTMLElement, v) => {
+      const box = (e: Element | null | undefined) => {
+        const r = e?.getBoundingClientRect();
+        return r ? { top: Math.round(r.top * 100) / 100, bottom: Math.round(r.bottom * 100) / 100, height: Math.round(r.height * 100) / 100 } : null;
+      };
+      const items = el.shadowRoot!.querySelector<HTMLElement>('.items[part~="content"]')!;
+      const space = items.getBoundingClientRect();
+      const row = [...el.querySelectorAll('tanrei-navigation-drawer-item')].find((item) => item.getAttribute('value') === v)!.shadowRoot!.querySelector('.container');
+      return { dialog: box(el.shadowRoot!.querySelector('dialog')), column: box(el), space: { top: space.top + items.clientTop, bottom: space.top + items.clientTop + items.clientHeight }, row: box(row) };
+    }, value);
+
+  test('NVD-40: the dialog of an open collapsible modal drawer keeps standing over its column while the column changes height — a column as tall as the window, the window made taller and lower — its top and height the column’s', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 480 });
+    await mount(page, [tallColumn('d0', false)], { reducedMotion: true });
+    await restyle(drawer(page, 'tall'), { 'block-size': '100vh' });
+    await setProps(page, 'tall', { open: true });
+    await askForFrame(page);
+    await motionEnded(page);
+    for (const height of [480, 560, 400]) {
+      await page.setViewportSize({ width: 600, height });
+      await askForFrame(page);
+      await expect
+        .poll(async () => {
+          const { dialog, column } = await tallLook(page, 'd0');
+          return { column: column!.height, top: dialog!.top - column!.top, height: dialog!.height - column!.height };
+        }, { message: `the window ${height} high` })
+        .toEqual({ column: height, top: 0, height: 0 });
+    }
+  });
+
+  for (const reducedMotion of [true, false]) {
+    test(`NVD-19, NVD-57, NVD-40: a collapsible modal drawer opened while its group is open widens from its column and gives focus to the selected destination — one in the group, and one after it in a window too low to hold every row — wholly in view once it is open${reducedMotion ? ', where motion is reduced' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width: 600, height: 480 });
+      for (const value of ['a1', 'd16']) {
+        await mount(page, [tallColumn(value, true)], { reducedMotion });
+        await restyle(drawer(page, 'tall'), { 'block-size': '100vh' });
+        await setProps(page, 'tall', { open: true });
+        await askForFrame(page);
+        await motionEnded(page);
+        expect(await activeValue(page), `NVD-19: focus on ${value}`).toBe(value);
+        const { row, space } = await tallLook(page, value);
+        expect(row!.top, `NVD-57: ${value} wholly inside the items' space`).toBeGreaterThanOrEqual(space.top - 1);
+        expect(row!.bottom, `NVD-57: ${value} wholly inside the items' space`).toBeLessThanOrEqual(space.bottom + 1);
+      }
+    });
+  }
 
   test('NVD-40: closing, the drawer is never swapped for another look — 800 wide the dialog narrows to its column and its color, elevation, corners and edge move to the column’s with it, in every engine, the column then drawn as its last frame was, and the selected destination’s color moves with its width, focused or not (NVD-35); 390 wide the modal drawer slides all the way out before it leaves, its scrim gone from the first frame (MOT-8); 1280 wide the standard drawer keeps its look while it collapses — and the column’s last look is the docked column’s', async ({ page }) => {
     const docs = (open: boolean) => [rail('r', MAIL, { responsive: true, open, expanded: true })];
