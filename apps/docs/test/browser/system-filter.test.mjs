@@ -29,7 +29,7 @@ const LIMIT = { timeout: 120_000 };
 
 register('../vite-shim.mjs', import.meta.url);
 const { strings } = await import('../../src/lib/i18n.ts');
-const { PENDING_ATTR, SHEET_STORE } = await import('../../src/lib/appearance.ts');
+const { SHEET_KEY } = await import('../../src/lib/appearance.ts');
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
@@ -169,21 +169,14 @@ for (const engine of ENGINES) {
             }, look);
             try {
               if (look === 'custom') {
-                // The theme's sheet computed and kept first: the page under test reads it, and starts no worker (whose
-                // script a quiet network would wait for).
+                // The theme's sheet computed and kept first: the page under test reads it, and loads no worker's
+                // script.
                 const first = await context.newPage();
                 await first.goto(`${origin}/components/`, { waitUntil: 'load' });
-                // Kept in IndexedDB, not only named in localStorage (written before IndexedDB's write is done). Asked
-                // until IndexedDB answers yes (kept-sheet.mjs): `waitForFunction` takes the promise a function returns
-                // as its answer, a truthy one, so it would not wait at all — the page under test would compute the
-                // sheet itself and, on a loaded runner, pass the reveal limit and be drawn in the default system.
-                await until(first, `${engine}: the theme's stylesheet in IndexedDB`, sheetKept, { ...SHEET_STORE, hash: 'lists1' });
+                await until(first, `${engine}: the theme's stylesheet kept`, sheetKept, { key: SHEET_KEY, hash: 'lists1' });
                 await first.close();
               }
               const page = await open(context, '/components/');
-              // The look the reader sees once the page is shown: a page still hidden for its look's stylesheet names
-              // the look it waits for, which it may yet give up after the reveal limit.
-              await page.waitForFunction((pending) => !document.documentElement.hasAttribute(pending), PENDING_ATTR);
               assert.equal(await page.evaluate(() => document.documentElement.dataset.docsLook), look);
               assert.ok(outOfDefault.length > 0, 'the premise: the default system leaves a component out');
               // Off, a reader's first visit: none of them in either list.

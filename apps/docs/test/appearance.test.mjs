@@ -12,9 +12,12 @@ import { fileURLToPath } from 'node:url';
 register('./vite-shim.mjs', import.meta.url);
 const appearance = await import('../src/lib/appearance.ts');
 const { manifests } = await import('../src/lib/repo.ts');
-const { APPEARANCE_EVENT, APPEARANCE_KEY, CONTRAST_ATTR, CUSTOM_ATTR, CUSTOM_KEY, CUSTOM_LOOK, EARLY_WORKER, LATE_ATTR, LOOK_ATTR, LOOK_SHEET_ID, MISSING_ATTR, MODE_ATTR, PENDING_ATTR, REVEAL_AFTER, SHARED_ATTR, SHEET_HELD_KEY, TANREI_THEME_ATTR, THEME_ATTR, appearanceBootstrap, attributesOf, bootConfig, customOf, linkTo, normalize, sharedFrom, sheetKey, standaloneBootstrap, withoutShared } = appearance;
+const { PAGE_SHEETS_EVENT } = await import('@tanrei/studio/page-sheets-event');
+const { APPEARANCE_EVENT, APPEARANCE_KEY, CONTRAST_ATTR, CUSTOM_ATTR, CUSTOM_KEY, CUSTOM_LOOK, LATE_ATTR, LOOK_ATTR, LOOK_SHEET_ID, MODE_ATTR, SHARED_ATTR, SHEET_KEY, SHEET_SCRIPT_ID, TANREI_THEME_ATTR, THEME_ATTR, appearanceBootstrap, attributesOf, bootConfig, customOf, keptSheetOf, linkTo, markupOf, normalize, sharedFrom, sheetKey, standaloneBootstrap, withoutShared } = appearance;
 /** The key of a build, as lib/sheet-key.mjs gives one. */
 const BUILD = '0123456789abcdef';
+/** The address of the worker's script, as lib/sheet-worker.mjs gives one. */
+const WORKER = '/_astro/sheet-worker-0a1b2c3d.js';
 
 const read = (file) => fs.readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8');
 const looks = manifests.map((manifest) => manifest.system);
@@ -24,58 +27,38 @@ const GALLERY_LOOK = looks.find((id) => id !== DEFAULT);
 const SHEETS = Object.fromEntries(looks.filter((id) => id !== DEFAULT).map((id) => [id, `/_astro/look-${id}.0a1b2c3d.css`]));
 
 /**
- * The head's script, run with a storage that holds `stored` (or throws), an address, and the device's scheme: the
- * attributes it leaves on the root, and what it puts in the head (`head`; the look's sheet, `sheet`). `after` is what
- * the parser has put after the script in the head so far (`{ localName, type, src }`); the head's observers are kept in
- * `observers`, the workers it starts in `workers` (`{ url, options }`), and what it leaves on `window` in `scope`.
- * `held` is the key storage says IndexedDB was last given (by default, the key of the sheet `sheets` holds); `reads`
- * counts the times IndexedDB is asked. With `blocking`, the engine blocks rendering on a stylesheet a script asks it to
- * (`blocking="render"`, as Chromium does); without, it does not (Firefox, WebKit). An element's `fire(type)` sends it an
- * event (a link's `load`). The events it sends on the document are in `events` (`{ type, detail }`).
+ * The head's script, run with a storage that holds `stored` (or throws), the reader's theme `custom` and its kept sheet
+ * `sheet` (`{ key, css }`, as JSON), an address, and the device's scheme: the attributes it leaves on the root, and what
+ * it puts in the head (`head`; the look's sheet, `sheet`) — appended (`appended`) or written for the parser
+ * (`written`, the markup as given to `document.write`, and each element the parser makes of it in `head`). An
+ * element's `fire(type, event)` sends it an event (a link's `error`, a script's `load`). The events it sends on the
+ * document are in `events` (`{ type, detail }`), what it writes in storage in `writes`, what it says in the console in
+ * `warnings`, and the timers and workers it starts in `timers` and `workers`.
  */
-function boot({ stored = null, custom = null, sheets = null, held = (sheets && Object.keys(sheets)[0]) || null, search = '', dark = false, after = null, blocking = false, script = appearanceBootstrap(bootConfig(looks, BUILD, null, SHEETS)) } = {}) {
+function boot({ stored = null, custom = null, sheet = null, search = '', dark = false, script = appearanceBootstrap(bootConfig(looks, BUILD, WORKER, SHEETS)) } = {}) {
   const attributes = {};
   const head = [];
-  const timers = [];
+  const appended = [];
+  const written = [];
   const element = (localName) => {
     const own = {};
     const listeners = {};
     const made = {
       localName,
       setAttribute: (name, value) => (own[name] = String(value)),
-      getAttribute: (name) => own[name] ?? (name === 'href' ? made.href ?? null : null),
+      getAttribute: (name) => own[name] ?? null,
       attributes: own,
       addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
-      fire: (type) => (listeners[type] ?? []).forEach((listener) => listener()),
+      fire: (type, event = { type }) => (listeners[type] ?? []).forEach((listener) => listener(event)),
       remove: () => head.includes(made) && head.splice(head.indexOf(made), 1),
+      replaceWith: (other) => head.splice(head.indexOf(made), 1, other),
       get isConnected() {
         return head.includes(made);
       },
     };
-    if (blocking && localName === 'link') {
-      const tokens = [];
-      made.blocking = { supports: (token) => token === 'render', add: (token) => tokens.push(token), tokens };
-    }
-    Object.defineProperty(made, 'nextElementSibling', { get: () => siblings()[siblings().indexOf(made) + 1] ?? null });
+    for (const name of ['id', 'rel', 'href', 'src']) Object.defineProperty(made, name, { get: () => own[name] ?? '', set: (value) => (own[name] = String(value)) });
     return made;
   };
-  // The script itself, in the head: its next siblings are what the parser has put after it, then what it appended.
-  const parsed = after ?? [];
-  const siblings = () => [...parsed, ...head];
-  const me = after && { get parentNode() { return document.head; }, get nextElementSibling() { return siblings()[0] ?? null; } };
-  for (const node of parsed) Object.defineProperty(node, 'nextElementSibling', { configurable: true, get: () => siblings()[siblings().indexOf(node) + 1] ?? null });
-  const observers = [];
-  class MutationObserver {
-    constructor(callback) {
-      this.callback = callback;
-    }
-    observe(target, options) {
-      observers.push({ observer: this, target, options });
-    }
-    disconnect() {
-      observers.splice(observers.findIndex((entry) => entry.observer === this), 1);
-    }
-  }
   const events = [];
   class CustomEvent {
     constructor(type, init) {
@@ -84,29 +67,33 @@ function boot({ stored = null, custom = null, sheets = null, held = (sheets && O
     }
   }
   const document = {
-    currentScript: me,
     dispatchEvent: (event) => events.push({ type: event.type, detail: event.detail }),
     documentElement: { setAttribute: (name, value) => (attributes[name] = String(value)), removeAttribute: (name) => delete attributes[name], getAttribute: (name) => attributes[name] ?? null, hasAttribute: (name) => name in attributes },
     createElement: element,
     getElementById: (id) => head.find((node) => node.id === id) ?? null,
-    head: { appendChild: (node) => head.push(node) },
-  };
-  const localStorage = { getItem: (key) => (stored instanceof Error ? (() => { throw stored; })() : key === APPEARANCE_KEY ? stored : key === CUSTOM_KEY ? custom : key === SHEET_HELD_KEY ? held : null) };
-  const reads = { count: 0 };
-  const matchMedia = (query) => ({ matches: query.includes('dark') && dark });
-  // IndexedDB as the head's script uses it: one database, one store, a get by key, each answered at once. None where `sheets` is null.
-  const indexedDB = sheets && {
-    open: () => {
-      reads.count += 1;
-      const request = { result: { createObjectStore() {}, close() {}, transaction: () => ({ objectStore: () => ({ get: (key) => {
-        const got = { result: sheets[key] };
-        queueMicrotask(() => got.onsuccess());
-        return got;
-      } }) }) } };
-      queueMicrotask(() => request.onsuccess());
-      return request;
+    head: {
+      appendChild: (node) => {
+        appended.push(node);
+        head.push(node);
+      },
+    },
+    // The parser, as far as the head's script asks it: one element, its attributes written in double quotes or empty.
+    write: (markup) => {
+      written.push(markup);
+      const [, name, rest] = markup.match(/^<([a-z]+)((?:\s[^>]*)?)>(?:<\/\1>)?$/);
+      const made = element(name);
+      for (const [, attribute, value] of rest.matchAll(/\s([a-z-]+)(?:="([^"]*)")?/g)) made.setAttribute(attribute, (value ?? '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+      head.push(made);
     },
   };
+  const writes = {};
+  const values = { [APPEARANCE_KEY]: stored, [CUSTOM_KEY]: custom, [SHEET_KEY]: sheet };
+  const localStorage = {
+    getItem: (key) => (stored instanceof Error ? (() => { throw stored; })() : values[key] ?? null),
+    setItem: (key, value) => (writes[key] = value),
+  };
+  const matchMedia = (query) => ({ matches: query.includes('dark') && dark });
+  const timers = [];
   const setTimeout = (run, ms) => timers.push({ run, ms });
   const workers = [];
   class Worker {
@@ -114,12 +101,14 @@ function boot({ stored = null, custom = null, sheets = null, held = (sheets && O
       workers.push({ url, options });
     }
   }
-  const scope = {};
-  // A frame is a turn of the microtasks here: what waits for two of them has waited when a test has waited for a task.
-  const requestAnimationFrame = (run) => queueMicrotask(run);
-  new Function('document', 'localStorage', 'location', 'matchMedia', 'URLSearchParams', 'indexedDB', 'setTimeout', 'requestAnimationFrame', 'MutationObserver', 'Worker', 'window', 'CustomEvent', script)(document, localStorage, { search }, matchMedia, URLSearchParams, indexedDB ?? undefined, setTimeout, requestAnimationFrame, MutationObserver, Worker, scope, CustomEvent);
-  return { attributes, events, get sheet() { return head.find((node) => node.id === LOOK_SHEET_ID); }, head, timers, parsed, observers, workers, scope, reads };
+  const warnings = [];
+  const console = { warn: (text) => warnings.push(text) };
+  new Function('document', 'localStorage', 'location', 'matchMedia', 'URLSearchParams', 'setTimeout', 'Worker', 'CustomEvent', 'console', script)(document, localStorage, { search }, matchMedia, URLSearchParams, setTimeout, Worker, CustomEvent, console);
+  return { attributes, events, get sheet() { return head.find((node) => node.id === LOOK_SHEET_ID); }, get script() { return head.find((node) => node.id === SHEET_SCRIPT_ID); }, head, appended, written, writes, warnings, timers, workers };
 }
+
+/** The page sheet as the worker's script gives it its element: each layer's sheet, or a refusal, in a microtask. */
+const pageSheets = (answer) => ({ asked: [], pageSheet(layer) { this.asked.push(layer); return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer); } });
 
 describe('the appearance', () => {
   test('one shape: anything stored or asked for that is not an allowed value is the default’s', () => {
@@ -144,6 +133,11 @@ describe('the appearance', () => {
     assert.equal(withoutShared(link), 'https://example.com/components/button/?tab=specs#anatomy');
   });
 
+  test('markup for the parser: each value written as an attribute’s, an empty attribute bare, a script closed', () => {
+    assert.equal(markupOf('link', { rel: 'stylesheet', href: '/a.css?x=1&y="2"', 'data-docs-look-sheet': '' }), '<link rel="stylesheet" href="/a.css?x=1&amp;y=&quot;2&quot;" data-docs-look-sheet>');
+    assert.equal(markupOf('script', { src: '/w.js' }), '<script src="/w.js"></script>');
+  });
+
   test('the head’s script: the default on a first visit, a blocked storage, an older key or a broken value; the stored one otherwise', () => {
     for (const stored of [null, new Error('blocked'), '{', 'dark']) {
       const { attributes } = boot({ stored });
@@ -153,56 +147,35 @@ describe('the appearance', () => {
       assert.equal(attributes[CONTRAST_ATTR], undefined);
     }
     assert.equal(boot({ dark: true }).attributes[THEME_ATTR], 'dark');
-    const { attributes, head } = boot({ stored: JSON.stringify({ mode: 'dark', contrast: 'high', look: GALLERY_LOOK }), blocking: true });
+    const { attributes, head } = boot({ stored: JSON.stringify({ mode: 'dark', contrast: 'high', look: GALLERY_LOOK }) });
     assert.deepEqual(attributes, { [THEME_ATTR]: 'dark', [TANREI_THEME_ATTR]: 'dark', [MODE_ATTR]: 'dark', [CONTRAST_ATTR]: 'high', [LOOK_ATTR]: GALLERY_LOOK });
     assert.deepEqual(head.map((node) => node.localName), ['link'], 'the look’s sheet, and nothing else');
     assert.deepEqual(boot().head, [], 'the default system: no sheet of its own');
   });
 
-  test('the head’s script under a gallery example: its sheet linked on the root, the first paint held for it, at most REVEAL_AFTER', () => {
+  test('the head’s script under a gallery example: its sheet’s link written for the parser, which holds the first paint for it in every engine; nothing hidden, no time limit', () => {
     const stored = JSON.stringify({ look: GALLERY_LOOK });
-    // An engine that blocks rendering on it: the first paint waits for the sheet, and nothing is hidden.
-    const blocked = boot({ stored, blocking: true });
-    assert.equal(blocked.sheet.localName, 'link');
-    assert.deepEqual([blocked.sheet.rel, blocked.sheet.href, blocked.sheet.blocking.tokens], ['stylesheet', SHEETS[GALLERY_LOOK], ['render']]);
-    assert.equal(blocked.sheet.getAttribute('data-docs-look-sheet'), '', 'marked as a look’s sheet');
-    assert.equal(blocked.attributes[PENDING_ATTR], undefined);
-    assert.deepEqual(blocked.timers, []);
-    blocked.sheet.fire('load');
-    assert.equal(blocked.attributes[LOOK_ATTR], GALLERY_LOOK);
-    // An engine that does not: the page hidden until the sheet has loaded.
-    const hidden = boot({ stored });
-    assert.equal(hidden.sheet.href, SHEETS[GALLERY_LOOK]);
-    assert.equal(hidden.attributes[PENDING_ATTR], '');
-    assert.deepEqual(hidden.timers.map((timer) => timer.ms), [REVEAL_AFTER]);
-    hidden.sheet.fire('load');
-    assert.equal(hidden.attributes[PENDING_ATTR], undefined, 'shown once it is in');
-    hidden.timers[0].run();
-    assert.deepEqual([hidden.attributes[LOOK_ATTR], hidden.attributes[LATE_ATTR], hidden.sheet?.href], [GALLERY_LOOK, undefined, SHEETS[GALLERY_LOOK]], 'the time limit changes nothing once the sheet is in');
-    assert.deepEqual(hidden.events, [], 'and nothing is announced');
-    // Not in after REVEAL_AFTER: the page is shown in the default system, and the sheet fetched for the next page.
-    const slow = boot({ stored });
-    const link = slow.sheet;
-    slow.timers[0].run();
-    assert.equal(slow.attributes[PENDING_ATTR], undefined);
-    assert.deepEqual([slow.attributes[LOOK_ATTR], slow.attributes[LATE_ATTR]], [DEFAULT, GALLERY_LOOK], 'drawn in the default system, and marked with the look that came too late');
-    assert.deepEqual(slow.events, [{ type: APPEARANCE_EVENT, detail: { appearance: { mode: 'system', contrast: 'standard', look: DEFAULT }, shared: false } }], 'and announced as any change of look is: the header says what is drawn');
-    assert.equal(slow.sheet, undefined, 'no look’s sheet on this page');
-    assert.deepEqual(slow.head.map((node) => [node.rel, node.href]), [['prefetch', SHEETS[GALLERY_LOOK]]]);
-    link.fire('load');
-    assert.equal(slow.attributes[LOOK_ATTR], DEFAULT, 'a sheet that arrives later is not put in: it would move everything drawn');
-    // A sheet that cannot be had: the default system at once.
-    const failed = boot({ stored, blocking: true });
+    const run = boot({ stored });
+    assert.deepEqual(run.written, [`<link rel="stylesheet" href="${SHEETS[GALLERY_LOOK]}" id="${LOOK_SHEET_ID}" data-docs-look-sheet>`], 'a link the parser puts in the head: render-blocking');
+    assert.deepEqual(run.appended, [], 'none appended by the script: a stylesheet a script appends holds no first paint in Firefox or WebKit');
+    assert.equal(run.sheet.localName, 'link');
+    assert.deepEqual([run.sheet.rel, run.sheet.href, run.sheet.getAttribute('data-docs-look-sheet')], ['stylesheet', SHEETS[GALLERY_LOOK], '']);
+    assert.deepEqual(run.timers, [], 'no time limit');
+    run.sheet.fire('load');
+    assert.deepEqual([run.attributes[LOOK_ATTR], run.attributes[LATE_ATTR]], [GALLERY_LOOK, undefined]);
+    assert.deepEqual(run.events, [], 'and nothing is announced');
+    // A sheet that cannot be had: the default system, and the change announced: the header says what is drawn.
+    const failed = boot({ stored });
     failed.sheet.fire('error');
     assert.deepEqual([failed.attributes[LOOK_ATTR], failed.attributes[LATE_ATTR], failed.sheet], [DEFAULT, GALLERY_LOOK, undefined]);
-    assert.deepEqual(failed.events.map((event) => [event.type, event.detail.appearance.look]), [[APPEARANCE_EVENT, DEFAULT]]);
+    assert.deepEqual(failed.events, [{ type: APPEARANCE_EVENT, detail: { appearance: { mode: 'system', contrast: 'standard', look: DEFAULT }, shared: false } }]);
     // A look the build names no sheet for (the dev server's before it serves one) is drawn without one.
     assert.deepEqual(boot({ stored, script: appearanceBootstrap(bootConfig(looks, BUILD)) }).head, []);
   });
 
   test('the head’s script shows what the address shares over what is stored, and marks it shared', () => {
     const stored = JSON.stringify({ mode: 'light', contrast: 'medium', look: DEFAULT });
-    const { attributes, sheet } = boot({ stored, search: `?look=${GALLERY_LOOK}&mode=dark`, blocking: true });
+    const { attributes, sheet } = boot({ stored, search: `?look=${GALLERY_LOOK}&mode=dark` });
     assert.equal(sheet.href, SHEETS[GALLERY_LOOK], 'drawn in the look it shares');
     assert.deepEqual(attributes, { [THEME_ATTR]: 'dark', [TANREI_THEME_ATTR]: 'dark', [MODE_ATTR]: 'dark', [CONTRAST_ATTR]: 'medium', [LOOK_ATTR]: GALLERY_LOOK, [SHARED_ATTR]: '' });
     assert.equal(boot({ search: '?look=not-a-system' }).attributes[LOOK_ATTR], DEFAULT, 'an unknown look is the default');
@@ -213,126 +186,97 @@ describe('the appearance', () => {
     assert.equal(normalize({ look: CUSTOM_LOOK }, looks, DEFAULT).look, DEFAULT, 'no theme kept: the default look');
     assert.equal(normalize({ look: CUSTOM_LOOK }, looks, DEFAULT, true).look, CUSTOM_LOOK);
     assert.ok(!looks.includes(CUSTOM_LOOK), 'no shipped system has the look’s name');
-    assert.deepEqual(customOf({ hash: 'k3x9', layer: { id: 'acme', extends: GALLERY_LOOK } }), { hash: 'k3x9' });
+    const layer = { id: 'acme', extends: GALLERY_LOOK };
+    assert.deepEqual(customOf({ hash: 'k3x9', layer }), { hash: 'k3x9', layer });
     for (const broken of [null, 'x', { hash: 'k3x9' }, { layer: {} }, { hash: '"]{}', layer: {} }, { hash: 'K', layer: {} }]) assert.equal(customOf(broken), null, JSON.stringify(broken));
     assert.equal(sheetKey(BUILD, 'k3x9'), `${BUILD}:k3x9`);
+    // Its sheet, kept with its key: read only under that key.
+    assert.equal(keptSheetOf({ key: sheetKey(BUILD, 'k3x9'), css: 'x' }, sheetKey(BUILD, 'k3x9')), 'x');
+    for (const other of [null, 'x', { key: sheetKey('fedcba9876543210', 'k3x9'), css: 'x' }, { key: sheetKey(BUILD, 'k3x9') }, { key: sheetKey(BUILD, 'k3x9'), css: 1 }]) assert.equal(keptSheetOf(other, sheetKey(BUILD, 'k3x9')), null, JSON.stringify(other));
   });
 
-  test('the head’s script under the reader’s theme: the look, the marks, and the page hidden until the sheet is in', async () => {
+  test('the head’s script under the reader’s theme with its sheet kept: put in place at once, before anything is drawn', () => {
     const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: GALLERY_LOOK } });
     const stored = JSON.stringify({ mode: 'dark', contrast: 'standard', look: CUSTOM_LOOK });
-    // No sheet yet (IndexedDB holds none): hidden, and shown after REVEAL_AFTER whatever happens — in the default system,
-    // which that page keeps: a sheet put in later would move everything drawn.
-    const waiting = boot({ stored, custom, sheets: {} });
-    assert.equal(waiting.attributes[LOOK_ATTR], CUSTOM_LOOK);
-    assert.equal(waiting.attributes[CUSTOM_ATTR], '');
-    assert.equal(waiting.attributes[PENDING_ATTR], '');
-    assert.equal(waiting.head.filter((node) => node.localName === 'link').length, 0, 'no gallery example’s sheet, whatever the theme extends');
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(waiting.attributes[PENDING_ATTR], '', 'still hidden: the modules compute the sheet');
-    assert.equal(waiting.attributes[MISSING_ATTR], sheetKey(BUILD, 'k3x9'), 'and told that IndexedDB holds none, under the key it is computed under');
-    assert.deepEqual(waiting.timers.map((timer) => timer.ms), [REVEAL_AFTER]);
-    waiting.timers[0].run();
-    assert.equal(waiting.attributes[PENDING_ATTR], undefined);
-    assert.equal(waiting.attributes[LOOK_ATTR], DEFAULT, 'drawn in the default system');
-    assert.equal(waiting.attributes[LATE_ATTR], CUSTOM_LOOK, 'and marked: the modules keep the sheet for the next page');
-    assert.deepEqual(waiting.events, [{ type: APPEARANCE_EVENT, detail: { appearance: { mode: 'dark', contrast: 'standard', look: DEFAULT }, shared: false } }], 'and announced: the header says the default system, not the reader’s theme');
-
-    // The sheet in IndexedDB, under this build's key and the theme's hash: put in place, and the page shown.
     const css = '@layer tanrei.tokens { :root { --tanrei-sys-color-primary: #0b6e4f; } }';
-    const found = boot({ stored, custom, sheets: { [sheetKey(BUILD, 'k3x9')]: css } });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    const style = found.sheet;
-    assert.equal(style?.localName, 'style');
-    assert.equal(style?.textContent, css);
-    assert.equal(style.getAttribute('data-key'), sheetKey(BUILD, 'k3x9'));
-    assert.equal(found.attributes[PENDING_ATTR], undefined);
-    assert.equal(found.attributes[MISSING_ATTR], undefined);
-    found.timers[0].run();
-    assert.deepEqual([found.attributes[LOOK_ATTR], found.attributes[LATE_ATTR]], [CUSTOM_LOOK, undefined], 'the time limit changes nothing once the sheet is in');
-    assert.deepEqual(found.events, [], 'and nothing is announced');
-    // Another build's sheet is not used.
-    const other = boot({ stored, custom, sheets: { [sheetKey('fedcba9876543210', 'k3x9')]: css } });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(other.sheet, undefined);
-    assert.equal(other.attributes[PENDING_ATTR], '');
-    // IndexedDB that fails, or is not there: hidden until the modules say, at most REVEAL_AFTER.
-    const none = boot({ stored, custom });
-    assert.equal(none.attributes[PENDING_ATTR], '');
-    assert.deepEqual(none.timers.map((timer) => timer.ms), [REVEAL_AFTER]);
+    const found = boot({ stored, custom, sheet: JSON.stringify({ key: sheetKey(BUILD, 'k3x9'), css }) });
+    assert.deepEqual([found.attributes[LOOK_ATTR], found.attributes[CUSTOM_ATTR], found.attributes[LATE_ATTR]], [CUSTOM_LOOK, '', undefined]);
+    assert.equal(found.sheet?.localName, 'style');
+    assert.equal(found.sheet?.textContent, css);
+    assert.equal(found.sheet.getAttribute('data-key'), sheetKey(BUILD, 'k3x9'));
+    assert.deepEqual([found.written, found.workers, found.timers, found.events], [[], [], [], []], 'nothing computed, nothing waited for, nothing announced');
+    assert.equal(found.head.filter((node) => node.localName === 'link').length, 0, 'no gallery example’s sheet, whatever the theme extends');
   });
 
-  test('the head’s script under the reader’s theme with no sheet kept: the module after it run at once, as a script of its own, once the parser has put it there', async () => {
-    const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: GALLERY_LOOK } });
-    const stored = JSON.stringify({ look: CUSTOM_LOOK });
-    const module = { localName: 'script', type: 'module', src: '/_astro/ThemeProvider.js' };
-    const started = (run) => run.head.filter((node) => node.localName === 'script').map((node) => [node.type, node.src]);
-    // Parsed already (after the rule the script appended): asked for at once.
-    const ready = boot({ stored, custom, sheets: {}, after: [module] });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.deepEqual(started(ready), [['module', module.src]]);
-    assert.deepEqual(ready.observers, []);
-    // Not parsed yet: asked for once the parser puts it in the head.
-    const later = boot({ stored, custom, sheets: {}, after: [] });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.deepEqual(started(later), []);
-    assert.equal(later.observers.length, 1);
-    later.parsed.push(module);
-    later.observers[0].observer.callback();
-    assert.deepEqual(started(later), [['module', module.src]]);
-    assert.deepEqual(later.observers, [], 'and the head no longer watched');
-    // A sheet kept: nothing asked for (the module runs in its turn), and no mark.
-    const kept = boot({ stored, custom, sheets: { [sheetKey(BUILD, 'k3x9')]: 'x' }, after: [module] });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.deepEqual(started(kept), []);
-    assert.equal(kept.attributes[MISSING_ATTR], undefined);
-  });
-
-  test('the head’s script under the reader’s theme with no sheet kept: the worker that computes it started at once, where the build names its script, and left for the module', async () => {
-    const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: GALLERY_LOOK } });
+  test('the head’s script under the reader’s theme with no sheet kept for this build and theme: the worker’s script written for the parser, and the sheet computed in the microtasks after it, kept', async () => {
+    const layer = { id: 'acme', extends: GALLERY_LOOK };
+    const custom = JSON.stringify({ hash: 'k3x9', layer });
     const stored = JSON.stringify({ look: CUSTOM_LOOK });
     const key = sheetKey(BUILD, 'k3x9');
-    const WORKER = '/_astro/sheet-worker-0a1b2c3d.js';
-    const script = appearanceBootstrap(bootConfig(looks, BUILD, WORKER));
-    const started = [{ url: WORKER, options: { type: 'module' } }];
-    // Storage names another sheet as the one IndexedDB keeps (or none): IndexedDB is not asked, and the sheet is
-    // computed at once — the root marked, the worker started, before the script ends.
-    for (const held of [null, sheetKey(BUILD, 'other1'), sheetKey('fedcba9876543210', 'k3x9')]) {
-      const missing = boot({ stored, custom, sheets: {}, held, script });
-      assert.deepEqual([missing.attributes[MISSING_ATTR], missing.workers, missing.reads.count], [key, started, 0], `held: ${held}`);
-      assert.ok(missing.scope[EARLY_WORKER], 'where the module takes it');
-    }
-    // Storage names this sheet, and IndexedDB does not hold it after all (its write failed, or is not done yet): computed
-    // once IndexedDB has answered.
-    const lost = boot({ stored, custom, sheets: {}, held: key, script });
-    assert.deepEqual([lost.attributes[MISSING_ATTR], lost.workers, lost.reads.count], [undefined, [], 1]);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.deepEqual([lost.attributes[MISSING_ATTR], lost.workers], [key, started]);
-    // A sheet kept, another look, or no address (`astro dev`): no worker.
-    for (const [why, run] of [
-      ['a sheet kept', boot({ stored, custom, sheets: { [key]: 'x' }, script })],
-      ['another look', boot({ stored: JSON.stringify({ look: GALLERY_LOOK }), custom, sheets: {}, script })],
-      ['no address', boot({ stored, custom, sheets: {} })],
-    ]) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      assert.deepEqual([run.workers, run.scope[EARLY_WORKER]], [[], undefined], why);
+    const css = '@layer tanrei.tokens { :root { --tanrei-sys-color-primary: #0b6e4f; } }';
+    for (const sheet of [null, JSON.stringify({ key: sheetKey(BUILD, 'other1'), css: 'x' }), JSON.stringify({ key: sheetKey('fedcba9876543210', 'k3x9'), css: 'x' }), '{']) {
+      const run = boot({ stored, custom, sheet });
+      assert.deepEqual(run.written, [`<script src="${WORKER}" id="${SHEET_SCRIPT_ID}"></script>`], `a classic script of the head, which the parser runs before it reads the body (kept: ${sheet})`);
+      assert.deepEqual([run.sheet, run.workers, run.timers, run.appended], [undefined, [], [], []], 'no sheet yet, no worker, no time limit');
+      // The script runs, and gives its element the page sheet: the sheet is in once the microtasks after it have run.
+      const sheets = pageSheets(css);
+      run.script.fire(PAGE_SHEETS_EVENT, { type: PAGE_SHEETS_EVENT, detail: sheets });
+      run.script.fire('load');
+      assert.deepEqual(sheets.asked, [layer], 'the layer kept is asked for');
+      await null;
+      assert.equal(run.sheet?.localName, 'style');
+      assert.equal(run.sheet?.textContent, css);
+      assert.equal(run.sheet.getAttribute('data-key'), key);
+      assert.deepEqual(JSON.parse(run.writes[SHEET_KEY]), { key, css }, 'and kept for the next page');
+      assert.deepEqual([run.attributes[LOOK_ATTR], run.attributes[LATE_ATTR], run.events, run.warnings], [CUSTOM_LOOK, undefined, [], []]);
     }
   });
 
-  test('the head’s script with a theme kept and another look: nothing hidden for the theme, the mark that one is kept; with none kept, the look `custom` is the default', () => {
+  test('the head’s script under the reader’s theme whose sheet cannot be had before the page is drawn: the default system, announced, and the sheet left to the modules', async () => {
     const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: DEFAULT } });
-    const other = boot({ stored: JSON.stringify({ look: GALLERY_LOOK }), custom, sheets: {}, blocking: true });
+    const stored = JSON.stringify({ mode: 'dark', look: CUSTOM_LOOK });
+    const drawnDefault = { type: APPEARANCE_EVENT, detail: { appearance: { mode: 'dark', contrast: 'standard', look: DEFAULT }, shared: false } };
+    const lateOf = (run) => [run.attributes[LOOK_ATTR], run.attributes[LATE_ATTR], run.sheet, run.events];
+    // The theme cannot be computed (the engine refuses the layer).
+    const refused = boot({ stored, custom });
+    refused.script.fire(PAGE_SHEETS_EVENT, { type: PAGE_SHEETS_EVENT, detail: pageSheets(new Error('no palette')) });
+    await null;
+    await null;
+    assert.deepEqual(lateOf(refused), [DEFAULT, CUSTOM_LOOK, undefined, [drawnDefault]]);
+    assert.match(refused.warnings.join('\n'), /no palette/, 'and the console says why');
+    assert.equal(refused.writes[SHEET_KEY], undefined);
+    // The worker's script does not load, or loads and gives no page sheet.
+    const missing = boot({ stored, custom });
+    missing.script.fire('error');
+    assert.deepEqual(lateOf(missing), [DEFAULT, CUSTOM_LOOK, undefined, [drawnDefault]]);
+    const silent = boot({ stored, custom });
+    silent.script.fire('load');
+    assert.deepEqual(lateOf(silent), [DEFAULT, CUSTOM_LOOK, undefined, [drawnDefault]]);
+    // The build names no worker's script (`astro dev`): at once.
+    const dev = boot({ stored, custom, script: appearanceBootstrap(bootConfig(looks, BUILD, null, SHEETS)) });
+    assert.deepEqual(dev.written, []);
+    assert.deepEqual(lateOf(dev), [DEFAULT, CUSTOM_LOOK, undefined, [drawnDefault]]);
+  });
+
+  test('the head’s script with a theme kept and another look: nothing computed for the theme, the mark that one is kept; with none kept, the look `custom` is the default', () => {
+    const custom = JSON.stringify({ hash: 'k3x9', layer: { id: 'acme', extends: DEFAULT } });
+    const other = boot({ stored: JSON.stringify({ look: GALLERY_LOOK }), custom });
     assert.equal(other.attributes[LOOK_ATTR], GALLERY_LOOK);
     assert.equal(other.attributes[CUSTOM_ATTR], '');
-    assert.equal(other.attributes[PENDING_ATTR], undefined);
     assert.equal(other.sheet.href, SHEETS[GALLERY_LOOK], 'the look’s own sheet');
-    assert.deepEqual(other.timers, []);
-    const gone = boot({ stored: JSON.stringify({ look: CUSTOM_LOOK }), sheets: {} });
+    assert.equal(other.script, undefined, 'no worker’s script');
+    const gone = boot({ stored: JSON.stringify({ look: CUSTOM_LOOK }) });
     assert.equal(gone.attributes[LOOK_ATTR], DEFAULT);
     assert.equal(gone.attributes[CUSTOM_ATTR], undefined);
-    assert.equal(gone.attributes[PENDING_ATTR], undefined);
+    assert.deepEqual(gone.written, []);
     // A shared link cannot name the reader's theme for someone who keeps none.
     assert.equal(boot({ search: `?look=${CUSTOM_LOOK}` }).attributes[LOOK_ATTR], DEFAULT);
+  });
+
+  test('the worker’s file, run by a page as a classic script, gives its element the page sheet under the event the head’s script listens for', () => {
+    assert.equal(bootConfig(looks).custom.event, PAGE_SHEETS_EVENT);
+    assert.match(read('../../packages/studio/src/sheet-worker.ts'), /dispatchEvent\(new CustomEvent\(PAGE_SHEETS_EVENT, \{ detail: pageSheets \}\)\)/);
+    assert.match(read('astro.config.mjs'), /worker: \{ format: 'iife'/, 'bundled as a classic script');
   });
 
   test('a document outside the frame reads the same key: the scheme the reader forced, and the contrast', () => {
