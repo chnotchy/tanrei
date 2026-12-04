@@ -17,6 +17,7 @@ import { holdClock, releaseClock } from '../../../test/page-clock.js';
 import { attachPressLog, logPresses, notePress } from '../../../test/press-log.js';
 import { clickCentre, heldPress } from '../../../test/watched-press.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { askForFrame } from '../../../test/frame-asked.js';
 import { contrastChecked } from '../../../test/contrast-checked.js';
 
 const spec = loadSpec('snackbar');
@@ -3303,5 +3304,23 @@ test.describe('a change of the text alone, laid out in the frame that draws it',
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(settled), 'the text in the face that arrived, its action on its own row and cut, drawn whole in one frame').toEqual({ stacked: true, expand: true, frames: 1 });
     expect(await loopErrors(page)).toEqual([]);
+  });
+
+  test('SNK-16, SNK-23, SNK-24: laid out again for a token written on the root, snackbars drawn in place with the action on its own row or expanded move nothing on the page — its scroll position stays', async ({ page }) => {
+    // Each is measured with its text collapsed and its action inline: laid out shorter for that measurement, what
+    // follows it rose, and WebKit's scroll anchoring moved the page's scroll position by as much and kept it there.
+    await mountFixtures(page, spec, { icons: true, reducedMotion: true });
+    for (const id of ['expanded-scrolls', 'inverse-expanded', 'action-own-row']) {
+      await page.evaluate((fixture) => {
+        document.querySelector(`[data-fixture="${fixture}"]`)!.scrollIntoView({ block: 'end' });
+        window.scrollBy(0, 40);
+      }, id);
+      await askForFrame(page);
+      const before = await page.evaluate(() => scrollY);
+      expect(before, `${id}: the page is scrolled`).toBeGreaterThan(0);
+      for (const opacity of ['0', '0.3', '0.5']) await override(page, { [T('action-tonal-layer-opacity')]: opacity });
+      expect(await page.evaluate(() => scrollY), id).toBe(before);
+      await override(page, { [T('action-tonal-layer-opacity')]: '' });
+    }
   });
 });

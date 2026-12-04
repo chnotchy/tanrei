@@ -457,6 +457,13 @@ export class TanreiSnackbar extends TanreiElement {
     const toggle = (name: string, on: boolean) => {
       if (bar.classList.contains(name) !== on) bar.classList.toggle(name, on);
     };
+    // A bar drawn in place with its action on its own row or expanded keeps its height while it is measured so: it
+    // would be laid out shorter for the measurement, and what follows it on the page higher, and WebKit's scroll
+    // anchoring moved the page's scroll position for that layout and kept it there (10 px at each token written on the
+    // root, which lays every snackbar out). Its rows start at its top (`align-content: start`) and size to their content,
+    // so the text is measured as it would be without it; given back before the frame, it is never drawn.
+    const held = !this.hosted && (bar.classList.contains('stacked') || bar.classList.contains('expanded'));
+    if (held) bar.style.setProperty('block-size', `${laidHeight(bar)}px`);
     toggle('stacked', false);
     toggle('expanded', false);
     const stacked = !!action && (lines(title) + lines(message) > 2 || action.scrollWidth > action.clientWidth + 0.5);
@@ -464,6 +471,7 @@ export class TanreiSnackbar extends TanreiElement {
     const expandable = cut(title) || cut(message);
     toggle('stacked', this.stacked);
     toggle('expanded', this.showsExpanded);
+    if (held) bar.style.removeProperty('block-size');
     const scrolls = this.showsExpanded && text.scrollHeight > text.clientHeight + 0.5;
     // Measured in a face that is still loading, it is laid out again once the faces are ready.
     this.faces.measured();
