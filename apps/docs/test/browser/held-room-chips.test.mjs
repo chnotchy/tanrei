@@ -16,7 +16,9 @@ import { heldRoomTests, PHONE, WIDE } from './held-room.mjs';
  * high before, 152 px drawn at 1440, 204 px at a phone's width; the Tag group's figure of filters and entries 100 px
  * before, 256 px drawn); a tag group laid its members out as words with spaces between them; and a callout and an empty
  * state wrote neither their `headline` nor the row of their actions (the Callout's first figure 322 px before, 404 px
- * drawn; the Empty state's 328 px before, 532 px drawn).
+ * drawn; the Empty state's 328 px before, 532 px drawn). In a column of 14rem, an empty state's Button whose label is
+ * longer than its line wraps that label once it is defined (EMP-11): when the cloak held a Button on one line, the
+ * Empty state's figure 22 was 32 px lower before (44 px at a phone's width).
  */
 const CASES = [
   { url: '/components/chip/', viewport: WIDE, look: '#docs-figure-1-stage' },
@@ -36,11 +38,6 @@ const ENTRIES = "a chip field draws its entries from its `value`, a list written
 const KNOWN = [
   { url: '/components/chip-field/', box: '#docs-figure-1-stage', why: ENTRIES },
   { url: '/components/chip-field/', box: '#docs-figure-3-stage', why: ENTRIES },
-  {
-    url: '/components/empty-state/',
-    box: '#docs-figure-22-stage',
-    why: 'in a column of 14rem, a Button whose label is longer than its line wraps that label once the empty state tells it its place (EMP-11): the cloak holds a Button on one line, so the figure is 32 px lower before',
-  },
 ];
 
 heldRoomTests({ cases: CASES, known: KNOWN });
