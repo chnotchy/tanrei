@@ -2230,6 +2230,12 @@ export class TanreiNavigationDrawer extends TanreiElement {
    */
   private lookUnsized = false;
   private readonly itemsSizes = new ResizeWatch(() => this.itemsSized());
+  /**
+   * NVD-19, NVD-57: the groups that unfold while the row focus was given to as the drawer opened is kept wholly in view
+   * (`keepWhole`), and that keeping: each change of their size shows the row whole again.
+   */
+  private readonly unfolding = new ResizeWatch(() => this.keptWhole?.());
+  private keptWhole: (() => void) | null = null;
 
   /** @internal NVD-62: the drawer's first frame is not drawn yet: its groups read it (a group opened for the selection stays open until then, NVD-58). */
   get arriving(): boolean {
@@ -3444,6 +3450,8 @@ export class TanreiNavigationDrawer extends TanreiElement {
     // to be measured.
     this.itemsSizes.stop();
     this.columnSizes.stop();
+    this.unfolding.stop();
+    this.keptWhole = null;
     cancelPhaseRead(this.resizeRead);
     cancelPhaseRead(this.sizesRead);
     cancelPhaseRead(this.mainActionRead);
@@ -4053,6 +4061,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
       if (this.hasFocus()) {
         // NVD-57, NVD-61: the focus the drawer gives shows its cell whole, whatever the browser does with a focus() call.
         this.showWhole(shower);
+        if (this.shown) this.keepWhole(shower);
         return;
       }
     }
@@ -4088,9 +4097,44 @@ export class TanreiNavigationDrawer extends TanreiElement {
     void Promise.all(undrawn).then(() => this.payFocus(run, also, true));
   }
 
-  /** The first renders of the elements inside the drawer that have not rendered yet (NVD-19: their cells are not drawn). */
+  /**
+   * The renders still to come of the elements inside the drawer: their first, or one they were asked for and have not
+   * made yet (NVD-19: their cells are not drawn as they will be). A collapsible drawer that widens from its column tells
+   * its cells they are expanded in the update that opens it: until they have drawn that, a group's items are not drawn
+   * and take no focus, and the rows stand where the column put them.
+   */
   private undrawn(): Promise<boolean>[] {
-    return [...this.querySelectorAll('*')].flatMap((element) => ((element as Partial<TanreiElement>).hasUpdated === false ? [(element as TanreiElement).updateComplete] : []));
+    return [...this.querySelectorAll('*')].flatMap((element) => {
+      const { hasUpdated, isUpdatePending } = element as Partial<TanreiElement>;
+      return hasUpdated === false || isUpdatePending ? [(element as TanreiElement).updateComplete] : [];
+    });
+  }
+
+  /**
+   * NVD-19, NVD-57: the row that shows the selection, given focus as the drawer is shown, stays wholly inside the space
+   * its items scroll in while the open groups unfold — a collapsible drawer that widens from its column reveals their
+   * items over its change of form, and the rows after them move down as they do. Each change of a group's size shows
+   * the row whole again, by the least distance, for as long as it has focus and the drawer is shown; once every group
+   * has settled the watch ends. Where nothing unfolds, nothing moves.
+   */
+  private keepWhole(cell: DrawerCell) {
+    this.unfolding.stop();
+    const groups = this.groups.filter((group) => group.open);
+    if (!groups.length) {
+      this.keptWhole = null;
+      return;
+    }
+    const keep = () => {
+      if (this.keptWhole === keep && this.shown && this.focusedCell() === cell) this.showWhole(cell);
+    };
+    this.keptWhole = keep;
+    for (const group of groups) this.unfolding.watch(group, { box: 'border-box' });
+    void Promise.all(groups.map((group) => group.settled())).then(() => {
+      if (this.keptWhole !== keep) return;
+      keep();
+      this.keptWhole = null;
+      this.unfolding.stop();
+    });
   }
 
   /**

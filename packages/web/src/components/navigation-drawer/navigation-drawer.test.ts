@@ -1778,6 +1778,23 @@ test.describe('the collapsed form', () => {
     }
   });
 
+  for (const reducedMotion of [true, false]) {
+    test(`NVD-19, NVD-57, NVD-40: a collapsible modal drawer opened while its group is open widens from its column and gives focus to the selected destination — one in the group, and one after it in a window too low to hold every row — wholly in view once it is open${reducedMotion ? ', where motion is reduced' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width: 600, height: 480 });
+      for (const value of ['a1', 'd16']) {
+        await mount(page, [tallColumn(value, true)], { reducedMotion });
+        await restyle(drawer(page, 'tall'), { 'block-size': '100vh' });
+        await setProps(page, 'tall', { open: true });
+        await askForFrame(page);
+        await motionEnded(page);
+        expect(await activeValue(page), `NVD-19: focus on ${value}`).toBe(value);
+        const { row, space } = await tallLook(page, value);
+        expect(row!.top, `NVD-57: ${value} wholly inside the items' space`).toBeGreaterThanOrEqual(space.top - 1);
+        expect(row!.bottom, `NVD-57: ${value} wholly inside the items' space`).toBeLessThanOrEqual(space.bottom + 1);
+      }
+    });
+  }
+
   test('NVD-40: closing, the drawer is never swapped for another look — 800 wide the dialog narrows to its column and its color, elevation, corners and edge move to the column’s with it, in every engine, the column then drawn as its last frame was, and the selected destination’s color moves with its width, focused or not (NVD-35); 390 wide the modal drawer slides all the way out before it leaves, its scrim gone from the first frame (MOT-8); 1280 wide the standard drawer keeps its look while it collapses — and the column’s last look is the docked column’s', async ({ page }) => {
     const docs = (open: boolean) => [rail('r', MAIL, { responsive: true, open, expanded: true })];
     // 1280: the docked drawer collapses to its column (NVD-35); its look is the standard drawer's throughout.

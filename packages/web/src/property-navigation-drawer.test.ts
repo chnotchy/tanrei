@@ -369,13 +369,6 @@ function expected(action: Action, before: Seen, after: Seen, model: Model): Expe
     // standard drawer, which moves focus in as it opens (NVD-28), while NVD-106 moves none where the product shows it by
     // standardHidden. The web moves none; either is taken.
     if (responsive && kind === 'standard') return { focus: { anyOf: ['kept', 'shower'] } };
-    // Left out: a collapsible modal drawer that widens from its column while its group is open draws the group's rows
-    // only once it is expanded, and the opening takes focus in the column's layout — to the drawer itself where the
-    // selection is in the group (its row not drawn yet), and to a row the group's rows then push out of the items'
-    // space where it comes after them (NVD-19, NVD-57: focus to the selected destination, which is then in view). Focus
-    // is still checked to be inside it. Shortest sequence: a collapsible modal drawer, its group open, 600 × 480; open
-    // it by script with value a0 (focus on the drawer, not a0) or d16 (d16 focused at 544–580, the items' space 48–480).
-    if (kind === 'column' && !held && before.groupOpen) return { focus: 'inside' };
     return { focus: 'shower', inView: true };
   };
   switch (action.kind) {
