@@ -138,6 +138,12 @@
       "dependsOn": [
         "^generate"
       ]
+    },
+    "@tanrei/tokens-build#generate": {
+      "cache": false,
+      "dependsOn": [
+        "^generate"
+      ]
     }
   }
 }
