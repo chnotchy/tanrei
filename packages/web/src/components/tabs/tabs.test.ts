@@ -343,7 +343,10 @@ test.describe('selection and keyboard', () => {
   test('TAB-12: one Tab stop, the selected tab; Right and Left wrap over enabled tabs, Home and End, each selecting; mirrored in RTL; Tab goes into the panel', async ({ page }) => {
     const items = [t('a', 'A'), t('b', 'B', { disabled: true }), t('c', 'C'), t('d', 'D')];
     await mountFixtures(page, spec, { fixtures: [fixture('r', items, { value: 'c' }, panels(['a', 'c', 'd'], ['d']))] });
-    await page.evaluate(() => document.body.prepend(Object.assign(document.createElement('button'), { id: 'before', textContent: 'Before' })));
+    await page.evaluate(async () => {
+      document.body.prepend(Object.assign(document.createElement('button'), { id: 'before', textContent: 'Before' }));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
     await wire(page);
     await expect(tabAt(page, 'r', 2)).toHaveAttribute('tabindex', '0');
     for (const n of [0, 3]) await expect(tabAt(page, 'r', n)).toHaveAttribute('tabindex', '-1');
@@ -375,7 +378,10 @@ test.describe('selection and keyboard', () => {
     const long = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel'].map((v, n) => t(v, `${v[0].toUpperCase()}${v.slice(1)} tab`, n === 1 ? { disabled: true } : {}));
     await mountFixtures(page, spec, { fixtures: [fixture('r', long, { value: 'alpha' })] });
     await page.addStyleTag({ content: `.stage[data-fixture='r'] { inline-size: 240px; }` });
-    await page.evaluate(() => document.body.prepend(Object.assign(document.createElement('button'), { id: 'before', textContent: 'Before' })));
+    await page.evaluate(async () => {
+      document.body.prepend(Object.assign(document.createElement('button'), { id: 'before', textContent: 'Before' }));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
     const scroller = track(page, 'r');
     await expect.poll(() => scroller.evaluate((el) => el.scrollWidth > el.clientWidth + 1)).toBe(true);
     /** Whether focus is on the strip itself, inside the row's shadow root. */

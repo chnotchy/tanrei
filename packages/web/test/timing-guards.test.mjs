@@ -526,7 +526,7 @@ export const RULES = {
       'src/components/tab-view/tab-view.test.ts': 6,
       'src/components/table-of-contents/table-of-contents.test.ts': 5,
       'src/components/table/table.test.ts': 21,
-      'src/components/tabs/tabs.test.ts': 7,
+      'src/components/tabs/tabs.test.ts': 6,
       'src/components/tag-group/tag-group.test.ts': 10,
       'src/components/tag/tag.test.ts': 11,
       'src/components/text-field/text-field.test.ts': 1,
