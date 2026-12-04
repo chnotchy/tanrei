@@ -686,8 +686,12 @@ export class AppearController implements ReactiveController {
     this.run++;
     this.opened = true;
     this.instant = instant;
-    if (this.host.isUpdatePending) this.waiting = true;
-    else this.arrive();
+    if (this.host.isUpdatePending) {
+      this.waiting = true;
+      // At once, it is also drawn whole now: a read of the style before that update (the turn's other reads, a
+      // controller's before it renders) would start the entrance the update then finishes at once — a transition run.
+      if (instant) this.arrive();
+    } else this.arrive();
   }
 
   /**
