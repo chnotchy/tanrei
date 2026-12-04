@@ -405,8 +405,17 @@ export function implementationProblems(spec, mapping, source, { where, impl }) {
  * item kinds') and every behavior id must be covered by a test. The reverse also holds: an implementation
  * file for a platform still marked `planned` is a lie in the other direction.
  */
-export function checkParity() {
+export const checkParity = () => parityFindings().problems;
+
+/**
+ * The same check, with the baselines a branch has still to record set apart: `isNew(file, platform, fixtureId)` says
+ * which fixtures are new on the branch (`newFixtures`). Such a fixture's missing baseline goes to `toRecord` instead of
+ * `problems` — the local hooks' mode, since a web baseline is recorded on CI's machine only after the push. Without
+ * `isNew` (CI) it is a problem.
+ */
+export function parityFindings({ isNew = () => false } = {}) {
   const problems = [];
+  const toRecord = [];
   // A component that lives in a layer keeps its tokens next to that layer.
   const layerOf = new Map(JSON.parse(read('specs/inventory.json')).components.map((row) => [row.name, row.layer]));
   for (const { file, spec } of loadResolvedSpecs()) {
@@ -462,10 +471,9 @@ export function checkParity() {
           if (!testSource.includes(id)) problems.push(`${where}: behavior ${id} is not referenced by ${test}`);
         }
       }
-      for (const fixture of spec.fixtures) {
-        const snapshot = paths.snapshot(spec.name, fixture.id);
-        if (!exists(snapshot)) problems.push(`${where}: baseline for fixture "${fixture.id}" is missing (${snapshot})`);
-      }
+      const found = baselineFindings(spec, platform, { file, where, snapshot: paths.snapshot, has: exists, isNew });
+      problems.push(...found.problems);
+      toRecord.push(...found.toRecord);
     }
     if (anyImplemented) {
       for (const page of DOCS_PAGES(spec.name)) {
@@ -473,7 +481,32 @@ export function checkParity() {
       }
     }
   }
-  return problems;
+  return { problems, toRecord };
+}
+
+/**
+ * The baseline of each fixture of `spec` on `platform`: a missing one is a problem, or one to record when
+ * `isNew(file, platform, fixtureId)` holds.
+ */
+export function baselineFindings(spec, platform, { file = `specs/${spec.name}.spec.json`, where = `${file} [${platform}]`, snapshot, has, isNew = () => false }) {
+  const problems = [];
+  const toRecord = [];
+  for (const { id } of spec.fixtures) {
+    const rel = snapshot(spec.name, id);
+    if (has(rel)) continue;
+    if (isNew(file, platform, id)) toRecord.push({ file, platform, component: spec.name, fixture: id, snapshot: rel });
+    else problems.push(`${where}: baseline for fixture "${id}" is missing (${rel})`);
+  }
+  return { problems, toRecord };
+}
+
+/**
+ * The fixtures of `spec` on `platform` whose baseline `baseSpec` (the spec where the branch left main, or null) did
+ * not require: new fixtures, and every fixture of a platform that was not implemented there.
+ */
+export function newFixtures(baseSpec, spec, platform) {
+  const required = IMPLEMENTED.has(baseSpec?.platforms?.[platform]?.status) ? new Set((baseSpec.fixtures ?? []).map((f) => f.id)) : new Set();
+  return new Set(spec.fixtures.map((f) => f.id).filter((id) => !required.has(id)));
 }
 
 /** Every design system layer's id, from tokens/systems/ — the root among them. */
