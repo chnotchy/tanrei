@@ -328,6 +328,7 @@
     --_cloak-pad-end-icon: var(--tanrei-comp-button-container-padding-inline-end-with-icon-medium);
     --_cloak-pad-narrow: var(--tanrei-comp-button-container-padding-inline-narrow-medium);
     --_cloak-wide: var(--tanrei-comp-button-container-width-wide-medium);
+    --_cloak-pad-block: var(--tanrei-comp-button-container-padding-block-medium);
     --_cloak-gap: var(--tanrei-comp-button-container-gap-medium);
     --_cloak-icon: var(--tanrei-comp-button-icon-size-medium);
     --_cloak-icon-alone: var(--tanrei-comp-button-icon-size-without-label-medium);
@@ -354,6 +355,7 @@
     --_cloak-pad-end-icon: var(--tanrei-comp-button-container-padding-inline-end-with-icon-small);
     --_cloak-pad-narrow: var(--tanrei-comp-button-container-padding-inline-narrow-small);
     --_cloak-wide: var(--tanrei-comp-button-container-width-wide-small);
+    --_cloak-pad-block: var(--tanrei-comp-button-container-padding-block-small);
     --_cloak-gap: var(--tanrei-comp-button-container-gap-small);
     --_cloak-icon: var(--tanrei-comp-button-icon-size-small);
     --_cloak-icon-alone: var(--tanrei-comp-button-icon-size-without-label-small);
@@ -368,6 +370,7 @@
     --_cloak-pad-end-icon: var(--tanrei-comp-button-container-padding-inline-end-with-icon-large);
     --_cloak-pad-narrow: var(--tanrei-comp-button-container-padding-inline-narrow-large);
     --_cloak-wide: var(--tanrei-comp-button-container-width-wide-large);
+    --_cloak-pad-block: var(--tanrei-comp-button-container-padding-block-large);
     --_cloak-gap: var(--tanrei-comp-button-container-gap-large);
     --_cloak-icon: var(--tanrei-comp-button-icon-size-large);
     --_cloak-icon-alone: var(--tanrei-comp-button-icon-size-without-label-large);
@@ -402,6 +405,16 @@
   :where(tanrei-button[full-width]):where(:not(:defined):not([hidden])) {
     display: grid;
     inline-size: 100%;
+  }
+  /* An empty state's action is never wider than its line (EMP-6, EMP-11): a Button that would be is given the line's
+     width, and its label wraps, its lines centred, between the size's block paddings, as the empty state tells it to
+     once both are defined — so the Button is as many lines of its label tall as it is drawn (a label of three lines in
+     a column of 14rem: 36 px held on one line, 68 px drawn). */
+  :where(tanrei-empty-state > tanrei-button[slot='actions']):where(:not(:defined):not([hidden])) {
+    max-inline-size: 100%;
+    padding-block: var(--_cloak-pad-block);
+    white-space: normal;
+    text-align: center;
   }
 
   /* A Button Group lays its items out as it will (BGR-1, BGR-7, BGR-12, BGR-17): one row that never wraps, its items
@@ -844,7 +857,10 @@
      label's: in the middle of the container — inside a keycap's edges, the top and the deeper bottom — plus half the
      ascent less the descent of the label's face. A line of the label's text style centred in the box is the flex box's
      first item, and so sets its baseline there, in whatever face the label resolves to: a keycap's an empty one (a
-     zero-width space in the `::before`, of no height under the element's `line-height: 0`), a tag's its label (below). */
+     zero-width space in the `::before`), a tag's its label (below). Each is a line of the label's text role, its line
+     height included, as the element draws its label: an engine rounds a line's half-leading, and a line of no height
+     set the baseline of an empty one up to a pixel above the drawn label's (0.98 px, a small cap in Cupertino's face in
+     Chromium, so that the line of text that held it was 20.5 px high before and 21.48 px once it was defined). */
   :where(tanrei-tag, tanrei-keyboard-shortcut:not(:has(> [data-tanrei-keys])):not([variant='plain'])):where(:not(:defined):not([hidden])) {
     display: inline-flex;
     align-items: center;
@@ -856,6 +872,15 @@
   }
   :where(tanrei-tag, tanrei-keyboard-shortcut:not(:has(> [data-tanrei-keys])):not([variant='plain'])):where(:not(:defined):not([hidden]))::before {
     content: '\200b';
+  }
+  /* A keycap is its size's height, or a line of its legend where that is taller, and its edges add only their
+     difference to that line (KBS-6): the line may reach under the edges, and stays centred between them. */
+  :where(tanrei-keyboard-shortcut:not(:has(> [data-tanrei-keys])):not([variant='plain'])):where(:not(:defined):not([hidden])) {
+    --_cloak-edges: max(var(--tanrei-comp-keyboard-shortcut-outline-bottom-width) - var(--tanrei-comp-keyboard-shortcut-outline-width), var(--tanrei-comp-keyboard-shortcut-outline-width) - var(--tanrei-comp-keyboard-shortcut-outline-bottom-width));
+    block-size: max(var(--tanrei-comp-keyboard-shortcut-container-height-medium), calc(var(--tanrei-comp-keyboard-shortcut-label-typescale-medium-line-height) * var(--tanrei-comp-keyboard-shortcut-label-typescale-medium-font-size) + var(--_cloak-edges)));
+  }
+  :where(tanrei-keyboard-shortcut:not(:has(> [data-tanrei-keys]))[size='small']:not([variant='plain'])):where(:not(:defined):not([hidden])) {
+    block-size: max(var(--tanrei-comp-keyboard-shortcut-container-height-small), calc(var(--tanrei-comp-keyboard-shortcut-label-typescale-small-line-height) * var(--tanrei-comp-keyboard-shortcut-label-typescale-small-font-size) + var(--_cloak-edges)));
   }
   /* A tag is as wide and as high as it is drawn (TAG-1): its label (`label`, an attribute: the `::before` writes it, in
      the label's text style, on one line, centred in the container's height, its baseline the tag's) between the size's
@@ -998,14 +1023,10 @@
   }
 
   :where(tanrei-keyboard-shortcut:not(:has(> [data-tanrei-keys])):not(:defined))::before {
-    font-family: var(--tanrei-comp-keyboard-shortcut-label-typescale-medium-font-family);
-    font-size: var(--tanrei-comp-keyboard-shortcut-label-typescale-medium-font-size);
-    font-weight: var(--tanrei-comp-keyboard-shortcut-label-typescale-medium-font-weight);
+    font: var(--tanrei-comp-keyboard-shortcut-label-typescale-medium-font-weight) var(--tanrei-comp-keyboard-shortcut-label-typescale-medium-font-size)/var(--tanrei-comp-keyboard-shortcut-label-typescale-medium-line-height) var(--tanrei-comp-keyboard-shortcut-label-typescale-medium-font-family);
   }
   :where(tanrei-keyboard-shortcut:not(:has(> [data-tanrei-keys]))[size='small']:not(:defined))::before {
-    font-family: var(--tanrei-comp-keyboard-shortcut-label-typescale-small-font-family);
-    font-size: var(--tanrei-comp-keyboard-shortcut-label-typescale-small-font-size);
-    font-weight: var(--tanrei-comp-keyboard-shortcut-label-typescale-small-font-weight);
+    font: var(--tanrei-comp-keyboard-shortcut-label-typescale-small-font-weight) var(--tanrei-comp-keyboard-shortcut-label-typescale-small-font-size)/var(--tanrei-comp-keyboard-shortcut-label-typescale-small-line-height) var(--tanrei-comp-keyboard-shortcut-label-typescale-small-font-family);
   }
 
   /* Selection controls and indicators: their container size (a switch: the larger of its track and its container, SWT-27,
