@@ -141,7 +141,7 @@ export const styles = css`
     color: inherit;
   }
   /* In the window, "the space it has" is the window less the margin on each side, inside the safe area's side insets. */
-  :host([popover]) .bar {
+  :host([popover]) :is(.bar, .room) {
     --_room: calc(100vw - 2 * ${t('container-margin')} - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
     min-inline-size: min(${t('container-min-width')}, var(--_room));
     max-inline-size: min(${t('container-max-width')}, var(--_room));
@@ -193,7 +193,25 @@ export const styles = css`
      as the host's). */
   :host([placement='top-end']:not([popover])) .bar {
     margin-inline: auto 0;
+  }
+  :host([placement='top-end']:not([popover])) :is(.bar, .room) {
     min-inline-size: max(min(${t('container-min-width')}, 100%), min(100%, (${t('breakpoint-medium')} - 100%) * 100000));
+  }
+
+  /* SNK-16, SNK-23: the room the layout is decided for, which the script watches (snackbar.ts, TanreiSnackbar.sizes): as
+     wide as the bar is with text longer than it may be — between the bar's own least and greatest width — whatever the
+     layout decides, and no height. In place, a row of its own below the bar, of no height, across the width the host
+     is given; shown by a host, out of the flow, across the window as the host may be at most (its side insets and the
+     margin inside them), so that the host, as wide as the bar, takes no width from it. Nothing is drawn. */
+  .room {
+    block-size: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  :host([popover]) .room {
+    position: fixed;
+    left: calc(${t('container-margin')} + var(--_inset-left));
+    right: calc(${t('container-margin')} + var(--_inset-right));
   }
 
   /* SNK-15: the action — its label at least controls.height tall, on its corners. */
@@ -240,8 +258,6 @@ export const styles = css`
     /* SNK-19: outside a host it is centred across the width it is given, as SNK-13 centres it in a host (where the
        host's box is as wide as the bar, so this does nothing). */
     margin-inline: auto;
-    min-inline-size: min(${t('container-min-width')}, 100%);
-    max-inline-size: min(${t('container-max-width')}, 100%);
     min-block-size: ${t('container-min-height')};
     max-block-size: 100%;
     padding-block: max(${t('container-padding-block')}, calc((${t('container-min-height')} - var(--_line)) / 2)) ${t('container-padding-block')};
@@ -250,6 +266,11 @@ export const styles = css`
     box-shadow: ${t('container-elevation')};
     ${unsafeCSS(cornerRadius('--tanrei-comp-snackbar-container-shape'))}
     text-align: start;
+  }
+  /* The bar's least and greatest width, which the room it is laid out for has too. */
+  :is(.bar, .room) {
+    min-inline-size: min(${t('container-min-width')}, 100%);
+    max-inline-size: min(${t('container-max-width')}, 100%);
   }
   /* SNK-31: a status form's edge — a layer of its own before the elevation's (so over its ring and above its shadows),
      outline.width wide outside the bar's bounds and on its corners, where that ring lies: a shadow takes no room, so the

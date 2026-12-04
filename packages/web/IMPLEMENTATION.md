@@ -2611,12 +2611,12 @@ height rounded to the layout unit (1/64 px) but a length cut down to it, so a te
 two lines as a length are 43.984 (cupertino's 17 px × 1.2941), and what lay below moved; the text input rounds back to
 whole lines (`calc-size()` where available). Where script must decide in the report, watch what the decision reads, never
 what it changes, on a box above everything it changes (the chat composer watches a zero-height child `.width` of its
-capsule, not the capsule), and observe each part once (an element observed again is reported again as a new box). Where
-neither is possible, the report only asks the read phase, whose observer watches the root, so its writes are reported in
-the same frame — the frame after the change then draws the old state, a visible jump: say which part in the code. Ask the
-read phase when the element first observes too. `src/resize-loop.test.ts` changes every measuring component's width in a
-box of fixed size and expects each change drawn whole in its own frame; the snackbar and the popover, which still lay out
-in the report what changes the boxes they watch, are marked there as known to fail.
+capsule, not the capsule), observe each part once (an element observed again is reported again as a new box), and let
+go of what a render removes (it is reported once more, at a shallow depth). Where neither is possible, the report only
+asks the read phase, whose observer watches the root, so its writes are reported in the same frame — the frame after the
+change then draws the old state, a visible jump: say which part in the code. Ask the read phase when the element first
+observes too. `src/resize-loop.test.ts` changes every measuring component's width in a box of fixed size and expects each
+change drawn whole in its own frame.
 
 **The primitives** (`src/primitives/`, `src/styles/shape.ts`, `src/styles/icons.ts`, `src/styles/motion.ts`) each carry
 their own selectors and the component's own `--tanrei-comp-<name>-*` tokens, and know nothing of which component uses

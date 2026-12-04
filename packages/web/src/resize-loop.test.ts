@@ -90,8 +90,6 @@ const SUBJECTS: Subject[] = [
   {
     name: 'snackbar, with its button controls (SNK-16, SNK-23, SNK-25)',
     tag: 'tanrei-snackbar',
-    known:
-      'it lays itself out in its resize watch report and watches its bar and its host, whose height the layout changes: a change of width that moves its action or its expand Button leaves them undelivered',
     props: { message: LONG, title: 'Album updated', action: 'Undo', closable: true, closeLabel: 'Close', expandLabel: 'Show more' },
     width: 600,
     height: 400,
@@ -101,8 +99,6 @@ const SUBJECTS: Subject[] = [
     name: 'snackbar, shown by a snackbar-host, with its button controls (SNK-13, SNK-16, SNK-23, SNK-25)',
     tag: 'tanrei-snackbar-host',
     spec: 'snackbar',
-    known:
-      'it lays itself out in its resize watch report and watches its bar and its host, whose height the layout changes: the window widened from 320 to 1280 takes its expand Button away and leaves them undelivered',
     props: {},
     show: { message: LONG, title: 'Album updated', action: 'Undo', closable: true, closeLabel: 'Close', expandLabel: 'Show more', duration: 'indefinite' },
     shown: 'tanrei-snackbar',
@@ -203,8 +199,6 @@ const SUBJECTS: Subject[] = [
   },
   {
     name: 'popover, with a button anchor and button actions (POP-7, POP-30)',
-    known:
-      'it lays its actions out in its resize watch report: its container is both what the layout reads (its width, which the row of actions widens) and what it changes (its height), so the browser reports a loop when a width change turns the actions from a row to a column; and its place beside the anchor follows a change of direction a frame later',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor', width: 'anchor', closable: true, closeLabel: 'Close' },
     html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,

@@ -12,6 +12,8 @@ import {
   BUTTON_VARIANTS,
   type ButtonSize,
   CompactWindow,
+  DIRECTION_PROBE,
+  cancelPhaseRead,
   DismissController,
   type DismissReason,
   type DividerVisibilityProp,
@@ -49,6 +51,7 @@ import {
   openInOrder,
   openModal,
   overlayDepth,
+  readInPhase,
   readTogether,
   registerOverlay,
   report,
@@ -346,12 +349,26 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   private readonly watched = new Set<Element>();
   /** A layout of the parts is asked for and not made yet: the turn's later requests are the same one. */
   private laying = false;
+  /**
+   * The layout asked for may change the actions' orientation and the container's least width: it was asked by a render,
+   * a slot, or a report of the container's width (`.width`). A report of the parts alone may not (`#onResize`).
+   */
+  private mayArrange = false;
 
   /**
    * One resize watch for every popover: a frame reports all the popovers whose parts changed size in one callback, and
    * each lays its parts out with every other's of the turn (`readTogether`), all reads before any write. A watch of each
    * popover's own would have each read after the writes of the one before, and the browser lay the page out again for
    * each.
+   *
+   * The parts are laid out in the report, so that the frame of the change draws them. A box that changes size in a
+   * report is reported again in that frame only if it lies deeper than every box reported before it; else the browser
+   * raises "ResizeObserver loop completed with undelivered notifications". So what is watched is what the layout reads,
+   * never what it changes: the container's width on `.width`, a child of the container that takes no room and is as
+   * wide as it and never taller — turning the actions to a column or back changes the container's height, not its
+   * width — the header and the content's own height (`.inner`), which no layout of the parts changes, and the actions,
+   * which lie deeper than all of them. (Watched itself, the container was left undelivered whenever a change of its width
+   * turned the actions from a row to a column in a box that changes the size of nothing above it.)
    */
   private static sizes: ResizeObserver | null = null;
   /**
@@ -366,12 +383,14 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     this.watched.add(element);
     TanreiPopover.owners.set(element, this);
     (TanreiPopover.sizes ??= new ResizeObserver((entries) => {
-      const changed = new Set<TanreiPopover>();
+      // Each popover reported, and whether its container's width was: a report of its parts alone may change no size
+      // that is watched above them.
+      const changed = new Map<TanreiPopover, boolean>();
       for (const entry of entries) {
         const popover = TanreiPopover.owners.get(entry.target);
-        if (popover) changed.add(popover);
+        if (popover) changed.set(popover, changed.get(popover) === true || entry.target.classList.contains('width'));
       }
-      for (const popover of changed) popover.#onResize();
+      for (const [popover, width] of changed) popover.#onResize(width);
     })).observe(element);
   }
 
@@ -517,6 +536,8 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     arrange: () => this.readArrangement(),
     placed: () => this.readScroll(),
     depends: () => getComputedStyle(this).getPropertyValue(ARROW_PROPERTY).trim(),
+    // POP-2: the start and end placements, and the anchor's place, follow the direction in the frame that draws it.
+    direction: () => this.find('.surface > .direction-probe'),
   });
 
   /** POP-21, POP-23, POP-24: Escape, a press outside and focus leaving (src/primitives/dismiss.ts); POP-20: Tab at its ends. */
@@ -563,6 +584,7 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    cancelPhaseRead(this);
     this.mutation$.disconnect();
     this.unwatchSizes();
     this.unregister?.();
@@ -913,7 +935,7 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
    * What `arrange` reads of the cascade, returning what lays the parts out: a placement reads it with its own reads,
    * and lays them out once the surface's limits are written (src/primitives/anchored.ts).
    */
-  private readArrangement(): () => void {
+  private readArrangement(mayArrange = true): () => void {
     const container = this.container;
     if (!container) return () => {};
     const { close, closeSize, actions: variant, arrangement } = compChoices(this, {
@@ -922,10 +944,18 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
       actions: [`${PREFIX}-actions-variant`, BUTTON_VARIANTS],
       arrangement: [`${PREFIX}-actions-arrangement`, ARRANGEMENTS],
     });
-    return () => this.arrangeAs(container, close, closeSize, variant, arrangement);
+    return () => this.arrangeAs(container, close, closeSize, variant, arrangement, mayArrange);
   }
 
-  private arrangeAs(container: HTMLElement, close: string, closeSize: ButtonSize, variant: string, arrangement: (typeof ARRANGEMENTS)[number]) {
+  /**
+   * `mayArrange` false: asked by a report of the parts alone — an action's label, its face — in which an action may be
+   * the shallowest box reported, so turning the actions to a column or back, or changing the container's least width,
+   * would leave that report undelivered. What it measured is then put back as it was drawn, and the parts are laid out
+   * in the next frame's read phase, whose writes the frame delivers (src/primitives/read-phase.ts): the frame of such a
+   * change draws the actions in it as they were placed before, once. A change of the container's width is reported on
+   * `.width`, and laid out in the frame of the change.
+   */
+  private arrangeAs(container: HTMLElement, close: string, closeSize: ButtonSize, variant: string, arrangement: (typeof ARRANGEMENTS)[number], mayArrange = true) {
     // POP-13: the close button's size, as its token names it; kept for the next render, which writes the same.
     this.closeSize = closeSize;
     giveSize(this.find('tanrei-button.close'), closeSize);
@@ -937,12 +967,22 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     if (actions && this.hasActions && actions.getClientRects().length) {
       // POP-7: the container is at least as wide as its actions in one row at their own widths — whether they are a
       // row or a column, so that the width the decision is made for does not depend on what was decided before.
+      const drawn = container.style.getPropertyValue('--_actions-row');
+      const wasStacked = this.placement$.stacked;
       container.style.removeProperty('--_actions-row');
       const { changed, natural } = this.placement$.measure(actions, arrangement === 'end' ? 'packed' : 'fill');
+      const style = getComputedStyle(actions);
+      const row = `${natural + (Number.parseFloat(style.paddingInlineStart) || 0) + (Number.parseFloat(style.paddingInlineEnd) || 0)}px`;
+      if (!mayArrange && (changed || row !== drawn)) {
+        this.placement$.stacked = wasStacked;
+        actions.classList.toggle('stacked', wasStacked);
+        if (drawn) container.style.setProperty('--_actions-row', drawn);
+        readInPhase(this, () => (this.presented ? this.readParts() : undefined));
+        return;
+      }
       // Turned to a column or back to a row, the actions are assigned again — which WebKit draws the surface anew for.
       if (changed) this.anchored.keep(() => this.assign());
-      const style = getComputedStyle(actions);
-      container.style.setProperty('--_actions-row', `${natural + (Number.parseFloat(style.paddingInlineStart) || 0) + (Number.parseFloat(style.paddingInlineEnd) || 0)}px`);
+      container.style.setProperty('--_actions-row', row);
     } else if (container.style.getPropertyValue('--_actions-row')) container.style.removeProperty('--_actions-row');
   }
 
@@ -995,27 +1035,34 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   private readonly onScroll = () => this.syncScroll();
 
   /** A part changed size (its text, the text size, the window): the actions are placed again, and the surface with them. */
-  #onResize() {
-    if (!this.presented || this.laying) return;
+  #onResize(mayArrange = true) {
+    if (!this.presented) return;
+    this.mayArrange = this.laying ? this.mayArrange || mayArrange : mayArrange;
+    if (this.laying) return;
     this.laying = true;
     // With every other host's of the turn (src/primitives/read-phase.ts): the cascade read, the parts laid out, then
     // what scrolls read and written.
     readTogether(() => {
       this.laying = false;
       if (!this.presented) return;
-      const arranging = this.readArrangement();
-      return () => {
-        if (!this.presented) return;
-        arranging();
-        readTogether(() => this.readScroll());
-        this.anchored.request();
-      };
+      return this.readParts(this.mayArrange);
     });
   }
 
-  /** What changes whether the actions fit and whether the content scrolls: the container, the content and the row. */
+  /** What `#onResize` reads, returning what lays the parts out, then reads and writes what scrolls, then places the surface. */
+  private readParts(mayArrange = true): (() => void) | void {
+    const arranging = this.readArrangement(mayArrange);
+    return () => {
+      if (!this.presented) return;
+      arranging();
+      readTogether(() => this.readScroll());
+      this.anchored.request();
+    };
+  }
+
+  /** What changes whether the actions fit and whether the content scrolls: the container's width, the header and the content. */
   private observe() {
-    for (const selector of ['.container', '.header', '.content', '.inner', '.actions']) {
+    for (const selector of ['.container > .width', '.header', '.inner']) {
       const element = this.find(selector);
       if (element) this.watchSize(element);
     }
@@ -1501,7 +1548,7 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
           @pointerdown=${this.onSheetPointerDown}
           @click=${this.onSheetClick}
         >
-          ${parts}
+          ${parts}<span class="width" aria-hidden="true"></span>
         </dialog>`;
     }
     // POP-19: a value the popover does not define moves focus in (POP-37).
@@ -1509,9 +1556,10 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
       <div class="surface" popover=${this.inline ? nothing : 'manual'} role="none">
         <div class="motion" data-tanrei-appear>
           <span part="arrow" class="arrow" aria-hidden="true"></span>
-          <div part="container" class="container" role="dialog" ${delegatedAria(this, { 'aria-label': name })} tabindex="-1" data-tanrei-shape @focus=${focus}>${parts}</div>
+          <div part="container" class="container" role="dialog" ${delegatedAria(this, { 'aria-label': name })} tabindex="-1" data-tanrei-shape @focus=${focus}>${parts}<span class="width" aria-hidden="true"></span></div>
         </div>
         <span class="shade" aria-hidden="true"></span>
+        ${DIRECTION_PROBE}
         ${shadeFilter(this.anchored.layers)}
       </div>
     `;
