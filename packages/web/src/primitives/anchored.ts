@@ -104,6 +104,13 @@ export interface AnchoredSurfaceOptions {
   placed?: (place: AnchoredPlace) => (() => void) | void;
   /** Whatever else the placement depends on, as one comparable string (a choice of the system read from the cascade). */
   depends?: () => string;
+  /**
+   * A box in the surface whose size changes with the host's direction (`DIRECTION_PROBE`, src/primitives/direction.ts),
+   * watched with the surface: a change of direction — which may move the anchor too, with the `dir` of an ancestor of
+   * both — is placed in the frame that draws it, after that frame's layout, also where it was made in a frame callback,
+   * where an attribute's change is heard too late for that frame's read phase.
+   */
+  direction?: () => Element | null;
 }
 
 /** What `anchoredSurfaceStyles()` is told: the selectors of the markup above, and the component's tokens as CSS expressions. */
@@ -282,7 +289,7 @@ export class AnchoredSurfaceController implements ReactiveController {
     host.addController(this);
     this.following = new FollowController(host, {
       followed: () => [options.anchor()],
-      sized: () => [options.surface()],
+      sized: () => [options.surface(), options.direction?.()],
       check: this.check,
       changed: this.changed,
     });

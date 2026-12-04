@@ -7,6 +7,7 @@ import {
   BUTTON_SIZES,
   BUTTON_VARIANTS,
   type ButtonSize,
+  cancelPhaseRead,
   GlyphDrawnController,
   PressController,
   SystemWatchController,
@@ -20,6 +21,7 @@ import {
   giveVariant,
   modalLayer,
   motionReduced,
+  readInPhase,
   readTogether,
   report,
   styleQueries,
@@ -228,15 +230,29 @@ export class TanreiSnackbar extends TanreiElement {
    */
   protected readonly glyphs = new GlyphDrawnController(this, () => this.renderRoot?.querySelectorAll<HTMLElement>('.status, .glyph') ?? []);
 
-  /** What the shared resize watch observes for this snackbar: its bar, its text and itself. */
+  /** What the shared resize watch observes for this snackbar: its room and its text. */
   private watched: Element[] = [];
   /** A layout is asked for and not made yet: the turn's later requests are the same read. */
   private measuring = false;
+  /**
+   * The layout asked for was asked by a report of the text alone, in which it may change no size (`layout()`). A request
+   * that may (a render, the room's report) wins over it in the same turn.
+   */
+  private scrollsOnly = false;
 
   /**
    * One resize watch for every snackbar: a frame reports all the snackbars that changed in one callback, and each lays
    * itself out with every other's of the turn (`readTogether`), all reads before any write. A watch of each snackbar's
    * own would have each read after the writes of the one before, and the browser lay the page out again for each.
+   *
+   * The layout is decided in the report, so that the frame of the change draws it. A box that changes size in a report
+   * is reported again in that frame only if it lies deeper than every box reported before it; else the browser raises
+   * "ResizeObserver loop completed with undelivered notifications". So what is watched is what the layout reads, never
+   * what it changes: the room (`.room`), a box beside the bar that takes no room and is as wide as the bar is with text
+   * longer than it may be — its greatest width, or its least where that is more — whatever the layout decides, and
+   * the text, which lies deeper, so that its change in the report of the room is delivered in the same frame. (The bar
+   * and the host, watched themselves, were left undelivered whenever the layout changed their height in a box that
+   * changes the size of nothing above it.)
    */
   private static sizes: ResizeObserver | null = null;
   /** The snackbar each watched element belongs to. */
@@ -394,20 +410,30 @@ export class TanreiSnackbar extends TanreiElement {
    * - the expand button is drawn when the title or the message is cut at its line limit (measured as it is drawn);
    * - expanded, the text is a focus stop when it scrolls inside the bar (measured as it is drawn).
    */
-  private layout() {
+  private layout(scrollsOnly = false) {
     this.giveButtons();
+    this.scrollsOnly = this.measuring ? this.scrollsOnly && scrollsOnly : scrollsOnly;
     if (this.measuring) return;
     this.measuring = true;
     // Read with every other host's of the turn, after the renders (src/primitives/read-phase.ts): a hundred snackbars
     // built at once lay the page out once, not once each.
     readTogether(() => {
       this.measuring = false;
-      return this.readLayout();
+      const only = this.scrollsOnly;
+      this.scrollsOnly = false;
+      return this.readLayout(only);
     });
   }
 
-  /** What `layout` reads, returning what it then writes. */
-  private readLayout(): (() => void) | void {
+  /**
+   * What `layout` reads, returning what it then writes. `scrollsOnly`: asked by a report of the text alone — its face
+   * arrived, a token or the height it is given changed — in which the text is the shallowest box reported, so a write
+   * that changes its size would be left undelivered. Whether it scrolls changes no size, and is written there; a change
+   * of the action's row or of the expand button is laid out in the next frame's read phase instead, whose writes the
+   * frame delivers (src/primitives/read-phase.ts): the frame of such a change draws the text in it with the layout
+   * before it, once.
+   */
+  private readLayout(scrollsOnly = false): (() => void) | void {
     const bar = this.renderRoot?.querySelector<HTMLElement>('.bar');
     const text = this.renderRoot?.querySelector<HTMLElement>('.text');
     const title = this.renderRoot?.querySelector<HTMLElement>('.title');
@@ -431,9 +457,14 @@ export class TanreiSnackbar extends TanreiElement {
     const scrolls = this.showsExpanded && text.scrollHeight > text.clientHeight + 0.5;
     return () => {
       if (!this.isConnected) return;
+      if (scrolls !== this.scrolls) this.scrolls = scrolls;
+      if (stacked === this.stacked && expandable === this.expandable) return;
+      if (scrollsOnly) {
+        readInPhase(this, () => this.readLayout());
+        return;
+      }
       if (stacked !== this.stacked) this.stacked = stacked;
       if (expandable !== this.expandable) this.expandable = expandable;
-      if (scrolls !== this.scrolls) this.scrolls = scrolls;
     };
   }
 
@@ -471,16 +502,17 @@ export class TanreiSnackbar extends TanreiElement {
   protected override firstUpdated() {
     if (typeof ResizeObserver === 'undefined' || this.watched.length) return;
     const sizes = (TanreiSnackbar.sizes ??= new ResizeObserver((entries) => {
-      const changed = new Set<TanreiSnackbar>();
+      // Each snackbar reported, and whether its room was: a report of its text alone may change no size.
+      const changed = new Map<TanreiSnackbar, boolean>();
       for (const entry of entries) {
         const snackbar = TanreiSnackbar.bars.get(entry.target);
-        if (snackbar) changed.add(snackbar);
+        if (snackbar) changed.set(snackbar, changed.get(snackbar) === true || entry.target.classList.contains('room'));
       }
-      for (const snackbar of changed) snackbar.layout();
+      for (const [snackbar, room] of changed) snackbar.layout(!room);
     }));
-    const bar = this.renderRoot.querySelector('.bar');
+    const room = this.renderRoot.querySelector('.room');
     const text = this.renderRoot.querySelector('.text');
-    this.watched = [bar, text, this].filter((target): target is Element => !!target);
+    this.watched = [room, text].filter((target): target is Element => !!target);
     for (const target of this.watched) {
       TanreiSnackbar.bars.set(target, this);
       sizes.observe(target);
@@ -489,6 +521,7 @@ export class TanreiSnackbar extends TanreiElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    cancelPhaseRead(this);
     for (const target of this.watched) {
       TanreiSnackbar.sizes?.unobserve(target);
       TanreiSnackbar.bars.delete(target);
@@ -651,6 +684,7 @@ export class TanreiSnackbar extends TanreiElement {
         ${this.expandable ? button('expand', expanded ? CONTROL_GLYPHS.collapse : CONTROL_GLYPHS.expand, this.words.get('expandLabel', this.expandLabel), this.onExpand) : nothing}
         ${this.closable ? button('close', CONTROL_GLYPHS.close, this.words.get('closeLabel', this.closeLabel), this.onClose) : nothing}
       </div>
+      <span class="room" aria-hidden="true"></span>
       <span class="timing" aria-hidden="true"></span>
       <span class="expand-timing" aria-hidden="true"></span>
     `;
