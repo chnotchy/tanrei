@@ -25,6 +25,49 @@ export function watchInput() {
   window.addEventListener('pointerdown', () => (lastInput = 'pointer'), { capture: true, passive: true });
 }
 
+/** The path of the person's press going on now, from its target out, once `watchPress()` has been called. */
+let pressPath: readonly EventTarget[] = [];
+let watchingPress = false;
+
+/**
+ * Starts noting the path of the person's press (once per window), for `focusedByAnchorPress()`. A press lasts from its
+ * pointer going down to the next press or key: a mouse moves focus as it goes down, a touch after it is lifted, and the
+ * overlay it closed gives focus back after both. An overlay calls it when it connects, so that the press is seen.
+ */
+export function watchPress() {
+  if (watchingPress || typeof window === 'undefined') return;
+  watchingPress = true;
+  window.addEventListener('pointerdown', (event) => (pressPath = event.composedPath()), { capture: true, passive: true });
+  window.addEventListener('keydown', () => (pressPath = []), { capture: true, passive: true });
+}
+
+/**
+ * POP-21, MNU-5, DTM-5: whether focus arriving on `to` is where the browser put the person's press on one of `anchors`
+ * (an overlay's anchor or opener), not focus leaving the overlay for elsewhere. WebKit on macOS gives a pressed button
+ * no focus: it gives it to the nearest element that holds the button and takes focus (a non-modal `<dialog>`), or to
+ * none. The press on the anchor decides what becomes of the overlay — its own toggle — so that one press never closes
+ * it and opens it again; focus that went to such an element is lost from the overlay (POP-22, MNU-1, DTM-4), as focus
+ * that went to none is. `to` must be an element the press passed on its way out from the anchor.
+ */
+export function focusedByAnchorPress(to: Node | null | undefined, anchors: Iterable<Maybe>): boolean {
+  if (!to || pressPath.length === 0) return false;
+  const at = pressPath.indexOf(to);
+  if (at < 0) return false;
+  for (const anchor of anchors) {
+    const from = anchor ? pressPath.indexOf(anchor) : -1;
+    if (from >= 0 && from < at) return true;
+  }
+  return false;
+}
+
+/**
+ * POP-22, MNU-1, DTM-4: whether focus, now on `active`, is lost from an overlay rather than put somewhere by the person:
+ * on nothing (the page), or where the browser put a press on one of `anchors` (`focusedByAnchorPress()`).
+ */
+export function focusLostFrom(active: Element | null | undefined, anchors: Iterable<Maybe>): boolean {
+  return !active || active === document.body || active === document.documentElement || focusedByAnchorPress(active, anchors);
+}
+
 /** Whether `element` is the focused element, or holds it in its own tree or in a shadow root inside it. */
 function holdsFocus(element: Maybe, active: Element | null): boolean {
   if (!element || !active) return false;
@@ -156,8 +199,8 @@ function skipDuringMove(host: HTMLElement, opener: HTMLElement, key: KeyboardEve
  */
 export function returnOverlayFocus(opener: HTMLElement | null, inside: (node: Element) => boolean, fallback: Element | null = null) {
   const active = deepActive();
-  const lost = !active || active === document.body || active === document.documentElement;
-  if (!lost && !inside(active)) return;
+  const lost = focusLostFrom(active, [opener]);
+  if (!lost && !(active && inside(active))) return;
   if (takesFocus(opener)) {
     if (!holdsFocus(opener, active)) opener.focus({ preventScroll: true });
     // Blocked by a modal surface (not `[inert]`, yet inert all the same), it took nothing.
