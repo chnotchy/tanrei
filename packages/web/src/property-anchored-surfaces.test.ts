@@ -318,12 +318,9 @@ function expected(component: Component, action: Action, before: Seen, after: See
         return { heard: [heard], open: held && component !== 'popover' ? true : undefined, focus: opened(component, true, before) };
       }
       const heard = component === 'popover' ? ['toggle:false:press'] : held ? [] : [close('press')];
-      // Not checked for a menu or a docked picker closed by a press on its anchor in WebKit: the press takes focus from
-      // inside it to the page (a click gives a button no focus there) before the product closes it, which then finds
-      // focus outside it and leaves it on the page, where MNU-1 has it go back to the anchor and DTM-4 to the element
-      // that had it as the picker opened.
-      const focus = (component === 'menu' || component === 'date-time-picker') && model.engine === 'webkit' ? null : returned(component, model, before);
-      return { heard: [heard], open: held && component !== 'popover' ? false : undefined, focus };
+      // In WebKit on macOS the press takes focus from inside the surface to the page (a click gives a button no focus
+      // there) before the product closes it: focus lost with it goes back all the same (POP-22, MNU-1, DTM-4).
+      return { heard: [heard], open: held && component !== 'popover' ? false : undefined, focus: returned(component, model, before) };
     }
     case 'script-open': {
       const drawn = after.anchorDrawn && (component === 'menu' || component === 'date-time-picker' || after.inSight !== 'none');
@@ -339,12 +336,10 @@ function expected(component: Component, action: Action, before: Seen, after: See
       return { heard: [[]], focus: 'kept' };
     case 'press-outside': {
       if (!shown) return { heard: [[]], focus: null };
-      // POP-22: a press that lands on nothing focusable gives focus back to the opener; SEL-27: a select keeps it.
-      // Not checked for the menu: it gives focus back to its anchor as it closes, and the press then takes it to the page
-      // (the body), where MNU-1 has it go back to the anchor — the popover and the select hold it there after the press
-      // (POP-22, SEL-27); the menu does not yet.
-      // The same for the docked picker, where DTM-4 has it go back to the element that had it as the picker opened.
-      const focus = component === 'combobox' || component === 'menu' || component === 'date-time-picker' ? null : component === 'select' ? (before.focus === '#s' ? '#s' : null) : returned(component, model, before);
+      // POP-22, MNU-1, DTM-4: a press that lands on nothing focusable gives focus back to the opener, the anchor, or the
+      // element that had it as the picker opened; SEL-27: a select keeps it. CMB-30: a combobox's field is a text field,
+      // which such a press takes focus from to the page, as from any field (CMB-29 then resolves its text).
+      const focus = component === 'combobox' ? 'body' : component === 'select' ? (before.focus === '#s' ? '#s' : null) : returned(component, model, before);
       return { heard: [[close('outside')]], focus };
     }
     case 'focus-elsewhere': {
