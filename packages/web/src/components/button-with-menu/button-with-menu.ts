@@ -131,6 +131,10 @@ class JoinedHalf extends GroupItemController {
  * @csspart label - The label text.
  * @csspart divider - The line on the seam between the halves under `divider` (decoration: not exposed, takes no press).
  * @csspart chevron - The box each of the trailing half's glyphs is drawn in, closed and open (hidden from assistive technology).
+ * @cssprop --tanrei-target-cap-start - Inherited: how far the leading half's hit area may reach past its visible bounds at the start of the row (SPB-6). Set it, with `--tanrei-target-cap-end`, to half the gap on the product's own container of buttons laid out side by side, as for a button. Toward the other half each half sets its own reach, over what the product gave.
+ * @cssprop --tanrei-target-cap-end - Inherited: the same for the trailing half at the end of the row.
+ * @cssprop --tanrei-target-cap-top - Inherited: the same for both halves at the top, for buttons stacked in a column.
+ * @cssprop --tanrei-target-cap-bottom - Inherited: the same for both halves at the bottom.
  * @fires click - The leading half was activated by pointer, touch, keyboard or assistive technology. Only the leading half's click reaches listeners on the element.
  * @fires {CustomEvent<TanreiButtonWithMenuToggleDetail>} toggle - The trailing half asks to open or close the menu — by a press, a key or, with `hover-open`, a hover: `detail.open` is the value asked for. Set `open` to it.
  * @fires {CustomEvent<TanreiButtonWithMenuCloseDetail>} close - The menu asks to be closed: `detail.reason` is `escape`, `outside`, `tab`, `focus-out` or `item`. Set `open` to false.
