@@ -23,6 +23,7 @@ import { entrances, loadOpen } from '../../../test/mounted-open.js';
 import { appearProbe, bezierOf, expectAppearStart, expectExitEnd, expectTurnedAlone, resolveEasing, turnHeld } from '../../../test/appear.js';
 import { type Frames, type Probe, expectAnimated, expectNoFlicker, sampleFrames } from '../../../test/frames.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { countListeners, listenersCounted } from '../../../test/window-listeners.js';
 import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
 import { expectGoneWhileSkipped } from '../../../test/skipped-exit.js';
 import { controlledElements, controlledInTree } from '../../../test/controlled-list.js';
@@ -4866,6 +4867,27 @@ test.describe('context menu', () => {
     // A later click on the button is a click again.
     await page.locator('#b1').evaluate((el: HTMLElement) => el.click());
     expect(await log(page)).toEqual(['click:b1']);
+    await releaseClock(page);
+  });
+
+  // A touch held in the area follows the document's pointer moves through one listener kept from the menu's connection,
+  // never one added as the touch comes down and taken off as it moves away or lifts: Playwright's WebKit on Linux
+  // restyles and lays out the whole document after a `pointermove` listener that may cancel is added to the window or
+  // the document or taken off (test/window-listeners.ts).
+  test('MNU-60: from one held touch to the next — pressed in the area, moved past the slop, held past the long-press duration and lifted — no pointermove or pointerover listener is added to the window or the document or taken off, and a touch that moved past the slop still asks nothing (the page clock held)', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 600 });
+    await contextArea(page);
+    await holdClock(page);
+    const held = async () => {
+      await touch(page, 'pointerdown', 300, 300);
+      await touch(page, 'pointermove', 309, 300);
+      await page.clock.runFor(600);
+      await touch(page, 'pointerup', 309, 300);
+    };
+    await held();
+    await countListeners(page, 'pointer(move|over)');
+    await held();
+    expect([await log(page), await listenersCounted(page)]).toEqual([[], []]);
     await releaseClock(page);
   });
 

@@ -13,6 +13,7 @@ import { holdClock, releaseClock } from '../../../test/page-clock.js';
 import { LANGUAGES, LANGUAGE_FOUND, LANGUAGE_LABELS, TYPEAHEAD_FOUND, TYPEAHEAD_LABELS, typeaheadAsFiltered, typeaheadByLanguage } from '../../../test/typeahead.js';
 import { MIRRORED, anchorOf, expectDisabledLink, expectLinkActivation, expectNewContext, expectRefusals, expectTargetLabel, markOf } from '../../../test/links.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { countListeners, listenersCounted } from '../../../test/window-listeners.js';
 import { CONTROL_HEIGHTS, atControlHeight } from '../../../test/control-height.js';
 
 const spec = loadSpec('list');
@@ -933,6 +934,36 @@ test.describe('reordering', () => {
     await page.mouse.up();
     expect(await menuOpen(item(page, 'reorderable', 2))).toBe(false);
     expect(await moves(page)).toHaveLength(2);
+  });
+
+  // A press and a carry follow the document's pointer moves through one listener kept from the list's connection, never
+  // one added as the press begins and taken off as it ends: Playwright's WebKit on Linux restyles and lays out the whole
+  // document after a `pointermove` listener that may cancel is added to the window or the document or taken off
+  // (test/window-listeners.ts).
+  test('LST-36, LST-39: from one drag to the next — a mouse pressed on an item, carried past the slop to the last place and released — no pointermove or pointerover listener is added to the window or the document or taken off, every move of the carrying pointer is still cancelled, and each drop still emits move', async ({ page }) => {
+    await product(page, 'reorderable');
+    await list(page, 'reorderable').scrollIntoViewIfNeeded();
+    // Whether each move heard while an item is carried was cancelled, as the window hears it last.
+    await list(page, 'reorderable').evaluate((el) => {
+      const carried: boolean[] = ((window as unknown as { carried: boolean[] }).carried = []);
+      window.addEventListener('pointermove', (event) => el.hasAttribute('data-pointer-carrying') && carried.push(event.defaultPrevented));
+    });
+    const carry = async () => {
+      const [first, third] = [await bounds(item(page, 'reorderable', 0)), await bounds(item(page, 'reorderable', 2))];
+      await dragBy(page, item(page, 'reorderable', 0).locator('.content').first(), 40, third.y - first.y + 4);
+      await expect(list(page, 'reorderable')).toHaveAttribute('data-pointer-carrying', '');
+      await page.mouse.up();
+      await expect(list(page, 'reorderable')).not.toHaveAttribute('data-pointer-carrying');
+    };
+    await carry();
+    await expect.poll(() => order(page, 'reorderable')).toEqual(['Noto Sans JP', 'Helvetica Neue', 'Inter']);
+    await countListeners(page, 'pointer(move|over)');
+    await carry();
+    await expect.poll(() => order(page, 'reorderable')).toEqual(['Helvetica Neue', 'Inter', 'Noto Sans JP']);
+    expect([await moves(page), await listenersCounted(page)]).toEqual([[{ from: 0, to: 2 }, { from: 0, to: 2 }], []]);
+    const carried = await page.evaluate(() => (window as unknown as { carried: boolean[] }).carried);
+    expect(carried.length, 'moves heard while an item was carried').toBeGreaterThan(8);
+    expect(carried.every(Boolean), `cancelled: ${carried.join(',')}`).toBe(true);
   });
 
   test('LST-36: a press on an interactive element of the content is that element’s; another mouse button lifts nothing; a disabled handle lifts nothing', async ({ page }) => {

@@ -27,6 +27,7 @@ import { motionCount, motionEnded } from '../../../test/motions.js';
 import { type Mirroring, mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
 import { STOPPED_AFTER, flingThenHold } from '../../../test/stopped-release.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { countListeners, listenersCounted } from '../../../test/window-listeners.js';
 
 const spec = loadSpec('switch');
 type P = Page;
@@ -1663,6 +1664,31 @@ test.describe('drag', () => {
     await labelOf(page, id).click();
     expect(await isOn(target)).toBe(true);
     expect(await events(page)).toMatchObject({ click: 2, input: 3, change: 3 });
+  });
+
+  // A drag follows the document's pointer moves through one listener kept from the switch's connection, never one added
+  // as the press begins and taken off as it ends: Playwright's WebKit on Linux restyles and lays out the whole document
+  // after a `pointermove` listener that may cancel is added to the window or the document or taken off
+  // (test/window-listeners.ts).
+  test('SWT-19, SWT-20: from one drag to the next — a real mouse pressed on the handle, carried to the other end and released — no pointermove or pointerover listener is added to the window or the document or taken off, and each drag still switches it', async ({ page }) => {
+    const id = 'unselected';
+    const target = host(page, id);
+    await listen(target);
+    const t = await bounds(trackOf(page, id));
+    const [off, on, y] = [t.x + t.height / 2, t.x + t.width - t.height / 2, t.y + t.height / 2];
+    const dragFrom = async (from: number, to: number) => {
+      await page.mouse.move(from, y);
+      await page.mouse.down();
+      await page.mouse.move(to, y, { steps: 6 });
+      expect(await dragging(page, id)).toBe(true);
+      await page.mouse.up();
+      expect(await dragging(page, id)).toBe(false);
+    };
+    await dragFrom(off, on);
+    expect(await isOn(target)).toBe(true);
+    await countListeners(page, 'pointer(move|over)');
+    await dragFrom(on, off);
+    expect([await isOn(target), await events(page), await listenersCounted(page)]).toEqual([false, { click: 0, input: 2, change: 2, carried: [true, false], checkedAtInput: [true, false] }, []]);
   });
 
   test('SWT-21: Escape, a cancelled pointer, disabled becoming true and checked set by the product each end the drag without a change; the handle returns to the condition checked holds over the selection motion', async ({ page }) => {
