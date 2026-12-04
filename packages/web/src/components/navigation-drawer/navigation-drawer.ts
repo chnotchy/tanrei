@@ -4094,8 +4094,18 @@ export class TanreiNavigationDrawer extends TanreiElement {
     if (this.dialog) modalLayer.owesFocus(this.dialog, () => this.insideTarget());
     // What leaves its rest now (the dialog's states, what focus left) begins in the next frame too.
     statesFromNextFrame([this, also]);
-    void Promise.all(undrawn).then(() => this.payFocus(run, also, true));
+    // Until the showing gives its own focus, the cells' renders that tell the drawer they are drawn (`synced`) do not
+    // pay it as owed: that payment is for items that arrive later, and gives up where focus is not on the panel — which
+    // `showModal()` leaves on the page in WebKit when another surface opened before this one in the same task.
+    this.firstFocus = run;
+    void Promise.all(undrawn).then(() => {
+      if (this.firstFocus === run) this.firstFocus = null;
+      this.payFocus(run, also, true);
+    });
   }
+
+  /** The showing whose own focus waits for the renders still to come inside the drawer (`focusAsShown`). */
+  private firstFocus: object | null = null;
 
   /**
    * The renders still to come of the elements inside the drawer: their first, or one they were asked for and have not
@@ -4169,7 +4179,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
   /** NVD-19: items arrived (`synced`), or the document is parsed, while focus is owed: given once they have drawn. */
   private readonly payOwedFocus = () => {
     const run = this.focusOwed;
-    if (run) void Promise.all(this.undrawn()).then(() => this.payFocus(run, null, false));
+    if (run && run !== this.firstFocus) void Promise.all(this.undrawn()).then(() => this.payFocus(run, null, false));
   };
 
   /**
