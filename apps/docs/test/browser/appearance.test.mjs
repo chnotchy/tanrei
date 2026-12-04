@@ -34,7 +34,7 @@ const dist = path.join(docs, 'dist');
 const repo = path.join(docs, '../..');
 if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
 const DEFAULT = JSON.parse(fs.readFileSync(path.join(repo, 'tanrei.config.json'), 'utf8')).namespace;
-const SHOWCASE = 'cupertino';
+const GALLERY_LOOK = 'cupertino';
 /** The theme gallery's examples: every shipped system but the default, as its components manifest names it. */
 const GALLERY = fs
   .readdirSync(path.join(repo, 'tokens/generated'))
@@ -229,11 +229,11 @@ for (const engine of ENGINES) {
       await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
       await panel.getByRole('radio', { name: en.contrastHigh, exact: true }).click();
       await page.waitForFunction(() => document.documentElement.getAttribute('data-tanrei-contrast') === 'high');
-      await panel.getByRole('option', { name: SHOWCASE, exact: true }).click();
-      await page.waitForFunction((id) => document.documentElement.dataset.docsLook === id, SHOWCASE);
-      const chosen = { mode: 'dark', contrast: 'high', look: SHOWCASE };
-      assert.deepEqual(await root(page), { theme: 'dark', tanreiTheme: 'dark', mode: 'dark', contrast: 'high', look: SHOWCASE, shared: false, stored: chosen });
-      assert.equal(await page.locator('#docs-appearance .docs-look-name').textContent(), SHOWCASE);
+      await panel.getByRole('option', { name: GALLERY_LOOK, exact: true }).click();
+      await page.waitForFunction((id) => document.documentElement.dataset.docsLook === id, GALLERY_LOOK);
+      const chosen = { mode: 'dark', contrast: 'high', look: GALLERY_LOOK };
+      assert.deepEqual(await root(page), { theme: 'dark', tanreiTheme: 'dark', mode: 'dark', contrast: 'high', look: GALLERY_LOOK, shared: false, stored: chosen });
+      assert.equal(await page.locator('#docs-appearance .docs-look-name').textContent(), GALLERY_LOOK);
       // The look's stylesheet over the root, and no stage under a scope of its own.
       await page.waitForFunction((id) => document.getElementById(id)?.getAttribute('href')?.includes('/look-cupertino.'), LOOK_SHEET_ID);
       assert.equal(await page.locator('[data-example]:not([data-pinned]) [data-example-stage][data-tanrei-system]').count(), 0);
@@ -247,9 +247,9 @@ for (const engine of ENGINES) {
       });
       await next.goto(`${origin}${LOOK_PAGE}`);
       await settled(next);
-      assert.deepEqual(await next.evaluate(() => window.firstSeen), { theme: 'dark', look: SHOWCASE, contrast: 'high' });
+      assert.deepEqual(await next.evaluate(() => window.firstSeen), { theme: 'dark', look: GALLERY_LOOK, contrast: 'high' });
       const again = await openPanel(next);
-      assert.deepEqual(await again.evaluate((popover) => [...popover.querySelectorAll('tanrei-tabs, tanrei-list')].map((control) => control.value)), ['dark', 'high', SHOWCASE], 'the panel says what is kept');
+      assert.deepEqual(await again.evaluate((popover) => [...popover.querySelectorAll('tanrei-tabs, tanrei-list')].map((control) => control.value)), ['dark', 'high', GALLERY_LOOK], 'the panel says what is kept');
       // Back to the default system: the look's stylesheet taken away.
       await again.getByRole('option', { name: DEFAULT, exact: true }).click();
       await next.waitForFunction((id) => !document.getElementById(id), LOOK_SHEET_ID);
@@ -316,7 +316,7 @@ for (const engine of ENGINES) {
     }
 
     test('a figure that compares systems draws each in its own, whatever the look: the default system’s too', LIMIT, async () => {
-      const { context, page } = await open({}, `/foundations/design-systems/?look=${SHOWCASE}`);
+      const { context, page } = await open({}, `/foundations/design-systems/?look=${GALLERY_LOOK}`);
       const filled = await page.evaluate(() =>
         Object.fromEntries(
           [...document.querySelectorAll('[data-docs-compare] [data-tanrei-system]')].map((scope) => {
@@ -326,7 +326,7 @@ for (const engine of ENGINES) {
         ),
       );
       assert.deepEqual(Object.keys(filled).sort(), [DEFAULT, ...GALLERY].sort(), 'a figure for every shipped system');
-      for (const [system, drawn] of Object.entries(filled)) assert.equal(computedRgb(drawn ?? 'none'), computedRgb(rgbOf(resolvedIn(system, 'comp.button.filled.container.color'))), `${system}, on a page drawn in ${SHOWCASE}`);
+      for (const [system, drawn] of Object.entries(filled)) assert.equal(computedRgb(drawn ?? 'none'), computedRgb(rgbOf(resolvedIn(system, 'comp.button.filled.container.color'))), `${system}, on a page drawn in ${GALLERY_LOOK}`);
       await context.close();
     });
 
@@ -396,9 +396,9 @@ for (const engine of ENGINES) {
       // default system by design (tested above).
       const { context, page: before } = await open();
       const panel = await openPanel(before);
-      await panel.getByRole('option', { name: SHOWCASE, exact: true }).click();
+      await panel.getByRole('option', { name: GALLERY_LOOK, exact: true }).click();
       await bounded(`${engine}: the look’s stylesheet in on the page before`, before.waitForFunction((id) => Boolean(document.getElementById(id)?.sheet), LOOK_SHEET_ID, { timeout: 60_000 }));
-      assert.equal((await root(before)).stored.look, SHOWCASE, 'the premise: the look kept');
+      assert.equal((await root(before)).stored.look, GALLERY_LOOK, 'the premise: the look kept');
       const next = await context.newPage();
       // Each frame until the first one that draws the page (its body there, the page not hidden): what the root's
       // tokens say then, and whether the look's sheet is in.
@@ -438,9 +438,9 @@ for (const engine of ENGINES) {
       await other.goto(`${origin}/foundations/accessibility/`);
       await settled(other);
       const panel = await openPanel(page);
-      await panel.getByRole('option', { name: SHOWCASE, exact: true }).click();
-      await other.waitForFunction((id) => document.documentElement.dataset.docsLook === id, SHOWCASE);
-      assert.equal(await other.locator('#docs-appearance .docs-look-name').textContent(), SHOWCASE);
+      await panel.getByRole('option', { name: GALLERY_LOOK, exact: true }).click();
+      await other.waitForFunction((id) => document.documentElement.dataset.docsLook === id, GALLERY_LOOK);
+      assert.equal(await other.locator('#docs-appearance .docs-look-name').textContent(), GALLERY_LOOK);
       await other.waitForFunction((id) => document.getElementById(id)?.getAttribute('href')?.includes('/look-cupertino.'), LOOK_SHEET_ID);
       await context.close();
     });
@@ -448,16 +448,16 @@ for (const engine of ENGINES) {
     test('a shared link shows its appearance on its page, keeps nothing until the reader keeps it, and is what “Copy link” copies', LIMIT, async () => {
       // An appearance the reader kept before (`kept`); the shared link is the first page loaded, one whose own work leaves
       // the reveal limit to the look's sheet (`LOOK_PAGE`).
-      const { context, page } = await open({ storageState: kept({ mode: 'light', contrast: 'standard', look: 'm3-like' }) }, `${LOOK_PAGE}?look=${SHOWCASE}&mode=dark&contrast=medium`);
+      const { context, page } = await open({ storageState: kept({ mode: 'light', contrast: 'standard', look: 'm3-like' }) }, `${LOOK_PAGE}?look=${GALLERY_LOOK}&mode=dark&contrast=medium`);
       const shown = await root(page);
-      assert.deepEqual(shown, { theme: 'dark', tanreiTheme: 'dark', mode: 'dark', contrast: 'medium', look: SHOWCASE, shared: true, stored: { mode: 'light', contrast: 'standard', look: 'm3-like' } });
+      assert.deepEqual(shown, { theme: 'dark', tanreiTheme: 'dark', mode: 'dark', contrast: 'medium', look: GALLERY_LOOK, shared: true, stored: { mode: 'light', contrast: 'standard', look: 'm3-like' } });
       assert.match((await lookSheet(page))?.href ?? '', /\/look-cupertino\./, 'drawn in the look it shares');
       // The snackbar offers to keep it.
       const keep = page.locator('tanrei-snackbar').getByRole('button', { name: en.frame.keepShared, exact: true });
       await keep.waitFor();
       await keep.click();
       await page.waitForFunction(() => !document.documentElement.hasAttribute('data-docs-appearance-shared'));
-      assert.deepEqual((await root(page)).stored, { mode: 'dark', contrast: 'medium', look: SHOWCASE });
+      assert.deepEqual((await root(page)).stored, { mode: 'dark', contrast: 'medium', look: GALLERY_LOOK });
       assert.equal(new URL(page.url()).search, '', 'the address loses the shared names');
 
       // The copy: a link to this page as it looks now.
@@ -468,7 +468,7 @@ for (const engine of ENGINES) {
       const panel = await openPanel(page);
       await panel.getByRole('button', { name: en.frame.copyLink, exact: true }).click();
       await page.waitForFunction(() => window.copied.length === 1);
-      assert.equal(await page.evaluate(() => window.copied[0]), `${origin}${LOOK_PAGE}?look=${SHOWCASE}&mode=dark&contrast=medium`);
+      assert.equal(await page.evaluate(() => window.copied[0]), `${origin}${LOOK_PAGE}?look=${GALLERY_LOOK}&mode=dark&contrast=medium`);
       await page.locator('tanrei-snackbar', { hasText: en.frame.linkCopied }).waitFor();
       await context.close();
     });
@@ -480,9 +480,9 @@ for (const engine of ENGINES) {
       await page.locator('tanrei-app-bar [data-app-shell-menu]').click();
       await page.locator('#docs-appearance-drawer').waitFor({ state: 'visible' });
       const panel = await openPanel(page, 'docs-appearance-drawer');
-      await panel.getByRole('option', { name: SHOWCASE, exact: true }).click();
-      await page.waitForFunction((id) => document.documentElement.dataset.docsLook === id, SHOWCASE);
-      assert.equal(await page.locator('#docs-appearance-drawer .docs-look-name').textContent(), SHOWCASE);
+      await panel.getByRole('option', { name: GALLERY_LOOK, exact: true }).click();
+      await page.waitForFunction((id) => document.documentElement.dataset.docsLook === id, GALLERY_LOOK);
+      assert.equal(await page.locator('#docs-appearance-drawer .docs-look-name').textContent(), GALLERY_LOOK);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), COMPACT.width, 'nothing scrolls sideways');
       await context.close();
     });

@@ -9,10 +9,10 @@
 // The panel, top to bottom:
 //   Color mode   Tanrei's Tabs without panels (a choice of several values, TAB-1): the device's, light, dark
 //   Contrast     the same: standard, medium, high
-//   Design system  Tanrei's List with one choice: the default system, then each showcase system (an imitation of
+//   Design system  Tanrei's List with one choice: the default system, then each gallery system (an imitation of
 //                another design system, made to show what Tanrei can take on; its name from its components manifest),
 //                each with three dots of its own colors (its primary, secondary container and a surface, from the
-//                resolved tokens, in light and in dark), and a line that says what a showcase system is; and, while
+//                resolved tokens, in light and in dark), and a line that says what the gallery is; and, while
 //                this browser keeps a theme Theme Studio gave the docs, "My theme" (the header's script takes the
 //                item out of the list while it keeps none). Choosing the default system is the one step back from it
 //                (the button names the reader's theme by that word, never by its look's id). On a page whose look
@@ -57,7 +57,7 @@ const roleColor = (system: string, role: string) => {
 const ROLES = ['primary', 'secondary-container', 'surface-container-highest'];
 const looks = manifests.map((manifest, index) => ({
   id: manifest.system,
-  supporting: index === 0 ? words.lookDefault : `${words.showcase} · ${manifest.name}`,
+  supporting: index === 0 ? words.lookDefault : `${words.gallery} · ${manifest.name}`,
   colors: ROLES.map((role) => roleColor(manifest.system, role)),
 }));
 const ids = { mode: `${id}-mode`, contrast: `${id}-contrast`, look: `${id}-look` };
@@ -100,7 +100,7 @@ const ids = { mode: `${id}-mode`, contrast: `${id}-contrast`, look: `${id}-look`
             <tanrei-list-row headline={words.myTheme} supporting-text={words.myThemeNote} supporting-lines="2" leading-icon="palette" />
           </tanrei-list-item>
         </tanrei-list>
-        <p class="docs-appearance-note">{words.showcaseNote}</p>
+        <p class="docs-appearance-note">{words.galleryNote}</p>
       </div>
       <tanrei-button slot="actions" variant="text" class="docs-appearance-copy" label={words.copyLink}>{words.copyLink}</tanrei-button>
       <tanrei-button slot="actions" variant="text" href={studio}>{words.editTheme}</tanrei-button>

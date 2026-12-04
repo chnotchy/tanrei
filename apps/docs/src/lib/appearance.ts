@@ -61,7 +61,7 @@ export type Scheme = 'light' | 'dark';
 export interface Appearance {
   mode: Mode;
   contrast: Contrast;
-  /** A shipped system's id — the default system, or a showcase system — or `custom`: the reader's own theme. */
+  /** A shipped system's id — the default system, or one of the gallery — or `custom`: the reader's own theme. */
   look: string;
 }
 

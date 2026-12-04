@@ -85,7 +85,7 @@ studioTest('the documentation is given only a layer the Studio accepts as a file
 });
 
 studioTest('the page sheet from the worker is the core’s, for any layer; a layer that cannot be computed is refused', hosted, async ({ page, requests }) => {
-  // On the default system; on a showcase system, whose layers the worker loads only now; borrowing a component from a
+  // On the default system; on a gallery system, whose layers the worker loads only now; borrowing a component from a
   // layer the chain does not hold (the worker has only that layer's index).
   const layers = [
     studio.setEssential(studio.setPalette({ id: 'acme', extends: 'tanrei' }, 'primary', { source: { seed: '#0b6e4f' } }), 'space.unit', 3),
@@ -97,7 +97,7 @@ studioTest('the page sheet from the worker is the core’s, for any layer; a lay
     assert.equal(css, studio.pageSheet(studio.preview(layer)), `${layer.extends}: the same sheet, character for character`);
   }
   assert.ok(requests.some((url) => /sheet-worker[^/]*\.js$/.test(url)), 'computed in the worker');
-  assert.ok(requests.some((url) => /m3-like\.system[^/]*\.js$/.test(url)), 'a showcase system’s layer loaded when a chain needs it');
+  assert.ok(requests.some((url) => /m3-like\.system[^/]*\.js$/.test(url)), 'a gallery system’s layer loaded when a chain needs it');
   assert.ok(!requests.some((url) => /cupertino\.system[^/]*\.js$/.test(url)), 'and no layer no chain needs');
   const refused = await page.evaluate(() => window.pageSheetOf({ id: 'acme', extends: 'nothing-like-this' }).then(() => 'resolved', (error) => error.message));
   assert.match(refused, /nothing-like-this/);
