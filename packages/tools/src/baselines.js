@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { newFixtures } from './checks.js';
 import { REPO_ROOT, STAGED } from './conventions.js';
 
 /**
@@ -128,7 +129,7 @@ const lines = (text) => text.split('\n').filter(Boolean);
 export const isBaseline = (rel) => rel.endsWith('.png') && BASELINE_DIRS.some((d) => d.test(rel));
 
 /** The merge base with the default branch, or null when there is none to read (a shallow clone without it). */
-function mergeBase(root) {
+export function mergeBase(root = REPO_ROOT) {
   for (const ref of ['origin/main', 'main']) {
     try {
       return git(['merge-base', 'HEAD', ref], root).trim();
@@ -217,3 +218,44 @@ export function blankBaselineProblems(files, root = REPO_ROOT, { listed = blankL
 /** The check `validate` runs: the baselines this change adds. */
 export const addedBaselineProblems = (root = REPO_ROOT, { staged = STAGED } = {}) =>
   blankBaselineProblems(addedBaselines(root, { staged }).files, root, { read: reader(root, { staged }) });
+
+/**
+ * Whether a missing baseline of a fixture new on the branch may wait: only under a local git hook
+ * (TANREI_LOCAL_HOOK=1, set in lefthook.yml), never on CI. A web baseline is recorded on CI's machine by the
+ * record-baselines workflow, which needs the fixture pushed first; CI keeps refusing the branch until it is recorded.
+ */
+export const baselinesMayWait = (env = process.env) => env.TANREI_LOCAL_HOOK === '1' && !env.CI;
+
+/**
+ * `isNew(file, platform, fixtureId)` for `parityFindings`: the fixture's baseline was not required where the branch
+ * left main (`newFixtures`). With no merge base to read, nothing is new.
+ */
+export function newOnBranch(root = REPO_ROOT, base = mergeBase(root)) {
+  if (!base) return () => false;
+  const specs = new Map();
+  const baseSpec = (file) => {
+    if (!specs.has(file)) {
+      let spec = null;
+      try {
+        spec = JSON.parse(git(['show', `${base}:${file}`], root));
+      } catch {
+        // The spec is new on the branch.
+      }
+      specs.set(file, spec);
+    }
+    return specs.get(file);
+  };
+  return (file, platform, id) => newFixtures(baseSpec(file), { fixtures: [{ id }] }, platform).has(id);
+}
+
+/** The lines a local hook prints for the baselines still to record, with the command that records them. */
+export function toRecordLines(toRecord, branch = '<branch>') {
+  if (!toRecord.length) return [];
+  const platforms = [...new Set(toRecord.map((r) => r.platform))].sort().join(',');
+  const filter = [...new Set(toRecord.map((r) => r.component))].sort().join(',');
+  return [
+    `⚠ baselines to record: ${toRecord.length} fixture(s) new on this branch have none; CI fails until they are recorded. After the push:`,
+    `  gh workflow run record-baselines.yml --ref ${branch} -f platforms=${platforms} -f filter=${filter} -f reason="<what changed and why>"`,
+    ...toRecord.map((r) => `  - ${r.file} [${r.platform}]: fixture "${r.fixture}" (${r.snapshot})`),
+  ];
+}
