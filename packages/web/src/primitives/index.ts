@@ -215,7 +215,8 @@
 //                 it has drawn (delegateFocus(): where an element's focus goes; forgetKeptFocus() for its own blur();
 //                 focusKept() for a script that tries elements in turn)
 //   dismiss     — DismissController: Escape (the topmost surface alone, after everything inside heard the key), a press
-//                 outside and focus leaving ask the host to close (POP-21, POP-23); registerOverlay() and
+//                 outside and focus leaving ask the host to close (POP-21, POP-23), once for one act of the person's
+//                 (RequestsPerAct, which a surface that asks for reasons of its own keeps too); registerOverlay() and
 //                 logicalAncestors(): an overlay opened from inside a surface is that surface's own (POP-24)
 //   overlay-focus — focusOverlay(), tabThroughOverlay(), returnOverlayFocus(): focus into, through and back from an
 //                 operated overlay that is not modal, as if it stood directly after its opener (POP-19, POP-20, POP-22);
@@ -322,7 +323,7 @@ export {
 } from './motion.js';
 export { APPEARING, REDUCED_MOTION_ATTRIBUTE, SETTLING, STILL_POINTER, reducedMotion, settleRule, settleStyles, stillPointerStyles } from '../styles/motion.js';
 export { TanreiElement, TanreiLightElement, focusKept } from './element.js';
-export { DismissController, type DismissOptions, type DismissReason, type OverlayEntry, logicalAncestors, overlayDepth, registerOverlay } from './dismiss.js';
+export { DismissController, type DismissOptions, type DismissReason, type OverlayEntry, RequestsPerAct, logicalAncestors, overlayDepth, registerOverlay } from './dismiss.js';
 export { type OverlayTabOptions, focusLostFrom, focusOverlay, focusedByAnchorPress, keepOverlayFocusAfterPress, quietFocus, returnOverlayFocus, tabThroughOverlay, watchInput, watchPress } from './overlay-focus.js';
 export { hostAria } from './host-aria.js';
 export {

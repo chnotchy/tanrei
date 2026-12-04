@@ -68,6 +68,7 @@ import {
   placeMenu,
   readTogether,
   report,
+  RequestsPerAct,
   roundDown,
   shownHour12,
   stoppedBefore,
@@ -609,7 +610,11 @@ export class TanreiDateTimePicker extends TanreiElement {
       return surface instanceof HTMLDialogElement && !this.inline ? surface : null;
     },
   });
-  private closeRequested = false;
+  /**
+   * DTM-5: close is emitted once for one act of the person's — a press outside that also moves focus asks once — and
+   * again for the next act, after the product declined one (RequestsPerAct).
+   */
+  private readonly closeRequests = new RequestsPerAct();
   /** DTM-5: the reason of the close it last asked for, until the picker closes or opens. */
   private closeReason: TanreiDateTimePickerCloseReason | null = null;
   /**
@@ -1013,9 +1018,12 @@ export class TanreiDateTimePicker extends TanreiElement {
 
   // ── Committing and closing (DTM-5 … DTM-7) ────────────────────────────────────────────────────────────────────────
 
-  /** DTM-6, DTM-7: the pending choice becomes the element's — `change` if it differs — then `close` with the reason. */
-  private commit(reason: 'confirm' | 'select') {
-    if (!this.open || this.closeRequested) return;
+  /**
+   * DTM-6, DTM-7: the pending choice becomes the element's — `change` if it differs — then `close` with the reason, for
+   * the act of `event`; nothing while the act that last asked to close is still going on.
+   */
+  private commit(reason: 'confirm' | 'select', event: Event) {
+    if (!this.open || this.closeRequests.asking) return;
     const next = this.detailOf(this.pending);
     const before = this.pendingUntilOk ? this.openedWith : { value: this.value, start: this.start, end: this.end };
     const changed = this.cfg.range ? next.start !== before.start || next.end !== before.end : next.value !== before.value;
@@ -1026,22 +1034,24 @@ export class TanreiDateTimePicker extends TanreiElement {
       } else this.value = next.value;
       this.dispatchEvent(new CustomEvent<TanreiDateTimePickerChangeDetail>('change', { bubbles: true, composed: true, detail: next }));
     }
-    this.requestClose(reason);
+    this.requestClose(reason, event);
   }
 
-  /** DTM-5: asks the product to close the picker, once, with the reason. */
-  private requestClose(reason: TanreiDateTimePickerCloseReason) {
-    if (!this.open || this.closeRequested) return;
-    this.closeRequested = true;
+  /**
+   * DTM-5: asks the product to close the picker, with the reason, once for the act of `event` (none: what the picker
+   * stands against is no longer drawn).
+   */
+  private requestClose(reason: TanreiDateTimePickerCloseReason, event: Event | null) {
+    if (!this.open || !this.closeRequests.ask(event, reason === 'outside')) return;
     this.closeReason = reason;
     this.dispatchEvent(new CustomEvent<TanreiDateTimePickerCloseDetail>('close', { detail: { reason } }));
   }
 
-  private readonly onConfirm = () => {
-    if (this.confirmable) this.commit('confirm');
+  private readonly onConfirm = (event: Event) => {
+    if (this.confirmable) this.commit('confirm', event);
   };
 
-  private readonly onCancel = () => this.requestClose('cancel');
+  private readonly onCancel = (event: Event) => this.requestClose('cancel', event);
 
   // ── The calendar (DTM-11) ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -1059,7 +1069,7 @@ export class TanreiDateTimePicker extends TanreiElement {
     // DTM-49: a date that is a bound's own date moves a pending time outside the bound into it.
     this.keepWithin();
     // DTM-7: a docked picker for a date only commits a completed choice (any day; a range's end).
-    if (!this.pendingUntilOk && (!range || detail.end)) this.commit('select');
+    if (!this.pendingUntilOk && (!range || detail.end)) this.commit('select', event);
   };
 
   // ── The entry-mode tabs and the range fields (DTM-13, DTM-15, DTM-42) ─────────────────────────────────────────────
@@ -2115,7 +2125,7 @@ export class TanreiDateTimePicker extends TanreiElement {
       if (event.defaultPrevented || event.timeStamp === this.escapeSpent) return;
       event.preventDefault();
       event.stopPropagation();
-      this.requestClose('escape');
+      this.requestClose('escape', event);
       return;
     }
     if (event.key !== 'Tab' || this.inline) return;
@@ -2132,7 +2142,7 @@ export class TanreiDateTimePicker extends TanreiElement {
     if (!leaving) return;
     // Focus goes back first, so that the Tab's own move goes on from there, as it would have from the anchor; the surface,
     // still drawn while it closes, is inert, so that the move cannot land back in it.
-    this.requestClose('tab');
+    this.requestClose('tab', event);
     surface.inert = true;
     requestAnimationFrame(() => {
       if (this.open && this.shown) surface.inert = false;
@@ -2146,7 +2156,7 @@ export class TanreiDateTimePicker extends TanreiElement {
     // DTM-45: a close request the Escape of a typed entry still caused closes nothing — one press never both discards
     // a number and dismisses the surface.
     if (event.timeStamp - this.escapeSpent < 500) return;
-    this.requestClose(closeRequestReason(event));
+    this.requestClose(closeRequestReason(event), event);
   };
 
   /** DTM-45: a press elsewhere in the picker — anywhere but the wheel or the selector the entry is on — ends a typed entry, keeping what it read. */
@@ -2166,7 +2176,7 @@ export class TanreiDateTimePicker extends TanreiElement {
   private readonly onDialogClick = (event: MouseEvent) => {
     const scrim = this.pressedScrim && this.#onScrim(event);
     this.pressedScrim = false;
-    if (scrim) this.requestClose('outside');
+    if (scrim) this.requestClose('outside', event);
   };
 
   #onScrim(event: MouseEvent): boolean {
@@ -2198,14 +2208,14 @@ export class TanreiDateTimePicker extends TanreiElement {
     if (!this.cfg || this.modal || this.focusLost) return;
     if (!to || to === this || this.contains(to) || this.renderRoot.contains(to) || this.atAnchor(to)) return;
     if (to instanceof Element && (to.getRootNode() as ShadowRoot).host && this.renderRoot.contains((to.getRootNode() as ShadowRoot).host)) return;
-    this.requestClose('focus-out');
+    this.requestClose('focus-out', event);
   };
 
   /** DTM-5: a press outside a docked picker and its anchor asks to close; the press also reaches what is under it. */
   private readonly onOutsidePress = (event: PointerEvent) => {
     const path = event.composedPath();
     if (path.includes(this) || path.some((node) => node instanceof Node && this.atAnchor(node))) return;
-    this.requestClose('outside');
+    this.requestClose('outside', event);
   };
 
   private listen(on: boolean) {
@@ -2278,7 +2288,7 @@ export class TanreiDateTimePicker extends TanreiElement {
     changed: () => this.readLayout() !== this.lastLayout,
     // DTM-51: the anchor of a docked picker is no longer drawn — or, waited for, is drawn at last.
     anchor: () => this.anchorElement,
-    undrawn: () => this.requestClose('anchor-hidden'),
+    undrawn: () => this.requestClose('anchor-hidden', null),
     drawn: () => this.arrive(),
   });
 
@@ -2777,7 +2787,7 @@ export class TanreiDateTimePicker extends TanreiElement {
   protected override updated(changed: PropertyValues<this>) {
     if (changed.has('open') || changed.has('presentation') || changed.has('inline')) {
       const reason = this.closeReason;
-      this.closeRequested = false;
+      this.closeRequests.clear();
       this.closeReason = null;
       if (changed.has('presentation') && this.shown) this.withdraw(false);
       if (this.open) this.present();
