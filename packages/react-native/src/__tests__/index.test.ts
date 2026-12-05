@@ -13,8 +13,6 @@ const PUBLIC_VALUES = [
   'Button',
   'IconButton',
   'ButtonGroup',
-  'FloatingActionButton',
-  'ExtendedFloatingActionButton',
   'FabMenu',
   'Chip',
   'Checkbox',
