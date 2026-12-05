@@ -2045,61 +2045,6 @@ final class GalleryUITests: XCTestCase {
     }
   }
 
-  // MARK: fab (specs/fab.spec.json)
-
-  /// FAB-1 — a tap fires once, under overlay, ripple and dim; the label is the accessible name (the icon is decorative);
-  /// FAB-2 — disabled: exposed as such, never fires.
-  func testFabSemanticsAndActivation() throws {
-    for system in ["tanrei", "m3-like", "cupertino"] {
-      let app = try launchComponent("fab", system: system)
-      let fab = app.buttons["fixture.fab.filled-medium"]
-      XCTAssertEqual(fab.label, "Create", system)
-      fab.tap()
-      XCTAssertTrue(waitForFired(app, "fab.filled-medium", 1), system)
-      let disabled = app.buttons["fixture.fab.filled-disabled"]
-      XCTAssertFalse(disabled.isEnabled, system)
-      disabled.tap()
-      Thread.sleep(forTimeInterval: 0.5)
-      XCTAssertEqual(fired(app, "fab.filled-disabled"), "fired 0", system)
-      XCTAssertEqual(fired(app, "fab.filled-medium"), "fired 1", system)
-      app.terminate()
-    }
-  }
-
-  /// FAB-1 — Return and Space on a hardware keyboard each activate the focused FAB exactly once.
-  func testFabReturnAndSpaceActivateExactlyOnce() throws {
-    let app = try launch("fab", focus: "fab.filled-medium")
-    try requireKeyboardFocus(app, on: "fab.filled-medium")
-    app.typeKey(.return, modifierFlags: [])
-    XCTAssertTrue(waitForFired(app, "fab.filled-medium", 1))
-    app.typeKey(.space, modifierFlags: [])
-    XCTAssertTrue(waitForFired(app, "fab.filled-medium", 2))
-    Thread.sleep(forTimeInterval: 1)
-    XCTAssertEqual(fired(app, "fab.filled-medium"), "fired 2")
-  }
-
-  /// "Text size does not change the square: an icon is not text. At 200% text size the button keeps its size and its
-  /// label is still announced." (FAB-11)
-  func testFabKeepsItsSizeWithDynamicType() throws {
-    func measure(_ category: String) throws -> CGSize {
-      let app = XCUIApplication()
-      app.launchArguments = ["-system", "tanrei", "-appearance", "light", "-contrast", "standard", "-component", "fab", "-noExplore", "YES",
-        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(category)"]
-      app.launch()
-      defer { app.terminate() }
-      let fab = app.buttons["fixture.fab.filled-large"]
-      XCTAssertTrue(fab.waitForExistence(timeout: 20))
-      XCTAssertEqual(fab.label, "Create")
-      return fab.frame.size
-    }
-    XCTAssertEqual(try measure("L"), try measure("AccessibilityXXXL"))
-  }
-
-  /// Every FAB fixture is shown, and the screens they are on pass the accessibility audit in light and dark.
-  func testFabFixturesPassTheAudit() throws {
-    try auditFixtures(of: "fab")
-  }
-
   // MARK: fab-menu (specs/fab-menu.spec.json)
 
   /// The gallery with the named FAB menu fixtures only, waiting for the first.
@@ -2209,48 +2154,6 @@ final class GalleryUITests: XCTestCase {
     for id in try fixtureIds("fab-menu") {
       try auditFixtures(of: "fab-menu", only: [id], runnerOnly: .inaccessibleTextWithoutElement)
     }
-  }
-
-  // MARK: extended-fab (specs/extended-fab.spec.json)
-
-  /// EFB-13 — the label is the accessible name, shown or collapsed away; EFB-1 — a tap fires once; EFB-2 — disabled.
-  func testExtendedFabSemanticsAndActivation() throws {
-    for system in ["tanrei", "m3-like", "cupertino"] {
-      let app = try launchComponent("extended-fab", system: system)
-      for id in ["filled-medium", "filled-collapsed", "filled-no-icon"] {
-        XCTAssertEqual(app.buttons["fixture.extended-fab.\(id)"].label, "Compose", "\(system) \(id)")
-      }
-      XCTAssertLessThan(
-        app.buttons["fixture.extended-fab.filled-collapsed"].frame.width, app.buttons["fixture.extended-fab.filled-medium"].frame.width, system)
-      app.buttons["fixture.extended-fab.filled-collapsed"].tap()
-      XCTAssertTrue(waitForFired(app, "extended-fab.filled-collapsed", 1), system)
-      XCTAssertFalse(app.buttons["fixture.extended-fab.filled-disabled"].isEnabled, system)
-      app.terminate()
-    }
-  }
-
-  /// EFB-12 — "Text must remain readable at 200% text size: the container grows, the label never truncates."
-  func testExtendedFabGrowsWithDynamicType() throws {
-    func measure(_ category: String) throws -> CGSize {
-      let app = XCUIApplication()
-      app.launchArguments = ["-system", "tanrei", "-appearance", "light", "-contrast", "standard", "-component", "extended-fab", "-noExplore", "YES",
-        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(category)"]
-      app.launch()
-      defer { app.terminate() }
-      let button = app.buttons["fixture.extended-fab.filled-no-icon"]
-      XCTAssertTrue(button.waitForExistence(timeout: 20))
-      XCTAssertEqual(button.label, "Compose")
-      return button.frame.size
-    }
-    let regular = try measure("L")
-    let large = try measure("AccessibilityXL")
-    XCTAssertGreaterThan(large.width, regular.width * 1.5, "\(regular) → \(large)")
-    XCTAssertGreaterThan(large.height, regular.height, "\(regular) → \(large)")
-  }
-
-  /// Every extended FAB fixture is shown, and the screens they are on pass the accessibility audit in light and dark.
-  func testExtendedFabFixturesPassTheAudit() throws {
-    try auditFixtures(of: "extended-fab")
   }
 
   // MARK: chip (specs/chip.spec.json)

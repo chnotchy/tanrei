@@ -243,86 +243,10 @@ TanreiSplitButton("Save", icon: { Image(systemName: "square.and.arrow.down") }, 
   reporting it; the baselines and the gallery's fixture rows use it. On a 320 × 96 stage at the natural width,
   start-aligned; the icon slot's `save` as the SF Symbol a product would pass (`square.and.arrow.down`).
 
-### Floating action button
-
-The single most important action of a screen: one icon on a raised container that floats above the content
-(specs/fab.spec.json). The label is the **accessible name** and is required.
-
-```swift
-ScrollView { Messages() }
-  .overlay(alignment: .bottomTrailing) {
-    TanreiFloatingActionButton("Compose", icon: "edit", action: compose)                          // a glyph of the icon font
-      .padding(system.space.space200)
-  }
-
-TanreiFloatingActionButton("Create", variant: .tonal, size: .small, action: create) { Image(systemName: "plus") }
-```
-
-| Spec | SwiftUI |
-|---|---|
-| `variant` | `variant: TanreiFabVariant` — `.filled` (default) `.tonal` `.surface`, plus any variant the design system adds |
-| `size` | `size: TanreiFabSize` — `.small` `.medium` (default) `.large` (40 / 48 / 64, square), plus any size the design system adds |
-| `disabled` | `.disabled(_:)` — hiding a FAB whose action is unavailable is usually better |
-| `label` | the first argument (`StringProtocol` or `LocalizedStringKey`): the accessibility label |
-| `click` | `action:` |
-| `icon` slot | trailing `icon:` view builder, or `icon: "name"` for a glyph of the icon font (`TanreiIconGlyph`) |
-
-- **It does not position itself (FAB-13).** It lays out at its own square; put it where the screen wants it (typically
-  an `.overlay(alignment: .bottomTrailing)`, clear of a tab bar). It draws no scrim and moves no content.
-- **Elevation is part of each state (FAB-12).** The container casts the elevation of its variant and state outside
-  itself, unclipped — in the default system level3 at rest, level4 under hover, none when disabled — and colors and
-  elevation change over `motion.state-*` (at once under Reduce Motion). Leave room for the shadow; nothing clips it.
-- **The icon (FAB-11).** Centred in a box of the size's `iconSize`, drawn in the icon color with the icon font of an
-  unselected icon (a FAB has no selection). Without the icon font a glyph draws nothing: pass your own view (an SF
-  Symbol). **Not text**: Dynamic Type changes neither the square nor the icon.
-- **Corners** are the size's own (`sizes[size].containerShape`: 8 / 12 / 16; a circle in cupertino); a FAB does not
-  change shape per state.
-- **Empty label (FAB-14).** Still drawn; reported through `TanreiDiagnostics` in debug builds.
-- Press, hold, ripple, focus ring, corner smoothing and the minimum target (on both axes) are Button's (FAB-1…10 are
-  BTN-1…10), built from the same primitives.
-
-### Extended floating action button
-
-The FAB with its name written out: a label and an optional leading icon, collapsing to a square that holds only the
-icon (specs/extended-fab.spec.json). The title is the visible text **and** the accessible name, also while collapsed.
-
-```swift
-ScrollView { Messages() }
-  .overlay(alignment: .bottomTrailing) {
-    TanreiExtendedFloatingActionButton("Compose", icon: "edit", isExpanded: !isScrolling, action: compose)
-      .padding(system.space.space200)
-  }
-
-TanreiExtendedFloatingActionButton("New invoice", variant: .tonal, action: create)                     // no icon
-TanreiExtendedFloatingActionButton("Compose", size: .large, action: compose) { Image(systemName: "pencil") }
-```
-
-| Spec | SwiftUI |
-|---|---|
-| `variant` | `variant: TanreiExtendedFabVariant` — `.filled` (default) `.tonal` `.surface`, plus any variant the design system adds |
-| `size` | `size: TanreiExtendedFabSize` — `.small` `.medium` (default) `.large` (heights 40 / 48 / 64: the FAB's sides), plus any size the design system adds |
-| `expanded` | `isExpanded: Bool` — default `true` |
-| `disabled` | `.disabled(_:)` |
-| `label` | the first argument, `title` (`StringProtocol` or `LocalizedStringKey`): the visible text and the accessibility label |
-| `click` | `action:` |
-| `icon` slot | trailing `icon:` view builder, or `icon: "name"` for a glyph of the icon font (as `systemImage:` names an SF Symbol); omit it for none |
-
-- **Layout (EFB-11, EFB-12).** Button's geometry: start padding (tighter next to an icon), icon, gap, label, end padding,
-  at least the size's height. The label never truncates: given less width it wraps and the container grows; it grows with
-  Dynamic Type too. The icon takes the label color and does not grow with Dynamic Type (an icon is not text).
-- **Collapsing (EFB-13, EFB-14).** `isExpanded: false` narrows it to a square of its height with the icon centred — the
-  same pixels as `TanreiFloatingActionButton` of that size. Width, icon place and the label's fade move together over
-  `motion.resize-*` (at once under Reduce Motion). Which edge stays put is the layout's: in an overlay aligned
-  bottom-trailing, it collapses toward the trailing edge. **Without an icon it stays expanded** and reports it in debug
-  builds (EFB-15).
-- **Right to left (EFB-18).** The row mirrors and paddings are logical; a ripple grows from where the press landed.
-- **Elevation, placement, empty label** are the FAB's (EFB-16, EFB-17, EFB-19); press, hold, ripple, focus ring, corner
-  smoothing and the minimum target are Button's (EFB-1…10).
-
 ### FAB menu
 
-A short list of related actions opened from a floating action button, which turns into the list's close button while
-they show (specs/fab-menu.spec.json). The label names the toggle and the list and is required; each item is a
+A short list of related actions opened from a toggle drawn as a collapsed main action button, which turns into the
+list's close button while they show (specs/fab-menu.spec.json). The label names the toggle and the list and is required; each item is a
 `TanreiFabMenuItem` in the view builder (the item kind `item`).
 
 ```swift
@@ -351,7 +275,7 @@ TanreiFabMenu("Create", variant: .tonal, size: .large, isPresented: $showsCreate
 | item `item` (`label`, `icon`, `click`) | `TanreiFabMenuItem(_ title:, icon:, action:)` — `icon` is a `TanreiItemIcon`: a glyph name (a string literal) or `.image(_:)` |
 
 - **Placement (FBM-12, FBM-13).** It does not position itself: it lays out at the toggle's square where you put it (an
-  `.overlay(alignment: .bottomTrailing)`, clear of a tab bar), as a FAB. While open the items are presented in a popover
+  `.overlay(alignment: .bottomTrailing)`, clear of a tab bar), as a main action button. While open the items are presented in a popover
   above the toggle's end edge, as `TanreiMenu` presents its surface — a popover that stays a popover on iPhone
   (`presentationCompactAdaptation(.popover)`) on a clear presentation background, padded so that it clips neither the
   items' shadows nor a focus ring. **The popover places itself**: the column's end edge, `list.offset` and the popover's
@@ -2138,7 +2062,6 @@ HStack(spacing: 0) {
     TanreiNavigationRailItem("Settings", icon: "settings", value: "settings")
   } header: {
     TanreiIconButton("Menu", action: openDrawer) { TanreiIconGlyph("menu") }
-    TanreiFab("Compose", action: compose) { TanreiIconGlyph("edit") }
   }
   ContentView()
 }
@@ -2540,8 +2463,6 @@ static let components: [String: GalleryComponent] = [
   "chip": .chip,                // App/Components/ChipGallery.swift: a filter owns its selection; an input chip counts its removals
   "date-picker": .datePicker,   // App/Components/DatePickerGallery.swift: each open picker in place, 304 wide (cells narrowed, a modal's calendar scrolling, DTP-38); plus one presented and one docked below a field
   "divider": .divider,          // App/Components/DividerGallery.swift: between two groups, which carry the row's identifier
-  "extended-fab": .extendedFab, // App/Components/ExtendedFabGallery.swift: plus one that collapses and expands on each tap
-  "fab": .fab,                  // App/Components/FabGallery.swift: glyphs as SF Symbols on the simulator (App/GalleryIcon.swift)
   "fab-menu": .fabMenu,         // App/Components/FabMenuGallery.swift: each fixture on its 320 stage; closed ones present a popover, open ones are drawn in place
   "icon-button": .iconButton,   // App/Components/IconButtonGallery.swift: a toggle fixture owns its @State selection
   "list": .list,                // App/Components/ListGallery.swift: the fixture's items; a selectable list owns its selection
@@ -2639,9 +2560,8 @@ label, never its placeholder), taps on the control and on its label (a text fiel
 padding focusing it), and an audit of their fixtures in light and dark. A text field keeps its own keyboard focus: its
 rows are not bound to `-focus` (`GalleryComponent.managesFocus`), and the audit's "Text clipped" guess is exempt for its
 input (`testTextFieldGrowsWithDynamicType` measures the growth).
-For the FAB, the extended FAB and the chip: the label is the name (a collapsed extended FAB's too), a tap fires once
-under three systems, disabled never fires; the FAB keeps its square at the largest text size while the extended FAB
-and the chip grow; a filter chip is a switch element that flips on a tap; an input chip is two buttons — the chip and its
+For the chip: the label is the name, a tap fires once under three systems, disabled never fires; the chip grows at
+the largest text size; a filter chip is a switch element that flips on a tap; an input chip is two buttons — the chip and its
 remove action, named by `removeLabel` — and a tap on the remove action removes without clicking the chip (the input
 fixture's `removed.<key>` caption counts it); and an audit of each one's fixtures in light and dark.
 For the list and the menu, whose fixtures list items (`GalleryFixture.items`, each a `GalleryItem` with its kind,
