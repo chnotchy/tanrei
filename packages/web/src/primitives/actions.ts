@@ -89,6 +89,8 @@ export interface ActionMeasure {
   row: number;
   /** The row at their own widths, whatever the arrangement: the sum of them, gaps included (POP-7). */
   natural: number;
+  /** The widest action at its own width: a packed column's width (POP-15). */
+  widest: number;
 }
 
 /**
@@ -176,20 +178,21 @@ export class ActionPlacement {
     const gaps = gap * Math.max(0, widths.length - 1);
     const packed = arrangement === 'packed';
     const natural = widths.reduce((sum, width) => sum + width, 0) + gaps;
-    const row = packed ? natural : Math.max(0, ...widths) * widths.length + gaps;
+    const widest = Math.max(0, ...widths);
+    const row = packed ? natural : widest * widths.length + gaps;
     const inner = box.clientWidth - (Number.parseFloat(style.paddingInlineStart) || 0) - (Number.parseFloat(style.paddingInlineEnd) || 0);
     const share = widths.length ? (inner - gaps) / widths.length : inner;
     const fits = packed ? row <= inner + 0.5 : widths.every((width) => width <= share + 0.5);
-    return { stacked: widths.length > 0 && !fits, row, natural, fits };
+    return { stacked: widths.length > 0 && !fits, row, natural, widest, fits };
   }
 
   /** The orientation `readMeasure()` found, drawn on the box; returns the measure and whether it changed. */
-  endMeasure(box: HTMLElement, { stacked, row, natural }: ActionMeasure): ActionMeasure & { changed: boolean } {
+  endMeasure(box: HTMLElement, { stacked, row, natural, widest }: ActionMeasure): ActionMeasure & { changed: boolean } {
     box.classList.remove('measuring');
     box.classList.toggle('stacked', stacked);
     const changed = stacked !== this.stacked;
     this.stacked = stacked;
-    return { stacked, row, natural, changed };
+    return { stacked, row, natural, widest, changed };
   }
 }
 

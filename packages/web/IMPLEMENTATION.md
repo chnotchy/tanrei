@@ -1806,7 +1806,7 @@ writes back (`top`, `left`, its limits, the arrow's place) is divided by it. The
 date-time picker, search's docked view, FAB menu items and slider value indicator do the same, and a row of actions
 (`ActionPlacement`) is measured in its own pixels; `src/zoom.test.ts` checks each.
 
-**Size.** The container is as wide as its widest part, its actions counted as one row even while they are a column.
+**Size.** The container is as wide as its widest part, its actions counted by layout as one row, even when stacked.
 
 **Focus.** The container shows its focus indicator only when opened from the keyboard (a press leaves it quiet, whatever
 the browser decides for a focus a script moved). The top layer does not change the tab order, so the popover keeps it at
