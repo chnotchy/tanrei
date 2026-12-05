@@ -40,11 +40,17 @@
 // The head's script (`appearanceBootstrap`, written by components/frame/ThemeProvider.astro in place of the framework's
 // own theme script) applies the stored or shared appearance before the first paint. It is made of the same functions
 // as the module below — each written as a function of its arguments alone, so that its text is the script — and never
-// a second copy of them. It puts the look's stylesheet where the parser reads it (`document.write`), so that every
-// engine holds the page's first paint for it, as it does for every stylesheet and script the head names: a gallery
+// a second copy of them. It puts the look's stylesheet where the parser reads it (`document.write`), so that no engine
+// draws the page without it, as none draws the page without any stylesheet or script the head names: a gallery
 // example's `<link>`; the reader's own theme's `<style>`, from storage at once, else computed there and then by the
 // worker's script (lib/sheet-worker.mjs), which the head's script gives the parser as a classic script of the head —
-// the parser runs it, and the microtasks after it, before it reads the body. A stylesheet a script appends to the head
+// the parser runs it, and the microtasks after it, before it reads the body. How each engine waits for a `<link>` that
+// is slow to come (measured with Playwright's engines, the sheet held 3 s and 8 s, the frames read from its video):
+// Chromium and Firefox hold the page's first paint until the sheet has loaded, however long it takes. WebKit holds it
+// for about 5 s; past that it shows an empty frame, its view's own background (the same dark grey in either scheme,
+// not the page in any look), until the sheet has loaded, and then draws the page in its look. Meanwhile WebKit runs
+// animation frames and resolves styles without the sheet, so a script that reads the root's custom properties then
+// sees the default system's values, though nothing is drawn from them. A stylesheet a script appends to the head
 // does not hold the first paint in Firefox or WebKit, and a page hidden until it came, with a time limit, was drawn in
 // the default system on a long page or a slow machine: the parser's work on the body came first.
 
@@ -280,8 +286,9 @@ export const sheetKey = (build: string, hash: string) => `${build}:${hash}`;
  * throws is a reader who has chosen nothing.
  *
  * The look's stylesheet is written into the document where the script stands (`document.write`), for the parser to
- * read as it reads the rest of the head: a stylesheet the parser puts in the head holds the first paint until it has
- * loaded, and a script it puts there holds the parser until it has run, in every engine. Under a gallery example, its
+ * read as it reads the rest of the head: in every engine, the page is not drawn without a stylesheet the parser puts
+ * in the head (WebKit shows an empty frame once it has waited about 5 s: the top of this file says how each engine
+ * waits), and a script it puts there holds the parser until it has run. Under a gallery example, its
  * sheet's `<link>`. Under the reader's own theme, its sheet from storage, at once; where storage holds none for this
  * build and theme, the worker's script, as a classic script: run by the parser, it gives its element the page sheet
  * (`PAGE_SHEETS_EVENT`), which computes the theme's sheet in the microtasks that follow it — before the parser reads
