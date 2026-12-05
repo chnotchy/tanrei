@@ -5,12 +5,8 @@
 // next needed.
 //
 // A host bundles it with Vite, which builds the worker into a file of its own: give `worker.plugins` the Studio's plugin
-// as well (`@tanrei/studio/vite`), and `worker.format: 'es'`.
-//
-// A host that knows the worker's file before this module runs may start the worker itself, sooner (a page's head
-// script, while the document is still being parsed: Firefox puts off fetching a worker's script made once the parser
-// is busy with the page's body, until the document is parsed), and give it here (`adoptSheetWorker`): the next request
-// is sent to it instead of to a new one.
+// as well (`@tanrei/studio/vite`), and `worker.format` 'es' — or 'iife', where the host also runs the worker's file as
+// a classic script of a page, to compute a sheet before the page is drawn (./sheet-worker.ts).
 
 /** How long a worker that has nothing to do is kept, in milliseconds. */
 const IDLE = 10_000;
@@ -50,20 +46,6 @@ function serve(made: Worker): Worker {
 }
 
 const started = (): Worker => worker ?? serve(new Worker(new URL('./sheet-worker.ts', import.meta.url), { type: 'module' }));
-
-/**
- * A worker of ./sheet-worker.ts the host started, made the one the page's requests are sent to — where none is running
- * yet; otherwise it is let go. Let go too if nothing is asked of it for a while.
- */
-export function adoptSheetWorker(made: Worker): void {
-  if (worker) {
-    if (made !== worker) made.terminate();
-    return;
-  }
-  serve(made);
-  clearTimeout(idle);
-  idle = setTimeout(() => stop(), IDLE);
-}
 
 /** The layer's sheet for a page whose root holds the default system's, computed in the worker. */
 export function pageSheetInWorker(layer: object): Promise<string> {
