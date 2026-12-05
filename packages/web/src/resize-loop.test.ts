@@ -20,7 +20,7 @@
 // A subject that still fails is marked `known`, with what it does, and expected to fail until it is fixed.
 // affected: each component — each test names in its title the components it draws.
 import { type Page, expect, test } from '@playwright/test';
-import { loadSpec, mountFixtures } from '../test/harness.js';
+import { loadSpec, mountFixtures, writeRootTokens } from '../test/harness.js';
 
 /** One change, made in a frame callback before that frame's layout (`window` is the window's size, set by the test). */
 interface Step {
@@ -34,6 +34,11 @@ interface Step {
    * that a mutation observer hears (a text size set on one of them, a token written on it).
    */
   styles?: Record<string, string>;
+  /**
+   * Tokens written on the document's root, an empty value taking one off: what changes the size of every element that
+   * reads them with no change of the DOM below the root.
+   */
+  root?: Record<string, string>;
   dir?: 'ltr' | 'rtl';
   zoom?: number;
   window?: { width: number; height: number };
@@ -271,6 +276,45 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
+    // Its content holds the container at its greatest width, so a change of the actions alone changes no width above
+    // them: written on the root, the label size turns the actions (fill: the longer label outgrows its half of the row)
+    // to a column and back, and nothing but the actions reports it. The anchor reads no Button token.
+    name: 'popover, as wide as it may be, whose button actions change size alone for a token written on the root (POP-7, POP-15)',
+    tag: 'tanrei-popover',
+    props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
+    html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,
+    before: '<button id="probe-anchor">Storage</button>',
+    width: 480,
+    height: 120,
+    steps: [
+      { root: { [LABEL]: '20px' } },
+      { root: { [LABEL]: '' } },
+      { root: { [LABEL]: '24px' } },
+      { root: { [LABEL]: '15px' } },
+      { root: { [LABEL]: '' } },
+    ],
+  },
+  {
+    // The same, its actions at their own widths (end, a system's choice): a column is as wide as its widest action, so
+    // the label size written on the root changes the column's width, and turns the actions to a row and back.
+    name: 'popover, as wide as it may be, whose button actions at their own widths change size alone for a token written on the root (POP-7, POP-15)',
+    tag: 'tanrei-popover',
+    props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
+    style: '--tanrei-comp-popover-actions-arrangement: end',
+    html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Keep them where they are</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,
+    before: '<button id="probe-anchor">Storage</button>',
+    width: 480,
+    height: 120,
+    steps: [
+      { root: { [LABEL]: '16px' } },
+      { root: { [LABEL]: '18px' } },
+      { root: { [LABEL]: '' } },
+      { root: { [LABEL]: '12px' } },
+      { root: { [LABEL]: '17px' } },
+      { root: { [LABEL]: '' } },
+    ],
+  },
+  {
     name: 'date-time-picker, inline (DTM-10, DTM-34)',
     tag: 'tanrei-date-time-picker',
     props: { open: true, inline: true, presentation: 'docked', mode: 'date-time', value: '2026-08-17T07:30', today: '2026-09-24', locale: 'en-US', label: 'Select date and time', dateLabel: 'Date', hourLabel: 'Hour', minuteLabel: 'Minute', periodLabel: 'Period', confirmLabel: 'OK', cancelLabel: 'Cancel', previousMonthLabel: 'Previous month', nextMonthLabel: 'Next month', yearViewLabel: 'Choose a year', todayLabel: 'Today', wheelsLabel: 'Wheels', dialLabel: 'Dial', entryModeLabel: 'Time input' },
@@ -442,6 +486,8 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
       if (text) text.textContent = step.text;
     }
     for (const [selector, style] of Object.entries(step.styles ?? {})) probe.element.querySelector(selector)?.setAttribute('style', style);
+    // The harness's own root write, in the same task as the rest of the step, so they all land in one frame.
+    if (step.root) (window as unknown as { writeRootTokens: (vars: Record<string, string>) => void }).writeRootTokens(step.root);
     if (step.dir) probe.holder.dir = step.dir;
     if (step.zoom !== undefined) probe.holder.style.zoom = String(step.zoom);
   }
@@ -459,6 +505,7 @@ function tearDown(): string[] {
 async function run(page: Page, { steps, name: _name, ...subject }: Subject): Promise<Seen> {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate(setUp, subject);
+  await page.evaluate(`window.writeRootTokens = ${writeRootTokens.toString()}`);
   const { frames: mount } = await page.evaluate(apply, { step: null, reset: false });
   if (subject.shown) {
     const drawn = await page.evaluate((selector) => {

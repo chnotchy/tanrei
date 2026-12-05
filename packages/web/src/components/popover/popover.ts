@@ -34,6 +34,7 @@ import {
   crossOffsetAttribute,
   deepActive,
   documentPainted,
+  FacesWatch,
   focusOverlay,
   focusWithin,
   giveSize,
@@ -59,6 +60,7 @@ import {
   shadeFilter,
   syncDividerVisibility,
   syncFocusStyle,
+  SystemWatchController,
   tabThroughOverlay,
   usableLength,
   watchEscape,
@@ -355,6 +357,16 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
    * a slot, or a report of the container's width (`.width`). A report of the parts alone may not (`#onResize`).
    */
   private mayArrange = false;
+  /**
+   * POP-7, POP-15: what changes an action's size alone, heard before the frame that draws it, so that whether the actions
+   * are a row or a column, and a packed column's width, are decided there and drawn with it — in a report of the actions
+   * alone they could only be put off to the next frame (`arrangeAs`). A token or a system switched on the document's
+   * root renders the popover again, which lays its parts out (`updated`), in the microtask after the write; the choices
+   * of kind it lays them out by are read again there too (POP-13, POP-15).
+   */
+  private readonly system = new SystemWatchController(this);
+  /** A face arrived (in the task that says so, before a frame draws a label in it), or the faces are ready after a layout measured while one loaded. */
+  private readonly faces = new FacesWatch(() => this.#onResize());
 
   /**
    * One resize watch for every popover: a frame reports all the popovers whose parts changed size in one callback, and
@@ -555,6 +567,7 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     super.connectedCallback();
     // POP-19: whether it is opened by a key or by a press is seen from now on.
     watchInput();
+    this.faces.connect();
     this.mutation$.observe(this, {
       childList: true,
       subtree: true,
@@ -586,6 +599,7 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   override disconnectedCallback() {
     super.disconnectedCallback();
     cancelPhaseRead(this);
+    this.faces.disconnect();
     this.mutation$.disconnect();
     this.unwatchSizes();
     this.unregister?.();
@@ -925,9 +939,10 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   }
 
   /**
-   * POP-13, POP-15, POP-16: the variants the popover's tokens name, read now (a system switch is seen at the next
-   * layout), and the actions as the system's arrangement places them — `fill` a row while every label fits its equal
-   * share, `end` while the row at their own widths fits the inner width, and a column otherwise.
+   * POP-13, POP-15, POP-16: the variants the popover's tokens name, read now (a system switched on the root renders it
+   * again, and is read then: `system`), and the actions as the system's arrangement places them — `fill` a row while
+   * every label fits its equal share, `end` while the row at their own widths fits the inner width, and a column
+   * otherwise.
    */
   private arrange() {
     this.readArrangement()();
@@ -952,8 +967,11 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   /**
    * `mayArrange` false: asked by a report of the parts alone — an action's label, its face — in which an action may be
    * the shallowest box reported, so turning the actions to a column or back, or changing the width of a packed column,
-   * would change that action's size and leave its report undelivered. What it measured is then put back as it was drawn,
-   * and the parts are laid out in the next frame's read phase, whose writes the frame delivers
+   * would change that action's size and leave its report undelivered. A face that arrives and a token or a system
+   * switched on the document's root are heard before the frame that draws them (`faces`, `system`), and laid out there,
+   * so the report finds the layout made. What is not heard — a style or a token written on the action or on an
+   * ancestor other than the root, a style sheet added — is measured here: what it measured is then put back as it was
+   * drawn, and the parts are laid out in the next frame's read phase, whose writes the frame delivers
    * (src/primitives/read-phase.ts): the frame of such a change draws the actions in it as they were placed before, once.
    * The container's width is never written: it counts the actions in one row by layout alone (`.actions.stacked`,
    * popover.styles.ts), so a change of an action's own width that keeps the orientation is drawn in the frame of the
@@ -972,6 +990,8 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     if (actions && this.hasActions && actions.getClientRects().length) {
       const wasStacked = this.placement$.stacked;
       const measured = this.placement$.measure(actions, arrangement === 'end' ? 'packed' : 'fill');
+      // Measured in a face that is still loading, they are laid out again once the faces are ready.
+      this.faces.measured();
       // POP-15, end: a column is as wide as its widest action.
       const widest = arrangement === 'end' && measured.stacked ? `${measured.widest}px` : '';
       const drawn = actions.style.getPropertyValue('--_widest');
