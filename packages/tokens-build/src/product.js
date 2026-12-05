@@ -16,7 +16,7 @@ import { checkedPairs, isRefusedEverywhere } from './invariants.js';
 import { fontReport } from './fonts.js';
 import { componentGlyphs, iconAxesOf } from './glyphs.js';
 import { buildIR } from './ir.js';
-import { nativeChain, sheetAvailability } from './layers.js';
+import { sheetAvailability } from './layers.js';
 import { CONFIG, GENERATED_HEADER, REPO_ROOT, pascal } from './model.js';
 import { LAYER_SUFFIX, LayerProblems, chainDigest, localLayerFile, readSystemChain, resolveChain, resolveSystem, systemIdOf, validateSystem } from './resolve.js';
 import { loadSystem } from './scheme.js';
@@ -59,8 +59,6 @@ const defaultSystemModel = () =>
 
 /** Every output `tanrei build` can write. A product picks the ones it ships. */
 export const TARGETS = ['tokens', 'web', 'swiftui', 'compose', 'flutter', 'react-native', 'tailwind', 'shadcn'];
-/** The targets that value every component in every system (`nativeChain`). */
-const NATIVE_ALL_COMPONENTS = new Set(['swiftui', 'compose']);
 
 export { LAYER_SUFFIX, LayerProblems, chainDigest, localLayerFile, readSystemChain, resolveChain, resolveSystem, systemIdOf, validateSystem };
 
@@ -114,14 +112,10 @@ export async function buildProductSystem({ layerFile, layers, dir, targets = TAR
   GENERATED_HEADER[1] = `Source: ${sourceName} (extends ${(parents.length > 1 ? parents.filter((parent) => parent !== ROOT_SYSTEM) : parents).join(' ← ')}). Regenerate with \`${command}\`.`;
   try {
     const ir = buildIR(model);
-    // React Native and Flutter value the system with exactly the components it has (`ir`): their vocabulary types a
-    // component that lives in a layer as optional. SwiftUI and Compose type the system with the whole vocabulary: a
-    // component that lives in a layer the product does not extend is valued with the product's own tokens there
-    // (`nativeChain`), as the shipped systems' outputs are on those two platforms.
+    // Every native target values the system with exactly the components it has (`ir`): the vocabulary types a component
+    // that lives in a layer as optional, so a product that does not include one has no value for it.
     const held = heldComponents(listSystems(REPO_ROOT), (layer) => loadSystem(REPO_ROOT, layer));
     const standIns = outsideStandIns(listSystems(REPO_ROOT), (layer) => loadSystem(REPO_ROOT, layer));
-    const native = nativeChain(chain, held);
-    const nativeIr = native === chain || !targets.some((t) => NATIVE_ALL_COMPONENTS.has(t)) ? ir : buildIR(await (await resolveChain(native, { model: false })).model());
     const note = warnings.length ? `⚠ ${warnings.length} accessibility/structure warning(s) in system "${id}" — see a11y-report.json in the tokens output.` : null;
     let resolvedDocuments;
     const documents = () => (resolvedDocuments ??= Object.fromEntries(model.schemes.map((scheme) => [scheme, resolvedDocument(model, scheme)])));
@@ -137,8 +131,8 @@ export async function buildProductSystem({ layerFile, layers, dir, targets = TAR
       // The product's sheet says what its system does not have and what it uses instead, as a shipped system's does:
       // declared in its own scope, so that an element there reads the product's lists and not the default system's from `:root`.
       web: () => ({ [`${id}.css`]: (note ? `/* ${note} */\n` : '') + emitCss(model, { scope: id, defaultModel, ...sheetAvailability(chain, held, standIns) }), ...webRegistry(ir, id), [`${id}.theme-color.json`]: themeColors(documents()) }),
-      swiftui: () => flat(emitSwift(nativeIr, { external: true })),
-      compose: () => flat(emitKotlin(nativeIr, { externalPackage: kotlinPackage })),
+      swiftui: () => flat(emitSwift(ir, { external: true })),
+      compose: () => flat(emitKotlin(ir, { externalPackage: kotlinPackage })),
       flutter: () => flat(emitDart(ir, { external: true })),
       'react-native': () => flat(emitTs(ir, { external: true })),
       tailwind: () => ({ [`${id}.tailwind.css`]: emitTailwindTheme(model) }),
