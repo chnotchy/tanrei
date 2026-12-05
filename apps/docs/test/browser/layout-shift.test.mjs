@@ -29,7 +29,7 @@ import { watchNetwork } from './network-quiet.mjs';
 import { launch, settle, settlePage } from './launch.mjs';
 
 register('../vite-shim.mjs', import.meta.url);
-const { APPEARANCE_KEY, CUSTOM_KEY, LOOK_SHEET_ID, LATE_ATTR, PENDING_ATTR, SHEET_STORE } = await import('../../src/lib/appearance.ts');
+const { APPEARANCE_KEY, CUSTOM_KEY, LOOK_SHEET_ID, LATE_ATTR, SHEET_KEY } = await import('../../src/lib/appearance.ts');
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the Button page at 390,
 // took 16 s in CI.
@@ -151,8 +151,10 @@ async function loadShifts(context, url, settled, done) {
   const whenDrawn = new Promise((resolve) => (drawn = resolve));
   await page.exposeFunction('__docsDrawn', () => drawn());
   await page.addInitScript(signalDrawn);
+  // But the worker's script where the head's script gives it to the parser, to compute the reader's theme's sheet before
+  // the body is read (src/lib/appearance.ts): like the head's stylesheets, the page is drawn only once it has run.
   await page.route(/\.m?js(\?|$)/, async (route) => {
-    await whenDrawn;
+    if (!/\/sheet-worker-[^/]*\.js$/.test(route.request().url())) await whenDrawn;
     await route.continue();
   });
   const network = await watchNetwork(page);
@@ -490,9 +492,9 @@ describe(`with the sidebar as the reader left it, the layout shifts by no more t
   }
 });
 
-// The reader's own theme (src/lib/custom-theme.ts): a page is hidden until the theme's stylesheet is in, and drawn in
-// it from then on — the first time, when the sheet is computed in a worker, and every time after, when it is read
-// from IndexedDB before the first paint. Neither load may move the page by more than the same budget. The theme is a
+// The reader's own theme (src/lib/custom-theme.ts): a page is drawn in it from its first paint — the first time, when
+// the sheet is computed by the worker's script in the head, and every time after, when it is read from storage there.
+// Neither load may move the page by more than the same budget. The theme is a
 // layer as Theme Studio writes one: a brand color of its own, and denser than the default system, at the least size
 // unit Theme Studio offers (its size row, packages/studio/src/core.js), so that its sheet changes sizes as well as colors.
 const NS = JSON.parse(fs.readFileSync(path.join(docs, '../../tanrei.config.json'), 'utf8')).namespace;
@@ -520,21 +522,19 @@ describe(`under the reader's own theme, the layout shifts by no more than ${BUDG
           localStorage.setItem(key, JSON.stringify({ hash: 'shift1', layer }));
           localStorage.setItem(appearance, JSON.stringify({ look: 'custom' }));
         }, THEME);
-        // The page shown in the theme: its sheet in, and the head's mark taken away. The first load may show it in the
-        // default system instead, once REVEAL_AFTER has passed without the sheet (a machine too slow to compute it in
-        // time: CI's runners), and keep the sheet for the next load; the next load reads it before its first paint. The
-        // first load's sheet is written to IndexedDB while the page goes on: the next load waits until it is kept.
-        const marks = { style: LOOK_SHEET_ID, pending: PENDING_ATTR, late: LATE_ATTR };
-        const shown = ({ style, pending, late }) => (Boolean(document.getElementById(style)) || document.documentElement.hasAttribute(late)) && !document.documentElement.hasAttribute(pending);
+        // The page drawn in the theme: its sheet in before the first paint — computed by the worker's script in the
+        // head on the first load, and kept for the next, which reads it there.
+        const marks = { style: LOOK_SHEET_ID, late: LATE_ATTR };
+        const shown = ({ style, late }) => Boolean(document.getElementById(style)) || document.documentElement.hasAttribute(late);
         for (const load of ['computed', 'kept']) {
           let late = false;
           const shifts = await loadShifts(context, '/components/button/', [shown, marks], async (page) => {
             late = await page.evaluate((mark) => document.documentElement.hasAttribute(mark), LATE_ATTR);
-            await until(page, late ? 'the sheet computed after the page was shown, kept for the next load' : 'the sheet kept for the next load', sheetKept, { ...SHEET_STORE, hash: 'shift1' });
+            await until(page, 'the sheet kept for the next load', sheetKept, { key: SHEET_KEY, hash: 'shift1' });
           });
-          assert.ok(load === 'computed' || !late, 'the kept sheet is read before the first paint: the page is shown in the theme');
+          assert.ok(!late, 'the sheet is in before the first paint: the page is drawn in the theme');
           const total = shifts.reduce((sum, { value }) => sum + value, 0);
-          t.diagnostic(`${load}${late ? ' (shown in the default system: the sheet was not in after REVEAL_AFTER)' : ''}: layout shift ${total.toFixed(4)} in ${shifts.length} entr${shifts.length === 1 ? 'y' : 'ies'}`);
+          t.diagnostic(`${load}: layout shift ${total.toFixed(4)} in ${shifts.length} entr${shifts.length === 1 ? 'y' : 'ies'}`);
           const moved = shifts.filter(({ value }) => value > 0).map(({ value, sources }) => `${value.toFixed(4)}:\n      ${sources.join('\n      ') || '(no source named)'}`);
           assert.ok(total <= BUDGET, `the sheet ${load}: shifts by ${total.toFixed(4)} as it loads (at most ${BUDGET}):\n  ${moved.join('\n  ')}`);
         }
