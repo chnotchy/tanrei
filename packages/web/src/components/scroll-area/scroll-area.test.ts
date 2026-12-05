@@ -7,6 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { type Fixture, loadSpec, mountFixtures, resolveColor, resolveToken, rootTokens, tab, tabTo, warnings } from '../../../test/harness.js';
 import { decodePng } from '../../../test/png.js';
+import { sampleFrames } from '../../../test/frames.js';
 import { motionEnded } from '../../../test/motions.js';
 import { allSettled } from '../../../test/settled.js';
 import { transitionsRun, watchTransitions } from '../../../test/transitions.js';
@@ -333,7 +334,17 @@ test.describe('behavior', () => {
     const area = host(page, 'default');
     await scrollTo(area, { top: 0 }, ['bottom']);
     await watchTransitions(area);
-    await scrollTo(area, { top: 40 }, ['top', 'bottom']);
+    // At once, read in what each frame paints and in the edges' own motions, the same in every engine (Firefox and
+    // WebKit send no `transitionrun` for a transition that ends in the task that began it): no motion of an edge is
+    // held, and from the first frame after the scroll the top edge is drawn whole.
+    const seen = await sampleFrames(area, () => scrollTo(area, { top: 40 }, ['top', 'bottom']), {
+      probe: (root) => ({ top: Number(getComputedStyle(root.shadowRoot!.querySelector('.edge.top .band')!).opacity) }),
+      elements: false,
+    });
+    expect(seen.motions.filter((motion) => motion.on.includes('band')), 'no motion of an edge').toEqual([]);
+    expect(seen.rest.probe.top, 'at rest').toBe(1);
+    // (Motion time stands still while the test scrolls, and runs from the first frame after it.)
+    for (const frame of seen.frames.filter((each) => each.time > 0)) expect(frame.probe.top, `frame ${frame.index}`).toBe(1);
     expect(await css(band(page, 'default', 'top'), 'opacity')).toBe('1');
     expect(await transitionsRun(area)).toEqual([]);
   });
