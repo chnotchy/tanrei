@@ -30,3 +30,6 @@ pre-push:
   commands:
     drift:
       run: TANREI_LOCAL_HOOK=1 node packages/tools/src/cli.js drift
+    changeset:
+      # CI's Changeset job, against where the branch left main: a branch that changes a released package carries one.
+      run: node scripts/ci/check-changeset.mjs "$(git merge-base HEAD origin/main)"
