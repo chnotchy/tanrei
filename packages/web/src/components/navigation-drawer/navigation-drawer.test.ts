@@ -1824,6 +1824,42 @@ test.describe('the collapsed form', () => {
     });
   }
 
+  test('NVD-19, NVD-57: while the group of a collapsible modal drawer opened with it open still unfolds, a press on the items themselves and not on a row — as on their scrollbar, taken to drag it — keeps them where the reader then takes them: the focused destination is not brought back into view, then or once the group has settled', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 480 });
+    const host = drawer(page, 'tall');
+    const items = host.locator('.items[part~="content"]');
+    const fold = host.locator('tanrei-navigation-drawer-group').locator('.items');
+    await mount(page, [tallColumn('a1', true)]);
+    // The change of form, over which the group's items are revealed, is drawn long enough for the reader to scroll in it.
+    await restyle(host, { 'block-size': '100vh', '--tanrei-comp-navigation-drawer-motion-expand-duration': '3s' });
+    await setProps(page, 'tall', { open: true });
+    await expect.poll(() => activeValue(page), { message: 'NVD-19: focus on a1' }).toBe('a1');
+    const before = await tallLook(page, 'a1');
+    expect(before.row!.bottom, 'a1 wholly in view as focus is given').toBeLessThanOrEqual(before.space.bottom + 1);
+    // A scrollbar takes no room in these engines as Playwright launches them (Chromium hides it, headless Firefox's
+    // driver sets every element's scrollbar-width to none, WebKit on macOS overlays it), so what a press on it gives the
+    // page is dispatched: a pointerdown whose target is the items themselves, which moves no focus, then the scroll the
+    // drag makes, back to the start, which takes a1 out of view below. A drag of a scrollbar the engine draws is driven in
+    // navigation-drawer.scrollbar.test.ts. (A real press on the items' own padding gives focus to the dialog in every
+    // engine, which ends the following on its own.)
+    await items.evaluate((el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      const press = (type: string, buttons: number) =>
+        new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons, clientX: r.right - 2, clientY: r.top + r.height / 2 });
+      el.dispatchEvent(press('pointerdown', 1));
+      el.scrollTop = 0;
+      el.dispatchEvent(press('pointerup', 0));
+    });
+    const left = await atRest(items);
+    expect(left.top, 'the drag took the items back to their start').toBe(0);
+    expect(await motionCount(fold), "the group still unfolds after the reader's drag").toBeGreaterThan(0);
+    const after = await tallLook(page, 'a1');
+    expect(after.row!.top, 'the items stay where the reader took them, a1 out of view below').toBeGreaterThanOrEqual(after.space.bottom - 1);
+    await motionEnded(page);
+    expect((await atRest(items)).top, 'the items stay where the reader took them once the group has settled').toBe(left.top);
+    expect(await activeValue(page), 'focus stays on a1').toBe('a1');
+  });
+
   test('NVD-40: closing, the drawer is never swapped for another look — 800 wide the dialog narrows to its column and its color, elevation, corners and edge move to the column’s with it, in every engine, the column then drawn as its last frame was, and the selected destination’s color moves with its width, focused or not (NVD-35); 390 wide the modal drawer slides all the way out before it leaves, its scrim gone from the first frame (MOT-8); 1280 wide the standard drawer keeps its look while it collapses — and the column’s last look is the docked column’s', async ({ page }) => {
     const docs = (open: boolean) => [rail('r', MAIL, { responsive: true, open, expanded: true })];
     // 1280: the docked drawer collapses to its column (NVD-35); its look is the standard drawer's throughout.
