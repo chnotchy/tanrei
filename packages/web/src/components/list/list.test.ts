@@ -976,46 +976,48 @@ test.describe('reordering', () => {
   test('LST-36: from one touch to the next — pressed on the handle and moved past the slop, or held on the item past the long press, carried to the last place and lifted — no touchmove, pointermove, pointerover, pointerup or pointercancel listener is added to the window or the document or taken off, the touch’s moves are cancelled while it carries and only then, and each drop still emits move', async ({ page }) => {
     await product(page, 'reorderable');
     await list(page, 'reorderable').scrollIntoViewIfNeeded();
-    /** Sends `type` to `target` as a touch would; for `touchmove`, says whether it was cancelled. */
-    const send = (target: Locator, type: string, x: number, y: number) =>
-      target.evaluate(
-        (el, [type, x, y]) => {
-          const event = type === 'touchmove' ? new Event(type, { bubbles: true, composed: true, cancelable: true }) : new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, pointerType: 'touch', pointerId: 7, isPrimary: true, button: type === 'pointermove' ? -1 : 0, clientX: x, clientY: y });
-          el.dispatchEvent(event);
-          return event.defaultPrevented;
+    /** One event of a touch: sent to the list, or to the element of the first item the touch began on. */
+    type Step = [to: 'list' | 'start', type: 'pointerdown' | 'pointermove' | 'pointerup' | 'touchmove', x: number, y: number];
+    /** Sends the steps in one task, as a touch would; says for each `touchmove` whether it was cancelled. */
+    const send = (start: 'handle' | 'content', steps: Step[]) =>
+      list(page, 'reorderable').evaluate(
+        (el, [start, steps]) => {
+          const begun = el.querySelector(':scope > tanrei-list-item:not([data-leaving])')!.shadowRoot!.querySelector(`.${start}`)!;
+          const cancelled: boolean[] = [];
+          for (const [to, type, x, y] of steps) {
+            const event = type === 'touchmove' ? new Event(type, { bubbles: true, composed: true, cancelable: true }) : new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, pointerType: 'touch', pointerId: 7, isPrimary: true, button: type === 'pointermove' ? -1 : 0, clientX: x, clientY: y });
+            (to === 'list' ? el : begun).dispatchEvent(event);
+            if (type === 'touchmove') cancelled.push(event.defaultPrevented);
+          }
+          return cancelled;
         },
-        [type, x, y] as const,
+        [start, steps] as const,
       );
     const carrying = () => list(page, 'reorderable').evaluate((el) => el.hasAttribute('data-pointer-carrying'));
     const carry = async (from: 'handle' | 'held') => {
       // The items rest where the last order put them (they slide there over the reorder motion, LST-39).
       await motionEnded(list(page, 'reorderable'));
       const [first, third] = [await bounds(item(page, 'reorderable', 0)), await bounds(item(page, 'reorderable', 2))];
-      const start = from === 'handle' ? handle(page, 'reorderable', 0) : item(page, 'reorderable', 0).locator('.content').first();
-      const box = await bounds(start);
+      const start = from === 'handle' ? 'handle' : 'content';
+      const box = await bounds(from === 'handle' ? handle(page, 'reorderable', 0) : item(page, 'reorderable', 0).locator('.content').first());
       const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-      if (from === 'handle') {
-        await send(start, 'pointerdown', x, y);
-        await send(list(page, 'reorderable'), 'pointermove', x, y + 12);
-      } else {
+      if (from === 'handle') await send(start, [['start', 'pointerdown', x, y], ['list', 'pointermove', x, y + 12]]);
+      else {
         // The long press is the list's timer: the page clock holds it.
         await holdClock(page);
-        await send(start, 'pointerdown', x, y);
-        expect(await send(start, 'touchmove', x, y), 'a touch held, before the long press: its scrolling is not refused').toBe(false);
+        expect(await send(start, [['start', 'pointerdown', x, y], ['start', 'touchmove', x, y]]), 'a touch held, before the long press: its scrolling is not refused').toEqual([false]);
         await page.clock.runFor(600);
         await releaseClock(page);
       }
       expect(await carrying()).toBe(true);
-      const cancelled = [await send(start, 'touchmove', x, y)];
+      const along: Step[] = [['start', 'touchmove', x, y]];
       for (let step = 1; step <= 6; step++) {
         const at = y + ((third.y - first.y + 8) * step) / 6;
-        await send(list(page, 'reorderable'), 'pointermove', x, at);
-        cancelled.push(await send(start, 'touchmove', x, at));
+        along.push(['list', 'pointermove', x, at], ['start', 'touchmove', x, at]);
       }
-      expect(cancelled, 'the touch’s moves while it carries').toEqual(Array(7).fill(true));
-      await send(list(page, 'reorderable'), 'pointerup', x, third.y + 8);
+      expect(await send(start, along), 'the touch’s moves while it carries').toEqual(Array(7).fill(true));
+      expect(await send(start, [['list', 'pointerup', x, third.y + 8], ['start', 'touchmove', x, third.y + 8]]), 'after the drop: not refused').toEqual([false]);
       expect(await carrying()).toBe(false);
-      expect(await send(start, 'touchmove', x, third.y + 8), 'after the drop: not refused').toBe(false);
     };
     await carry('handle');
     await expect.poll(() => order(page, 'reorderable')).toEqual(['Noto Sans JP', 'Helvetica Neue', 'Inter']);
