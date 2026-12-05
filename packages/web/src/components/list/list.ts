@@ -50,6 +50,7 @@ import { SETTLING } from '../../styles/motion.js';
 import { startFromNextFrame } from '../../primitives/motion.js';
 import { delegatedAria, delegatesAria, holdsProductName, nameHost, namedByProduct, syncDelegation } from '../../primitives/delegated-aria.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { DocumentPointerMoves } from '../../primitives/document-pointer-moves.js';
 
 /** LST-21: the glyph of the icon set a selected option draws — the spec's name, not a value. */
 const CHECK_GLYPH = 'check';
@@ -1058,6 +1059,12 @@ export class TanreiList extends TanreiElement {
   private press: Press | null = null;
   /** LST-34 … LST-40: the item being carried. */
   private carry: Carry | null = null;
+  /**
+   * LST-36 … LST-38: the document's pointer moves, followed from a press on an item to its release — by the one passive
+   * listener `DocumentPointerMoves` keeps, never one added and taken off from one press to the next (WebKit on Linux
+   * restyles the whole document for that). What a carry cancels is cancelled by the list's own listener (`onCarriedMove`).
+   */
+  private readonly moves = new DocumentPointerMoves(this, (event) => this.onPointerMove(event));
   /** LST-39: the items are drawn as they were dropped until the product's order arrives or the wait ends. */
   private holding = false;
   /** A drag just ended: the click it would make on the handle is no press of the handle. */
@@ -1108,6 +1115,7 @@ export class TanreiList extends TanreiElement {
     this.addEventListener('focusin', this.onFocusIn);
     this.addEventListener('focusout', this.onFocusOut);
     this.addEventListener('pointerdown', this.onPointerDown);
+    this.addEventListener('pointermove', this.onCarriedMove);
     this.addEventListener('contextmenu', this.onContextMenu);
     this.addEventListener('dragstart', this.onDragStart);
     this.addEventListener('tanrei-list-item-update', this.syncs.request);
@@ -1911,7 +1919,7 @@ export class TanreiList extends TanreiElement {
       }, LONG_PRESS);
       document.addEventListener('touchmove', this.onTouchMove, { passive: false });
     }
-    window.addEventListener('pointermove', this.onPointerMove);
+    this.moves.follow(true);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerCancel);
   };
@@ -1928,7 +1936,7 @@ export class TanreiList extends TanreiElement {
     try {
       this.setPointerCapture(press.pointerId);
     } catch {
-      // A pointer that is gone cannot be captured: the window's listeners still follow it.
+      // A pointer that is gone cannot be captured: the document's moves and the window's release still follow it.
     }
     getSelection?.()?.removeAllRanges();
     const carry = this.carry;
@@ -1949,9 +1957,19 @@ export class TanreiList extends TanreiElement {
     }
     const carry = this.carry;
     if (!carry || carry.by !== 'pointer' || event.pointerId !== carry.pointerId) return;
-    event.preventDefault();
     carry.last = { x: event.clientX, y: event.clientY };
     this.follow(carry, event.clientX, event.clientY);
+  };
+
+  /**
+   * LST-36: a move of the pointer that carries an item is the list's — its default is cancelled. The document's moves are
+   * heard by a passive listener, which cannot cancel one; the carrying pointer is captured by the list, so its moves come
+   * to the list's own listener, kept from its construction: one on an element costs WebKit on Linux no restyle of the
+   * whole document.
+   */
+  private readonly onCarriedMove = (event: PointerEvent) => {
+    const carry = this.carry;
+    if (carry?.by === 'pointer' && event.pointerId === carry.pointerId) event.preventDefault();
   };
 
   private readonly onPointerUp = (event: PointerEvent) => {
@@ -1994,7 +2012,7 @@ export class TanreiList extends TanreiElement {
     const press = this.press;
     if (press) clearTimeout(press.timer);
     this.press = null;
-    window.removeEventListener('pointermove', this.onPointerMove);
+    this.moves.follow(false);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerCancel);
     if (!this.carry) document.removeEventListener('touchmove', this.onTouchMove);
