@@ -768,7 +768,8 @@ jobs:
       # What needs no build of the site runs after it, whether it passed or not (so a failure here never costs the job
       # its build result): the docs' Node tests — the Markdown passes through the pipeline astro.config.mjs configures,
       # and every spec fixture's live markup against the web package's manifest (`test:node`, about 3 s). They read the
-      # web package's build. Locally, `pnpm test` runs the same script before it builds the site (apps/docs/package.json).
+      # builds of the web package and its gallery (the step `web`). Locally, `pnpm test` runs the same script before it
+      # builds the site (apps/docs/package.json).
       - name: Node tests of the docs app (the Markdown passes, the live fixtures against the manifest)
         if: ${{ !cancelled() && steps.web.outcome == 'success' }}
         run: pnpm --filter @tanrei/docs test:node
