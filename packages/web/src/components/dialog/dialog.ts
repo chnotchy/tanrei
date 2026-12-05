@@ -3,6 +3,7 @@ import { delegatedAria, delegatesAria, namedByProduct } from '../../primitives/d
 import { classMap } from 'lit/directives/class-map.js';
 import { hiddenHost } from '../../primitives/hidden.js';
 import {
+  type ActionMeasure,
   ActionPlacement,
   ActionWatch,
   AppearController,
@@ -238,6 +239,8 @@ export class TanreiDialog extends TanreiElement {
    * under `fill`), and the parts let go of while a layout in their report turns the actions (src/primitives/actions.ts).
    */
   private readonly actionWatch = new ActionWatch(this.resizes);
+  /** DLG-12: everything scrolls together (`whole` on the dialog), as the last layout drew it. */
+  private whole = false;
   private readonly mutation$ = new MutationObserver(() => this.readSlots());
 
   private get dialog(): HTMLDialogElement | null {
@@ -577,10 +580,10 @@ export class TanreiDialog extends TanreiElement {
    * order of each; the dividers follow the scrolled part; with no room left for it, everything scrolls together.
    *
    * Laid out with every other host's reads of the turn (src/primitives/read-phase.ts), in steps that each read, then
-   * write what follows from it: the choices; the padding and the actions at their own widths; whether the scrolled part
-   * has room, and its dividers. A step's reads are made with every other host's of that step, so a hundred dialogs laid
-   * out in one turn have the page styled and laid out once per step, not once per step and dialog. Asked again before
-   * it is read, it is laid out once. `then` runs once it has been drawn. A dialog that is not shown is not laid out: it
+   * write what follows from it: the choices; the padding and the actions at their own widths; where either changed the
+   * container's width, whether the actions fit it; whether the scrolled part has room, and its dividers. A step's reads
+   * are made with every other host's of that step, so a hundred dialogs laid out in one turn have the page styled and
+   * laid out once per step, not once per step and dialog. Asked again before it is read, it is laid out once. `then` runs once it has been drawn. A dialog that is not shown is not laid out: it
    * is drawn nowhere, and is laid out as it opens.
    */
   private layout(then?: () => void) {
@@ -614,28 +617,52 @@ export class TanreiDialog extends TanreiElement {
    * `container.padding`, so a padding the product gives `::part(container)` is followed and nothing overflows it. Two
    * probes inherit the padding of one side each and are observed (`firstUpdated`), so a change of either, even one that
    * leaves every box the same size (padding moved from one side to the other), lays the dialog out again.
+   *
+   * The padding and the row are written before the actions are found to fit or not: the container's min-width reads
+   * both, so its inner width — which the actions must fit — is read again once they are written. Read before, a row
+   * that was 0 (as the dialog first opens) or a padding that grew had the actions drawn as a column for a frame, and a
+   * row again in the next.
    */
   private placeActions(dialog: HTMLDialogElement, box: HTMLElement | null, choices: Choices): (() => void) | void {
     const style = getComputedStyle(dialog);
     const rtl = style.direction === 'rtl';
     const sides = { start: rtl ? style.paddingRight : style.paddingLeft, end: rtl ? style.paddingLeft : style.paddingRight };
-    const measure = box ? this.placement.readMeasure(box, choices.arrangement === 'end' ? 'packed' : 'fill') : null;
+    const arrangement = choices.arrangement === 'end' ? 'packed' : 'fill';
+    const measure = box ? this.placement.readMeasure(box, arrangement) : null;
     return () => {
-      for (const [side, value] of Object.entries(sides)) {
-        const name = `--_container-padding-${side}`;
-        if (dialog.style.getPropertyValue(name) !== value) dialog.style.setProperty(name, value);
+      const sized: [name: string, value: string][] = Object.entries(sides).map(([side, value]) => [`--_container-padding-${side}`, value]);
+      if (measure) sized.push(['--_row', `${measure.row}px`]);
+      const resized = sized.filter(([name, value]) => dialog.style.getPropertyValue(name) !== value);
+      // The padding or the row changes the size of the dialog (its min-width), of its scrolled part and of the actions:
+      // in a report of a probe, a label or an action alone, what is watched is let go of until the next frame
+      // (src/primitives/actions.ts), so that this frame draws them laid out and leaves no report undelivered.
+      if (resized.length) this.actionWatch.hold(this.resizes.elements());
+      for (const [name, value] of resized) dialog.style.setProperty(name, value);
+      if (!box || !measure) {
+        readTogether(() => this.fitScroll(dialog));
+        return;
       }
-      if (box && measure) {
-        this.actionWatch.watchLabels(this.placement.actions);
-        const { row, changed } = this.placement.endMeasure(box, measure);
-        // Turned, or the row's width changed, the actions, their box and the dialog change size: in a report of a label
-        // or an action alone, they are let go of until the next frame, so that this frame draws them laid out.
-        if (changed || dialog.style.getPropertyValue('--_row') !== `${row}px`) this.actionWatch.hold(this.resizes.elements());
-        dialog.style.setProperty('--_row', `${row}px`);
-        if (changed) this.assign();
+      this.actionWatch.watchLabels(this.placement.actions);
+      if (!resized.length) {
+        this.drawActions(dialog, box, measure);
+        return;
       }
-      readTogether(() => this.fitScroll(dialog));
+      readTogether(() => {
+        const fit = this.placement.readMeasure(box, arrangement);
+        return () => this.drawActions(dialog, box, fit);
+      });
     };
+  }
+
+  /** DLG-10: the actions a row or a column, as `placeActions` found them to fit; then the room of the scrolled part. */
+  private drawActions(dialog: HTMLDialogElement, box: HTMLElement, measure: ActionMeasure) {
+    const { changed } = this.placement.endMeasure(box, measure);
+    // Turned, the actions, their box and the dialog change size: held as `placeActions` holds them.
+    if (changed) {
+      this.actionWatch.hold(this.resizes.elements());
+      this.assign();
+    }
+    readTogether(() => this.fitScroll(dialog));
   }
 
   /** DLG-12: with no room for a line of the scrolled part, everything scrolls together (`whole`); then the dividers. */
@@ -647,6 +674,10 @@ export class TanreiDialog extends TanreiElement {
       cramped = scroll.scrollHeight > scroll.clientHeight + 0.5 && scroll.clientHeight < line;
     }
     return () => {
+      // Scrolled whole or no longer, the scrolled part changes size (and the dialog with it, where its scroll bar takes
+      // room): in a report of the scrolled part alone, what is watched is let go of until the next frame, as above.
+      if (cramped !== this.whole) this.actionWatch.hold(this.resizes.elements());
+      this.whole = cramped;
       dialog.classList.toggle('whole', cramped);
       readTogether(() => {
         const read = this.readDividers();

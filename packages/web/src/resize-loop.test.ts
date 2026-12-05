@@ -39,6 +39,11 @@ interface Step {
    * reads them with no change of the DOM below the root.
    */
   root?: Record<string, string>;
+  /**
+   * The text of a stylesheet of the document's own (the page's rules, '' for none): what a product gives a part of the
+   * element through `::part()`, which changes the part's size with no change of the element or the root.
+   */
+  sheet?: string;
   dir?: 'ltr' | 'rtl';
   zoom?: number;
   window?: { width: number; height: number };
@@ -76,6 +81,13 @@ const LONG = 'Your photos were moved to the shared album, and everyone in the fa
 const SHORT = 'Moved.';
 /** The label size of a medium Button (the default size): written on one action, it changes that action's size alone. */
 const LABEL = '--tanrei-comp-button-label-typescale-medium-font-size';
+/** The dialog's container padding, and its headline's size and line height. */
+const PADDING = '--tanrei-comp-dialog-container-padding';
+const HEADLINE_SIZE = '--tanrei-comp-dialog-headline-typescale-font-size';
+const HEADLINE_LINE = '--tanrei-comp-dialog-headline-typescale-line-height';
+/** The size and line height of the date-time picker's header value (the date or time chosen, drawn large). */
+const HEADER_SIZE = '--tanrei-comp-date-time-picker-header-value-typescale-font-size';
+const HEADER_LINE = '--tanrei-comp-date-time-picker-header-value-typescale-line-height';
 const WORDS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty';
 /** Changes every subject in a box goes through: narrower and wider, its text, the direction and a zoom. */
 const boxSteps = (wide: number, narrow: number, text: (long: boolean) => Step): Step[] => [
@@ -167,6 +179,46 @@ const SUBJECTS: Subject[] = [
       { dir: 'ltr' },
       { window: { width: 1280, height: 720 } },
       { props: { width: 'content' } },
+    ],
+  },
+  {
+    // As wide as its actions' row with the container's padding (DLG-7), which the dialog measures by two probes and
+    // writes as `--_container-padding-*`, read by its min-width: a padding the product gives the container moves from
+    // one side to the other (only the probes change size), and changes on one side or both (the probes and the dialog).
+    name: 'dialog, as wide as its button actions, whose container padding the product changes (DLG-7, DLG-10)',
+    tag: 'tanrei-dialog',
+    props: { open: true, headline: 'Empty the trash?' },
+    html: `<p data-probe-text>${SHORT}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Empty the trash now</tanrei-button>`,
+    width: 640,
+    height: 480,
+    steps: [
+      { sheet: 'tanrei-dialog::part(container) { padding-inline: 16px 32px }' },
+      { sheet: 'tanrei-dialog::part(container) { padding-inline: 40px 8px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-dialog::part(container) { padding-inline-start: 12px }' },
+      { sheet: 'tanrei-dialog::part(container) { padding-inline-start: 40px }' },
+      { sheet: '' },
+      { root: { [PADDING]: '12px' } },
+      { root: { [PADDING]: '40px' } },
+      { root: { [PADDING]: '' } },
+    ],
+  },
+  {
+    // At the window's height, the supporting text scrolled (DLG-11): a headline drawn larger leaves the scrolled part
+    // less room than a line, and everything scrolls together (DLG-12, `whole`), and back.
+    name: 'dialog, at the window’s height, whose headline grows until its scrolled part has no room (DLG-11, DLG-12)',
+    tag: 'tanrei-dialog',
+    props: { open: true, headline: 'Empty the trash?' },
+    html: `<p data-probe-text>${LONG} ${LONG} ${LONG} ${LONG}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Empty</tanrei-button>`,
+    width: 640,
+    height: 480,
+    steps: [
+      { window: { width: 800, height: 320 } },
+      { root: { [HEADLINE_SIZE]: '48px', [HEADLINE_LINE]: '56px' } },
+      { root: { [HEADLINE_SIZE]: '', [HEADLINE_LINE]: '' } },
+      { root: { [HEADLINE_SIZE]: '72px', [HEADLINE_LINE]: '80px' } },
+      { root: { [HEADLINE_SIZE]: '28px', [HEADLINE_LINE]: '36px' } },
+      { root: { [HEADLINE_SIZE]: '', [HEADLINE_LINE]: '' } },
     ],
   },
   {
@@ -358,6 +410,24 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
+    // At the window's height: the header drawn larger leaves the body less room than a line, and the whole surface
+    // scrolls as one (DTM-9, `whole`), and back — each a report of the body alone. The picker does not draw `whole` yet
+    // (it reads its line as 0: date-time-picker.ts says why); then this is the change that turns it in such a report.
+    name: 'date-time-picker, modal, at the window’s height, whose header grows until its body has no room (DTM-9)',
+    tag: 'tanrei-date-time-picker',
+    props: { open: true, presentation: 'modal', mode: 'date-time', value: '2026-08-17T07:30', today: '2026-09-24', locale: 'en-US', label: 'Select date and time', dateLabel: 'Date', hourLabel: 'Hour', minuteLabel: 'Minute', periodLabel: 'Period', confirmLabel: 'OK', cancelLabel: 'Cancel', previousMonthLabel: 'Previous month', nextMonthLabel: 'Next month', yearViewLabel: 'Choose a year', todayLabel: 'Today', wheelsLabel: 'Wheels', dialLabel: 'Dial', entryModeLabel: 'Time input' },
+    width: 400,
+    height: 100,
+    steps: [
+      { window: { width: 480, height: 360 } },
+      { root: { [HEADER_SIZE]: '64px', [HEADER_LINE]: '72px' } },
+      { root: { [HEADER_SIZE]: '', [HEADER_LINE]: '' } },
+      { root: { [HEADER_SIZE]: '96px', [HEADER_LINE]: '104px' } },
+      { root: { [HEADER_SIZE]: '40px', [HEADER_LINE]: '48px' } },
+      { root: { [HEADER_SIZE]: '', [HEADER_LINE]: '' } },
+    ],
+  },
+  {
     name: 'embedded-text-input (ETI-9)',
     tag: 'tanrei-embedded-text-input',
     props: { label: 'Notes', multiline: true, value: WORDS },
@@ -397,7 +467,7 @@ interface Seen {
   steps: { frames: number; errors: number }[];
 }
 
-type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; append: boolean; window: string | null; framed: string };
+type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; sheet: HTMLStyleElement; append: boolean; window: string | null; framed: string };
 
 /** Builds the holder and the element, and starts counting the frames in which what it draws changes. */
 function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
@@ -415,7 +485,9 @@ function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
   element.innerHTML = subject.html ?? '';
   if (subject.style) element.setAttribute('style', subject.style);
   holder.append(element);
-  const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, append: true, window: null, framed: '' };
+  const sheet = document.createElement('style');
+  document.head.append(sheet);
+  const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, sheet, append: true, window: null, framed: '' };
   // Every box the element draws, read in a task after each frame: what that frame drew.
   const signature = () => {
     // The element, what it holds, and what the shadow roots of each of them hold.
@@ -487,6 +559,7 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
     }
     for (const [selector, style] of Object.entries(step.styles ?? {})) probe.element.querySelector(selector)?.setAttribute('style', style);
     // The harness's own root write, in the same task as the rest of the step, so they all land in one frame.
+    if (step.sheet !== undefined) probe.sheet.textContent = step.sheet;
     if (step.root) (window as unknown as { writeRootTokens: (vars: Record<string, string>) => void }).writeRootTokens(step.root);
     if (step.dir) probe.holder.dir = step.dir;
     if (step.zoom !== undefined) probe.holder.style.zoom = String(step.zoom);
@@ -499,6 +572,7 @@ function tearDown(): string[] {
   const probe = (window as unknown as { probe: Probe }).probe;
   probe.running = false;
   probe.holder.remove();
+  probe.sheet.remove();
   return probe.errors;
 }
 
