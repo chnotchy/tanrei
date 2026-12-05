@@ -40,7 +40,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { METRIC_FALLBACKS, fallbackFace, percent } from './font-metrics.js';
 
 /**
@@ -381,11 +381,19 @@ export function registeredFamilies(from = process.cwd()) {
 
 /**
  * The named families of every shipped system — the list `tanrei build` prints (fontReport), not a table kept by hand.
+ * The token pipeline is imported here, when it is asked, not where this file loads: what imports this file only for its
+ * faces (the web test harness, glyphs.js) never loads it. Each specifier is written out in full, so that what reads
+ * this file's imports (apps/docs/test/browser/site-built.mjs) sees them.
  * @returns {Promise<Record<string, string[]>>} system id → families
  */
 export async function shippedFamilies() {
-  const build = (file) => import(pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../tokens-build/src', file)).href);
-  const [{ shippedSystems }, { fontReport }, { buildIR }, { REPO_ROOT }, { resolveSystem }] = await Promise.all(['bundle.js', 'fonts.js', 'ir.js', 'model.js', 'resolve.js'].map(build));
+  const [{ shippedSystems }, { fontReport }, { buildIR }, { REPO_ROOT }, { resolveSystem }] = await Promise.all([
+    import('../../tokens-build/src/bundle.js'),
+    import('../../tokens-build/src/fonts.js'),
+    import('../../tokens-build/src/ir.js'),
+    import('../../tokens-build/src/model.js'),
+    import('../../tokens-build/src/resolve.js'),
+  ]);
   const out = {};
   for (const system of shippedSystems(REPO_ROOT)) out[system] = fontReport(buildIR(await (await resolveSystem({ system })).model())).families;
   return out;

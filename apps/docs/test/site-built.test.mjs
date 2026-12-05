@@ -60,7 +60,7 @@ describe('a built site the browser tests refuse (test/browser/site-built.mjs)', 
     });
   }
 
-  describe('of packages/tools, what the build runs is a source, read from the repository', () => {
+  describe('of packages/tools and packages/tokens-build, what the build runs is a source, read from the repository', () => {
     /** A repository whose site is built at T, with files of their own text (time T - 10 minutes, unless given). */
     function toolsRepo(texts, times = {}) {
       const repo = repoOf({ ...BUILT, ...Object.fromEntries(Object.keys(texts).map((file) => [file, times[file] ?? T - 10 * MINUTE])) });
@@ -80,7 +80,7 @@ describe('a built site the browser tests refuse (test/browser/site-built.mjs)', 
         },
       }),
       'packages/web/package.json': JSON.stringify({ scripts: { build: 'node ../tools/src/clean.js && node ../tools/src/cli.js syntax' } }),
-      'packages/tools/src/font-faces.js': "import { a } from './font-metrics.js';\nconst icon = () => import('./icon-font.js');\n",
+      'packages/tools/src/font-faces.js': "import { a } from './font-metrics.js';\nconst icon = () => import('./icon-font.js');\nconst systems = () => import('../../tokens-build/src/fonts.js');\n",
       'packages/tools/src/font-metrics.js': "export * from './metrics-data.js';\n",
       'packages/tools/src/metrics-data.js': '',
       'packages/tools/src/icon-font.js': "import 'harfbuzzjs';\n",
@@ -94,10 +94,26 @@ describe('a built site the browser tests refuse (test/browser/site-built.mjs)', 
       'packages/tools/paused-platforms.json': '[]',
       'apps/docs/src/lib/repo.ts': "import { resolveFrom } from '../../../../packages/tools/src/from.js';\nimport paused from '../../../../packages/tools/paused-platforms.json';\n",
       'packages/web/src/icons.test.ts': "import { x } from '../../tools/src/only-tested.js';\n",
+      'packages/tokens-build/package.json': JSON.stringify({
+        name: '@tanrei/tokens-build',
+        exports: { '.': './src/product.js', './emit/css': './src/emit/css.js', './emit/swift': './src/emit/swift.js' },
+      }),
+      'packages/tokens-build/src/fonts.js': "import { buildIR } from './ir.js';\n",
+      'packages/tokens-build/src/ir.js': '',
+      'packages/tokens-build/src/emit/css.js': "import { CONFIG } from '../config.js';\n",
+      'packages/tokens-build/src/config.js': "import config from '../../../tanrei.config.json' with { type: 'json' };\n",
+      'packages/tokens-build/src/emit/swift.js': '',
+      'packages/tokens-build/src/product.js': '',
+      'packages/tokens-build/src/cli.js': "import './fonts.js';\nimport './emit/swift.js';\n",
+      'packages/studio/src/data.ts': "import { emitCss } from '@tanrei/tokens-build/emit/css';\nimport { other } from '@tanrei/elsewhere/thing';\n",
     };
 
     test('the scripts the build scripts run, what the site’s code imports, and what those import in turn', () => {
       assert.deepEqual(buildTools(toolsRepo(TOOLS)), [
+        'packages/tokens-build/src/config.js',
+        'packages/tokens-build/src/emit/css.js',
+        'packages/tokens-build/src/fonts.js',
+        'packages/tokens-build/src/ir.js',
         'packages/tools/paused-platforms.json',
         'packages/tools/src/clean.js',
         'packages/tools/src/font-faces.js',
@@ -108,24 +124,24 @@ describe('a built site the browser tests refuse (test/browser/site-built.mjs)', 
       ]);
     });
 
-    for (const tool of ['packages/tools/src/font-faces.js', 'packages/tools/src/metrics-data.js', 'packages/tools/src/icon-font.js', 'packages/tools/src/clean.js', 'packages/tools/src/from.js']) {
+    for (const tool of ['packages/tools/src/font-faces.js', 'packages/tools/src/metrics-data.js', 'packages/tools/src/icon-font.js', 'packages/tools/src/clean.js', 'packages/tools/src/from.js', 'packages/tokens-build/src/fonts.js', 'packages/tokens-build/src/ir.js', 'packages/tokens-build/src/emit/css.js', 'packages/tokens-build/src/config.js']) {
       test(`a change to ${tool} makes the site old`, () => {
         const why = siteStale({ repo: toolsRepo(TOOLS, { [tool]: T + 2 * MINUTE }) });
         assert.match(why ?? '', new RegExp(`before ${tool.replace(/[.]/g, '\\.')} changed`));
       });
     }
 
-    for (const tool of ['packages/tools/src/cli.js', 'packages/tools/src/checks.js', 'packages/tools/src/wipe.js', 'packages/tools/src/run-node-tests.js', 'packages/tools/src/only-tested.js', 'packages/tools/README.md']) {
+    for (const tool of ['packages/tools/src/cli.js', 'packages/tools/src/checks.js', 'packages/tools/src/wipe.js', 'packages/tools/src/run-node-tests.js', 'packages/tools/src/only-tested.js', 'packages/tools/README.md', 'packages/tokens-build/src/cli.js', 'packages/tokens-build/src/emit/swift.js', 'packages/tokens-build/src/product.js', 'packages/tokens-build/package.json']) {
       test(`a change to ${tool}, which the build does not run, does not`, () => {
         assert.equal(siteStale({ repo: toolsRepo({ ...TOOLS, 'packages/tools/README.md': '' }, { [tool]: T + 2 * MINUTE }) }), null);
       });
     }
 
-    test('in this repository: the faces’ script and what it imports, never the checker, and every one exists', () => {
+    test('in this repository: the faces’ script and what it imports, the token pipeline among it, never a command line, and every one exists', () => {
       const repo = path.resolve(import.meta.dirname, '../../..');
       const tools = buildTools(repo);
-      for (const tool of ['packages/tools/src/font-faces.js', 'packages/tools/src/font-metrics.js', 'packages/tools/src/icon-font.js', 'packages/tools/src/clean.js']) assert.ok(tools.includes(tool), tool);
-      assert.ok(!tools.includes('packages/tools/src/cli.js'));
+      for (const tool of ['packages/tools/src/font-faces.js', 'packages/tools/src/font-metrics.js', 'packages/tools/src/icon-font.js', 'packages/tools/src/clean.js', 'packages/tokens-build/src/bundle.js', 'packages/tokens-build/src/fonts.js', 'packages/tokens-build/src/ir.js', 'packages/tokens-build/src/model.js', 'packages/tokens-build/src/resolve.js', 'packages/tokens-build/src/emit/css.js']) assert.ok(tools.includes(tool), tool);
+      for (const tool of ['packages/tools/src/cli.js', 'packages/tokens-build/src/cli.js', 'packages/tokens-build/src/emit/swift.js']) assert.ok(!tools.includes(tool), tool);
       assert.deepEqual(tools.filter((tool) => !fs.existsSync(path.join(repo, tool))), []);
     });
   });
