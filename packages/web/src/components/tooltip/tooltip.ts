@@ -35,6 +35,7 @@ import { ARROW_PROPERTY, CHOICE, INVERSE_PROPERTY, styles } from './tooltip.styl
 import { PLACEMENTS, type TanreiTooltipPlacement, type TooltipArrow, type TooltipSide, placeTooltip } from './tooltip-placement.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { DocumentPointerMoves } from '../../primitives/document-pointer-moves.js';
 
 export { type TanreiTooltipPlacement, type TooltipArrow, type TooltipBox, type TooltipPlace, type TooltipSide, placeTooltip } from './tooltip-placement.js';
 
@@ -252,6 +253,12 @@ export class TanreiTooltip extends TanreiElement {
   inline = false;
 
   private hovering = false;
+  /**
+   * TIP-1: the document's pointer moves, followed while the anchor is hovered, to see the pointer leave where the
+   * browser sends no pointerleave — by the one listener `DocumentPointerMoves` keeps, never one added and taken off
+   * from one hover to the next (WebKit on Linux restyles the whole document for that).
+   */
+  private readonly moves = new DocumentPointerMoves(this, (event) => this.onPointerMove(event));
   private keyboard = false;
   /** TIP-4, TIP-6: closed by Escape, an activation or a press on it: it stays closed until the pointer comes back or focus does. */
   private dismissed = false;
@@ -304,7 +311,6 @@ export class TanreiTooltip extends TanreiElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    document.removeEventListener('pointermove', this.onPointerMove, true);
     this.unregister?.();
     this.unregister = null;
     this.hovering = false;
@@ -436,7 +442,7 @@ export class TanreiTooltip extends TanreiElement {
     if (event.pointerType === 'touch' || this.hovering) return;
     this.hovering = true;
     this.dismissed = false;
-    document.addEventListener('pointermove', this.onPointerMove, true);
+    this.moves.follow(true);
     clearTimeout(this.hideTimer);
     if (this.open) return;
     // TIP-8, TIP-28: a person already reading tooltips gets this one at once.
@@ -492,7 +498,7 @@ export class TanreiTooltip extends TanreiElement {
     if (event.pointerType === 'touch') return;
     // TIP-1: in the gap it is still hovering; the pointer-move listener stays to see it leave the gap.
     if (this.hovering && this.inGap(event.clientX, event.clientY)) return;
-    document.removeEventListener('pointermove', this.onPointerMove, true);
+    this.moves.follow(false);
     if (!this.hovering) return;
     this.hovering = false;
     clearTimeout(this.showTimer);

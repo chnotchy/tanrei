@@ -12,7 +12,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expectPressHeldAtEveryMoment } from '../../../test/held-press.js';
 import { expectPressShownAndHeld, watchPress, watchedPress } from '../../../test/watched-press.js';
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
-import { countWheelListeners, wheelListenersCounted } from '../../../test/wheel-listeners.js';
+import { countWheelListeners, listenersCounted } from '../../../test/window-listeners.js';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { type Fixture, acmeSystemCss, fixturesDocument, iconFaceArrives, loadSpec, mountFixtures, resolveColor, resolveToken, tab, tabTo, withoutIconFont, rootTokens } from '../../../test/harness.js';
 import { expectBaseline } from '../../../test/baseline.js';
@@ -655,7 +655,7 @@ test.describe('which item is current', () => {
 
   // The person's own scrolling is heard on the window while the element is connected, not from the view's stop to that
   // scrolling: a wheel listener added to the window or taken off it has WebKit restyle the whole document at its next
-  // read (test/wheel-listeners.ts).
+  // read (test/window-listeners.ts).
   test('TOC-12: holding a chosen item until the view stops, and ending the hold at a notch of the wheel, adds or takes off no wheel listener on the window or the document', async ({ page }) => {
     await reading(page, { sections: [600, 600, 600, 200, 200] });
     await countWheelListeners(page);
@@ -669,7 +669,7 @@ test.describe('which item is current', () => {
     expect(await current(page)).toBe('#s4');
     await wheel(page, 100);
     await expect.poll(() => current(page)).toBe('#s5');
-    expect(await wheelListenersCounted(page)).toEqual([]);
+    expect(await listenersCounted(page)).toEqual([]);
   });
 
   test('TOC-13: loaded at the fragment of its fifth heading the fifth item is current in the first drawing and no other row is marked before it; an address that comes to name a target while it is shown — a link elsewhere, a step back in the history — makes that item current and holds it as a chosen one', async ({ page, browserName }) => {
