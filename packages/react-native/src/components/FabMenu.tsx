@@ -61,7 +61,7 @@ export interface FabMenuItem {
 export type FabMenuRef = PressableHost;
 
 export interface FabMenuProps extends Omit<ViewProps, 'children' | 'style'> {
-  /** Emphasis, as the FAB's variants: it colors the toggle and the items. Unknown values render as `filled` (FBM-7). */
+  /** Emphasis, as the main action button's variants: it colors the toggle and the items. Unknown values render as `filled` (FBM-7). */
   variant?: FabMenuVariant;
   /** The toggle's size (small, medium, large: 40 / 48 / 64 in the default system). The items keep one size. Unknown values render as `medium` (FBM-7). */
   size?: FabMenuSize;
@@ -123,8 +123,8 @@ interface Measurable {
 
 /**
  * Tanrei FabMenu — spec: `specs/fab-menu.spec.json`.
- * Anatomy: container (the toggle: a FAB whose look turns to its `open.` parts, its corners to `containerShapeOpen`, its
- * glyph to the close glyph) + list (a column of items above it, end-aligned, drawn on `TanreiProvider`'s overlay layer) >
+ * Anatomy: container (the toggle: drawn as a collapsed main action button, from the FAB menu's own tokens; its look turns
+ * to its `open.` parts, its corners to `containerShapeOpen`, its glyph to the close glyph) + list (a column of items above it, end-aligned, drawn on `TanreiProvider`'s overlay layer) >
  * items (a raised container: icon, then label). Variants `filled`, `tonal`, `surface`; sizes `small`, `medium`, `large`.
  */
 export function FabMenu({

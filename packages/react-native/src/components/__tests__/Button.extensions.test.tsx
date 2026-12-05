@@ -51,7 +51,7 @@ describe('the generated files', () => {
   // They pay; the default system does not.
   test('the default system extends nothing, so its values file carries no trace of extensions', () => {
     const source = fs.readFileSync(path.join(PACKAGE, 'src/generated/systems/tanrei.ts'), 'utf8');
-    // (`extraLarge`, `extraLong1`… are core step NAMES, and `extendedFab` a component's: the guard is about the word.)
+    // (`extraLarge`, `extraLong1`… are core step NAMES: the guard is about the word.)
     expect(source).not.toMatch(/\bextra\b/i);
     expect(source).not.toMatch(/extension|\bextends?\b|\bextended\b|acme|added|ButtonSizeRegistry|ButtonVariantRegistry/i);
     // The only augmentation is the pre-existing one for the roles of the system's own palettes.

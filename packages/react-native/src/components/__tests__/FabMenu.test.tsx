@@ -676,9 +676,9 @@ describe('token binding', () => {
     });
   });
 
-  test('the default values: toggles 40 / 48 / 64 at the FAB\'s corners; items 48 tall at corner.large; the open toggle takes the variant\'s other look; a 100 ms stagger', () => {
+  test('the default values: toggles 40 / 48 / 64 at corner.medium / large / extra-large; items 48 tall at corner.large; the open toggle takes the variant\'s other look; a 100 ms stagger', () => {
     expect(Object.values(tokens.sizes).map((each) => each.containerSize)).toEqual([40, 48, 64]);
-    expect(Object.values(tokens.sizes).map((each) => each.containerShape)).toEqual(Object.values(tanrei.components.fab.sizes).map((each) => each.containerShape));
+    expect(Object.values(tokens.sizes).map((each) => each.containerShape)).toEqual([tanrei.shape.medium, tanrei.shape.large, tanrei.shape.extraLarge]);
     expect(tokens).toMatchObject({ itemHeight: 48, itemShape: tanrei.shape.large, motionStagger: tanrei.motion.duration.stagger });
     expect(tanrei.motion.duration.stagger).toBe(100);
     for (const variant of ['filled', 'tonal', 'surface'] as const) {
