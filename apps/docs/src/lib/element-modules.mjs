@@ -14,7 +14,6 @@
 // the site defines one only where it shows a system that has it (lib/omitted-elements.ts).
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import path from 'node:path';
 
 const CONFIG = new URL('../../../../tanrei.config.json', import.meta.url);
 /** The default system: the one `@tanrei/web` registers the components of. */
