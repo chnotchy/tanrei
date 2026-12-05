@@ -22,6 +22,7 @@ import { watchNetwork } from './network-quiet.mjs';
 import { serveDist } from './host.mjs';
 import { sheetKept, until } from './kept-sheet.mjs';
 import { engines, launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the FAB menu’s page at
 // 1440, took 21 s in CI.
@@ -33,7 +34,7 @@ const { SHEET_KEY } = await import('../../src/lib/appearance.ts');
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 const repo = path.join(docs, '../..');
 const DEFAULT = JSON.parse(fs.readFileSync(path.join(repo, 'tanrei.config.json'), 'utf8')).namespace;
 const manifestOf = (id) => JSON.parse(fs.readFileSync(path.join(repo, `tokens/generated/${id}/components.json`), 'utf8'));

@@ -23,12 +23,13 @@ import { fileURLToPath } from 'node:url';
 import { contrast } from '../../../../packages/tokens-build/src/invariants.js';
 import { serveDist } from './host.mjs';
 import { launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 const LIMIT = { timeout: 240_000 };
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 const repo = path.join(docs, '../..');
 const NS = JSON.parse(fs.readFileSync(path.join(repo, 'tanrei.config.json'), 'utf8')).namespace;
 const trees = new Map();

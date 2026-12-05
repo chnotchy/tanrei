@@ -22,6 +22,7 @@ import { watchNetwork } from './network-quiet.mjs';
 import { serveDist } from './host.mjs';
 import { launch, outstanding } from './launch.mjs';
 import { SETTLE } from './waits.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the Field page’s previews,
 // in the dark scheme, took 359 s in CI.
@@ -30,7 +31,7 @@ const LIMIT = { timeout: 720_000 };
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
 const webDist = path.join(docs, '../../packages/web/dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 
 // Every stylesheet the package ships, as a product loads it (not the presets of systems/, which a page opts into).
 const componentCss = fs

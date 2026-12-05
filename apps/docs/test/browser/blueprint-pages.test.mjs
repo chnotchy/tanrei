@@ -24,6 +24,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): a page's figures take seconds; the
 // figures of every page, when they were one test, took 190 to 224 s in CI's green runs.
@@ -31,7 +32,7 @@ const LIMIT = { timeout: 360_000 };
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 const specs = path.join(docs, '../../specs');
 const NEAR = 0.5;
 /** The lengths each figure does not draw as its token says, as recorded (lib/visuals/measure.ts, `lengthsNotDrawnOf`). */
