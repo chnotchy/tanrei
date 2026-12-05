@@ -57,6 +57,9 @@ test('a push to main of the project is blocked wherever it runs from', () => {
   assert.ok(blockReason('cd records && cd .. && git push', at(project)));
   assert.ok(blockReason('cd ../project && git push', at(worktree)));
   assert.ok(blockReason('git tag v0.1.0', at(worktree)));
+  // A cd that fails leaves the shell where it was: a push after it runs on main.
+  assert.ok(blockReason('cd project-gone && git status; git push', at(project)));
+  assert.ok(blockReason('cd no/such/worktree && git push', at(project)));
 });
 
 test('a push from the project on a branch passes', () => {
