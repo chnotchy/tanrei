@@ -602,6 +602,60 @@ test.describe('appearStyles and AppearController', () => {
     expect((await runs(host)).filter((run) => run.startsWith('motion:'))).toEqual([]);
   });
 
+  test('enter(true) with an update of the host pending holds the transitions until that update: a read of the style before it starts no entrance, and enter() in the same turn still plays its entrance', async ({ page }) => {
+    // A popover crossing back from a sheet to its anchor writes its open state outside its render (the top layer) and
+    // is told at once while its own update is pending; another component's read of the style in that turn (a token
+    // written on the root) came before that update, and started the fade the update then finished at once. The read
+    // itself shows it in every engine (the start of the entrance, opacity 0); only Chromium also sent its
+    // `transitionrun`, Firefox and WebKit dropping the transition finished before its event.
+    await open(page, '<div id="stage"><x-appear id="a"></x-appear><x-appear id="b"></x-appear></div>');
+    await painted(page);
+    type Told = HTMLElement & { appear: { enter(at?: boolean): void }; requestUpdate(): void; isUpdatePending: boolean; updateComplete: Promise<unknown> };
+    const host = page.locator('#a');
+    const seen = await host.evaluate(async (el: Told) => {
+      const surface = el.shadowRoot!.querySelector('.surface')!;
+      const motion = el.shadowRoot!.querySelector('.motion') as HTMLElement;
+      const transitions = () => `${motion.style.getPropertyValue('transition-property')} ${motion.style.getPropertyPriority('transition-property')}`.trim();
+      el.requestUpdate();
+      const pending = el.isUpdatePending;
+      surface.classList.add('open');
+      el.appear.enter(true);
+      const held = transitions();
+      // The turn's other read, before the update: the open look at once, not the start of an entrance.
+      const read = [getComputedStyle(motion).opacity, getComputedStyle(motion).scale];
+      await el.updateComplete;
+      return { pending, held, read, released: transitions(), opened: [getComputedStyle(motion).opacity, getComputedStyle(motion).scale] };
+    });
+    expect(seen).toEqual({ pending: true, held: 'none important', read: ['1', 'none'], released: '', opened: ['1', 'none'] });
+    await frames(page);
+    expect((await runs(host)).filter((run) => run.startsWith('motion:')), 'no transition of the surface ran').toEqual([]);
+    // Animated, the same turn (an update pending, a read before it) plays the entrance from its start: nothing is held.
+    const stage = page.locator('#stage');
+    const animated = page.locator('#b');
+    let held = '';
+    const entered = await sampleFrames(
+      stage,
+      async () => {
+        held = await animated.evaluate(async (el: Told) => {
+          const motion = el.shadowRoot!.querySelector('.motion') as HTMLElement;
+          el.requestUpdate();
+          el.shadowRoot!.querySelector('.surface')!.classList.add('open');
+          el.appear.enter();
+          const value = motion.style.getPropertyValue('transition-property');
+          void getComputedStyle(motion).opacity;
+          await el.updateComplete;
+          return value;
+        });
+      },
+      { probe: (root) => ({ opacity: Number(getComputedStyle(root.querySelector('#b')!.shadowRoot!.querySelector('.motion')!).opacity) }) },
+    );
+    expect(held, 'an animated entrance holds no transition').toBe('');
+    expect(entered.frames[0]!.probe.opacity, 'its first frame is its start').toBe(0);
+    expect(entered.rest.probe.opacity).toBe(1);
+    expectEntered(entered, 'opacity');
+    expect(await runs(animated)).toEqual(expect.arrayContaining(['motion:opacity', 'motion:scale']));
+  });
+
   test('exit() of a surface that content-visibility skips — its box hidden, or auto and out of the window — resolves true at once with the surface in its closed state: nothing of it is drawn, and Firefox left its transitions pending there until the box was drawn again', async ({ page }) => {
     for (const [how, style] of [
       ['hidden', 'content-visibility: hidden'],
