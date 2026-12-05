@@ -345,6 +345,37 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      oxlint:
+        specifier: ^1.95.0
+        version: 1.95.0
+      react:
+        specifier: ^19.0.0
+        version: 19.3.0
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.3.0(react@19.3.0)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/react-gallery:
+    dependencies:
+      '@tanrei/react':
+        specifier: workspace:*
+        version: link:../react
+    devDependencies:
+      '@tanrei/tools':
+        specifier: workspace:*
+        version: link:../tools
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.3.0(@types/react@19.3.0)
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       react:
         specifier: ^19.0.0
         version: 19.3.0
@@ -415,34 +446,6 @@ importers:
       react-native-builder-bob:
         specifier: ^0.43.1
         version: 0.43.1(supports-color@8.1.1)
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-
-  packages/react-gallery:
-    dependencies:
-      '@tanrei/react':
-        specifier: workspace:*
-        version: link:../react
-    devDependencies:
-      '@tanrei/tools':
-        specifier: workspace:*
-        version: link:../tools
-      '@types/react':
-        specifier: ^19.0.0
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: ^19.0.0
-        version: 19.3.0(@types/react@19.3.0)
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
-      react:
-        specifier: ^19.0.0
-        version: 19.3.0
-      react-dom:
-        specifier: ^19.0.0
-        version: 19.3.0(react@19.3.0)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
