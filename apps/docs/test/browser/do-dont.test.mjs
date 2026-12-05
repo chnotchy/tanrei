@@ -20,6 +20,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { engines, launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the debug reports, in
 // WebKit, took 101 s in CI.
@@ -32,7 +33,7 @@ const { words } = await import('../../src/examples/words.ts');
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 const bundlePath = path.join(docs, '../../packages/web/dist/tanrei.bundle.js');
 if (!fs.existsSync(bundlePath)) throw new Error('packages/web/dist holds no bundle: run `pnpm --filter @tanrei/web build` first');
 const bundle = fs.readFileSync(bundlePath, 'utf8');

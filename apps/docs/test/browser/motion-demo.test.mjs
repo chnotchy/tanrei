@@ -19,13 +19,14 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { engines, launch, settle } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs).
 const LIMIT = { timeout: 120_000 };
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 const json = (file) => JSON.parse(fs.readFileSync(path.join(docs, '../..', file), 'utf8'));
 const NS = json('tanrei.config.json').namespace;
 const light = json(`design/tokens/${NS}.light.tokens.json`);

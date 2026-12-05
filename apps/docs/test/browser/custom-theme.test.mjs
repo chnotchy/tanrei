@@ -17,6 +17,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { serveDist } from './host.mjs';
 import { sheetKept, until } from './kept-sheet.mjs';
 import { bounded, engines, launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 register('../vite-shim.mjs', import.meta.url);
 const { strings } = await import('../../src/lib/i18n.ts');
@@ -24,7 +25,7 @@ const { APPEARANCE_KEY, CUSTOM_ATTR, CUSTOM_KEY, CUSTOM_LOOK, LOOK_SHEET_ID, LAT
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'studio', 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt('studio/index.html');
 const DEFAULT = JSON.parse(fs.readFileSync(path.join(docs, '../../tanrei.config.json'), 'utf8')).namespace;
 
 // Each test's limit: the backstop for what has no limit of its own (launch.mjs). A theme computed in a worker for the

@@ -42,6 +42,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { engines, launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 const { APPEARANCE_KEY } = await import('../../src/lib/appearance.ts');
 
@@ -50,7 +51,7 @@ const LIMIT = { timeout: 240_000 };
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 
 const ENGINES = engines('chromium,firefox,webkit');
 

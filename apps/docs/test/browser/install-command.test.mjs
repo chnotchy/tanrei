@@ -20,6 +20,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { engines, launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the row of package
 // managers, in WebKit, took 26 s in CI.
@@ -31,7 +32,7 @@ const { tabsKey } = await import('../../src/components/tabs/keys.mjs');
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 const scope = JSON.parse(fs.readFileSync(path.join(docs, '../../tanrei.config.json'), 'utf8')).packages.npmScope;
 
 const ENGINES = engines('chromium,firefox,webkit');

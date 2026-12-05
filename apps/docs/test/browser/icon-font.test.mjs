@@ -16,6 +16,7 @@ import { watchNetwork } from './network-quiet.mjs';
 import { serveDist } from './host.mjs';
 import { launch, outstanding } from './launch.mjs';
 import { SETTLE } from './waits.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the icons of the Text
 // field page, took 18 s in CI.
@@ -42,7 +43,7 @@ async function loadFace(page, font, text) {
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 
 /** The most a page of the site may transfer, compressed, with every file it asks for before it is idle: 1,200 KB. It was 6,085 KB (home) and 6,233 KB (a component page) with the full icon file, 5,249 KB of it. */
 const PAGE_BUDGET = 1200 * 1024;

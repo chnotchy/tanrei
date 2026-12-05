@@ -25,13 +25,14 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs).
 const LIMIT = { timeout: 120_000 };
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 const repo = path.join(docs, '../..');
 const bundle = path.join(repo, 'packages/web/dist/tanrei.bundle.js');
 const manifest = JSON.parse(fs.readFileSync(path.join(repo, 'packages/web/custom-elements.json'), 'utf8'));

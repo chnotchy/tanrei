@@ -22,6 +22,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { engines, launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the Arabic navigation
 // drawer’s page, in WebKit, took 40 s in CI.
@@ -29,7 +30,7 @@ const LIMIT = { timeout: 150_000 };
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 
 // A page of fixtures that are not presented but are each a whole page's frame (each window grows to hold its
 // document), and a page in the other direction whose drawers as wide as the window are drawn in windows. (A modal
