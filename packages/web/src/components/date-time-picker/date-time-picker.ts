@@ -2421,6 +2421,10 @@ export class TanreiDateTimePicker extends TanreiElement {
       this.step(
         run,
         () => {
+          // TODO: `--_line` is not a registered property, so its computed value is the expression it is written as
+          // (`max(…)`), never a length: read as 0, the body is never found cramped and `whole` is never drawn. Read the
+          // line through a real property (a probe's block-size), and then hold what is watched when `whole` turns, as
+          // the dialog's `fitScroll` does: turned in a report of the body alone, it would leave that report undelivered.
           const line = Number.parseFloat(getComputedStyle(body).getPropertyValue('--_line')) || 0;
           return body.scrollHeight > body.clientHeight + 0.5 && body.clientHeight < line;
         },
