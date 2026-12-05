@@ -51,7 +51,8 @@ function endPressAfterTask(which: Press | null) {
 }
 
 /**
- * Starts noting the person's press (once per window), for `focusedByAnchorPress()` and `keepOverlayFocusAfterPress()`.
+ * Starts noting the person's press (once per window), for `focusedByAnchorPress()`, `keepOverlayFocusAfterPress()` and
+ * `pressGoingOn()`.
  * A press lasts from its pointer going down until it has been handled: a mouse moves focus as it goes down, and its
  * click follows its release in the same task; a touch moves focus after it is lifted, as its click is dispatched, in a
  * later task — the overlay it closed gives focus back after both. So a press is over once the task of its click is
@@ -77,6 +78,14 @@ export function watchPress() {
   window.addEventListener('click', () => endPressAfterTask(press), options);
   window.addEventListener('pointercancel', () => endPress(press), options);
   window.addEventListener('keydown', () => endPress(press), options);
+}
+
+/**
+ * The person's press going on now (`watchPress()`), as a token that stays the same until that press is over, or null:
+ * a press is still going on while this returns what it returned during that press.
+ */
+export function pressGoingOn(): object | null {
+  return press;
 }
 
 /**
