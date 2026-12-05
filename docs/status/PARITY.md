@@ -51,6 +51,8 @@ Each row is one spec fixture; each cell is that platform's committed baseline. C
 | `small` | <img src="../../packages/web/snapshots/list-row/small.png" alt="web small" width="160"> |
 | `small-one-line` | <img src="../../packages/web/snapshots/list-row/small-one-line.png" alt="web small-one-line" width="160"> |
 | `rtl` | <img src="../../packages/web/snapshots/list-row/rtl.png" alt="web rtl" width="160"> |
+| `one-line-control-height-32` | <img src="../../packages/web/snapshots/list-row/one-line-control-height-32.png" alt="web one-line-control-height-32" width="160"> |
+| `small-control-height-32` | <img src="../../packages/web/snapshots/list-row/small-control-height-32.png" alt="web small-control-height-32" width="160"> |
 
 ## List
 
@@ -79,6 +81,8 @@ Each row is one spec fixture; each cell is that platform's committed baseline. C
 | `icon-space-always` | <img src="../../packages/web/snapshots/list/icon-space-always.png" alt="web icon-space-always" width="160"> |
 | `icon-space-never` | <img src="../../packages/web/snapshots/list/icon-space-never.png" alt="web icon-space-never" width="160"> |
 | `size-small` | <img src="../../packages/web/snapshots/list/size-small.png" alt="web size-small" width="160"> |
+| `single-selected-control-height-32` | <img src="../../packages/web/snapshots/list/single-selected-control-height-32.png" alt="web single-selected-control-height-32" width="160"> |
+| `size-small-control-height-32` | <img src="../../packages/web/snapshots/list/size-small-control-height-32.png" alt="web size-small-control-height-32" width="160"> |
 
 ## Marquee text
 
@@ -154,6 +158,8 @@ Each row is one spec fixture; each cell is that platform's committed baseline. C
 | `compact-numbers` | <img src="../../packages/web/snapshots/pagination/compact-numbers.png" alt="web compact-numbers" width="160"> |
 | `rtl` | <img src="../../packages/web/snapshots/pagination/rtl.png" alt="web rtl" width="160"> |
 | `rtl-compact` | <img src="../../packages/web/snapshots/pagination/rtl-compact.png" alt="web rtl-compact" width="160"> |
+| `default-control-height-32` | <img src="../../packages/web/snapshots/pagination/default-control-height-32.png" alt="web default-control-height-32" width="160"> |
+| `small-control-height-32` | <img src="../../packages/web/snapshots/pagination/small-control-height-32.png" alt="web small-control-height-32" width="160"> |
 
 ## Rating
 

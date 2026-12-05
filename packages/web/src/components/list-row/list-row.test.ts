@@ -2,7 +2,7 @@
 // fixture has a baseline, and every length and color is read back from the tokens — never from a number written here.
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
-import { type Fixture, loadSpec, mountFixtureAsInAll, mountFixtures, resolveColor, resolveToken, rootTokens, setWords, tabTo, typeRole, withoutIconFont, warnings } from '../../../test/harness.js';
+import { type Fixture, loadSpec, mountFixtureAsInAll, mountFixtures, resolveColor, resolveToken, resolveTokenIn, rootTokens, setWords, tabTo, typeRole, withoutIconFont, warnings } from '../../../test/harness.js';
 import { expectBaseline } from '../../../test/baseline.js';
 import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
 import { motionCount } from '../../../test/motions.js';
@@ -513,6 +513,18 @@ test.describe('the control height', () => {
       }
     }
   });
+
+  test('LRW-19: the fixtures drawn at a control height of 32 — one-line-control-height-32 is 32 tall and small-control-height-32, a small row of two lines, 52 (the small step, 24, held at the minimum target, and its second line), every line of its text inside the row', async ({ page }) => {
+    await mount(page, [byId('one-line-control-height-32'), byId('small-control-height-32')]);
+    const heights = { 'one-line-control-height-32': 32, 'small-control-height-32': 52 } as const;
+    for (const [id, expected] of Object.entries(heights)) {
+      const host = row(page, id);
+      const [r, text] = [await box(host), await box(part(host, 'text'))];
+      near(r.height, expected, id);
+      expect(text.y, `${id}: its text inside the row`).toBeGreaterThanOrEqual(r.y - 0.5);
+      expect(text.y + text.height, id).toBeLessThanOrEqual(r.y + r.height + 0.5);
+    }
+  });
 });
 
 test.describe('accessibility', () => {
@@ -543,7 +555,8 @@ test.describe('fixtures', () => {
       const overline = !!p.overline;
       const supporting = !!p.supportingText;
       const lines = supporting && (overline || p.supportingLines === 2) ? 'three' : overline || supporting ? 'two' : 'one';
-      const h = await token(page, T(`container-height-${lines}-line-${p.size ?? 'medium'}`));
+      // Read in the fixture's stage: a fixture drawn at a control height sets the heights again there.
+      const h = await resolveTokenIn(stage(page, f.id), T(`container-height-${lines}-line-${p.size ?? 'medium'}`));
       expect((await box(row(page, f.id))).height, f.id).toBeGreaterThanOrEqual(h - 0.6);
     }
   });
