@@ -1060,11 +1060,18 @@ export class TanreiList extends TanreiElement {
   /** LST-34 … LST-40: the item being carried. */
   private carry: Carry | null = null;
   /**
-   * LST-36 … LST-38: the document's pointer moves, followed from a press on an item to its release — by the one passive
-   * listener `DocumentPointerMoves` keeps, never one added and taken off from one press to the next (WebKit on Linux
-   * restyles the whole document for that). What a carry cancels is cancelled by the list's own listener (`onCarriedMove`).
+   * LST-36 … LST-38: the document's pointer moves and the window's release, followed from a press on an item to its
+   * release — by the passive listeners `DocumentPointerMoves` keeps, never ones added and taken off from one press to
+   * the next (WebKit on Linux restyles the whole document for that). What a carry cancels is cancelled by the list's own
+   * listeners (`onCarriedMove`, `onTouchMove`).
    */
-  private readonly moves = new DocumentPointerMoves(this, (event) => this.onPointerMove(event));
+  private readonly moves = new DocumentPointerMoves(
+    this,
+    (event) => this.onPointerMove(event),
+    (event) => (event.type === 'pointerup' ? this.onPointerUp(event) : this.onPointerCancel(event)),
+  );
+  /** LST-36: whether the list's own `touchmove` listener is on it — while it is reorderable. */
+  private touchHeard = false;
   /** LST-39: the items are drawn as they were dropped until the product's order arrives or the wait ends. */
   private holding = false;
   /** A drag just ended: the click it would make on the handle is no press of the handle. */
@@ -1868,7 +1875,6 @@ export class TanreiList extends TanreiElement {
     this.stopScroll();
     window.removeEventListener('blur', this.onWindowBlur);
     document.removeEventListener('keydown', this.onDocumentKey, true);
-    document.removeEventListener('touchmove', this.onTouchMove);
     if (carry.by === 'pointer') this.swallowUntil = performance.now() + 400;
     if (carry.pointerId >= 0 && this.hasPointerCapture?.(carry.pointerId)) this.releasePointerCapture(carry.pointerId);
   }
@@ -1917,11 +1923,8 @@ export class TanreiList extends TanreiElement {
         if (this.press !== press) return;
         this.startPointerCarry(press, press.x, press.y);
       }, LONG_PRESS);
-      document.addEventListener('touchmove', this.onTouchMove, { passive: false });
     }
     this.moves.follow(true);
-    window.addEventListener('pointerup', this.onPointerUp);
-    window.addEventListener('pointercancel', this.onPointerCancel);
   };
 
   private startPointerCarry(press: Press, x: number, y: number) {
@@ -1931,8 +1934,8 @@ export class TanreiList extends TanreiElement {
       this.stopPointer();
       return;
     }
-    // From now on the pointer is the list's: no scrolling (touch), no text selection, no hover of anything under it.
-    if (press.type !== 'mouse') document.addEventListener('touchmove', this.onTouchMove, { passive: false });
+    // From now on the pointer is the list's: no scrolling (touch, `onTouchMove`), no text selection, no hover of anything
+    // under it.
     try {
       this.setPointerCapture(press.pointerId);
     } catch {
@@ -1992,7 +1995,14 @@ export class TanreiList extends TanreiElement {
     if (this.press?.pointerId === event.pointerId) this.stopPointer();
   };
 
-  /** LST-36: once the item is lifted a touch scrolls nothing — the one place a touch's scrolling can still be refused. */
+  /**
+   * LST-36: once the item is lifted a touch scrolls nothing — the one place a touch's scrolling can still be refused. A
+   * touch's moves go to the element it began on, so a touch that lifts an item is heard by the list's own listener, on
+   * it while it is reorderable (`updated()`), never one added to the document and taken off from one press to the next:
+   * WebKit on Linux restyles the whole document for that (about 70 ms each on a page of 3,000 rows), and 6–11 ms once
+   * for one added to the element. Only while reorderable, as a listener that may cancel a touch's moves has Chromium
+   * wait for the page before it scrolls a touch that begins on the list.
+   */
   private readonly onTouchMove = (event: TouchEvent) => {
     if (this.carry?.by === 'pointer' && event.cancelable) event.preventDefault();
   };
@@ -2013,9 +2023,6 @@ export class TanreiList extends TanreiElement {
     if (press) clearTimeout(press.timer);
     this.press = null;
     this.moves.follow(false);
-    window.removeEventListener('pointerup', this.onPointerUp);
-    window.removeEventListener('pointercancel', this.onPointerCancel);
-    if (!this.carry) document.removeEventListener('touchmove', this.onTouchMove);
   }
 
   /** LST-35, LST-40: the window lost focus — whatever is carried goes back. */
@@ -2368,6 +2375,12 @@ export class TanreiList extends TanreiElement {
       report(this, 'LST-3', 'dividers is ignored while wrap is true: the lines of a grid are told apart by their gap');
     }
     if (!reorder) this.heldFocus = null;
+    // LST-36: the touch that lifts an item is heard by the list's own listener while it is reorderable (`onTouchMove`).
+    if (reorder !== this.touchHeard) {
+      this.touchHeard = reorder;
+      if (reorder) this.addEventListener('touchmove', this.onTouchMove, { passive: false });
+      else this.removeEventListener('touchmove', this.onTouchMove);
+    }
     if (this.tracks) {
       if (!this.resize && typeof ResizeObserver !== 'undefined') this.resize = new ResizeObserver(() => this.scheduleRecord());
       this.observeItems();

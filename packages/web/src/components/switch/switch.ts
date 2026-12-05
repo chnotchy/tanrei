@@ -252,11 +252,15 @@ export class TanreiSwitch extends TanreiElement {
   /** The pointer that may become, or is, a drag (SWT-19); null when none is down on the control. */
   private drag: SheetDrag | null = null;
   /**
-   * SWT-19: the document's pointer moves, followed from a press on the control to its release — by the one listener
-   * `DocumentPointerMoves` keeps, never one added and taken off from one press to the next (WebKit on Linux restyles the
-   * whole document for that). The drag only reads them: it cancels none.
+   * SWT-19: the document's pointer moves and the window's release, followed from a press on the control to its release
+   * — by the listeners `DocumentPointerMoves` keeps, never ones added and taken off from one press to the next (WebKit
+   * on Linux restyles the whole document for that). The drag only reads them: it cancels none.
    */
-  private readonly moves = new DocumentPointerMoves(this, (event) => this.onPointerMove(event));
+  private readonly moves = new DocumentPointerMoves(
+    this,
+    (event) => this.onPointerMove(event),
+    (event) => (event.type === 'pointerup' ? this.onPointerUp(event) : this.onPointerCancel(event)),
+  );
   /** The handle's progress while a drag holds it: what `PROGRESS` on `.root` was last written to. */
   private progress = 0;
   /** Where the pointer is along the track, as a progress, at its last move. */
@@ -303,8 +307,6 @@ export class TanreiSwitch extends TanreiElement {
     if (this.drag || this.selection.disabled || this.readOnly || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     this.drag = new SheetDrag(event, 'x');
     this.moves.follow(true);
-    window.addEventListener('pointerup', this.onPointerUp, true);
-    window.addEventListener('pointercancel', this.onPointerCancel, true);
   }
 
   private readonly onPointerMove = (event: PointerEvent) => {
@@ -435,8 +437,6 @@ export class TanreiSwitch extends TanreiElement {
     if (!drag) return;
     this.drag = null;
     this.moves.follow(false);
-    window.removeEventListener('pointerup', this.onPointerUp, true);
-    window.removeEventListener('pointercancel', this.onPointerCancel, true);
     window.removeEventListener('keydown', this.onDragKeyDown, true);
     this.endCatchUp();
     if (!drag.following) return;

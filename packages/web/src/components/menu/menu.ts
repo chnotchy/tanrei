@@ -1538,11 +1538,15 @@ export class TanreiMenu extends TanreiElement {
   /** MNU-60: a touch or a pen pressed in the area, which a long press makes a request of. */
   private held: { pointerId: number; x: number; y: number; element: Element; timer: ReturnType<typeof setTimeout>; answered: 'menu' | 'platform' | null } | null = null;
   /**
-   * MNU-60: the document's pointer moves, followed while a touch is held in the area — by the one listener
-   * `DocumentPointerMoves` keeps, never one added and taken off from one press to the next (WebKit on Linux restyles the
-   * whole document for that).
+   * MNU-60: the document's pointer moves and the window's release, followed while a touch is held in the area — by the
+   * listeners `DocumentPointerMoves` keeps, never ones added and taken off from one press to the next (WebKit on Linux
+   * restyles the whole document for that).
    */
-  private readonly heldMoves = new DocumentPointerMoves(this, (event) => this.onHeldMove(event));
+  private readonly heldMoves = new DocumentPointerMoves(
+    this,
+    (event) => this.onHeldMove(event),
+    (event) => this.onHeldEnd(event),
+  );
   /**
    * MNU-60: a key asked for the menu, and is still down: a context menu event the key makes too is the menu's to cancel.
    * It is over at that event, when the key comes up, or at a press or another key — never on a timer, which the
@@ -2534,8 +2538,6 @@ export class TanreiMenu extends TanreiElement {
     };
     this.held = held;
     this.heldMoves.follow(true);
-    window.addEventListener('pointerup', this.onHeldEnd, true);
-    window.addEventListener('pointercancel', this.onHeldEnd, true);
   };
 
   /** MNU-60: a touch that moves past the slop before it is answered is a scroll or a drag, and asks for nothing. */
@@ -2554,8 +2556,6 @@ export class TanreiMenu extends TanreiElement {
     if (this.held) clearTimeout(this.held.timer);
     this.held = null;
     this.heldMoves.follow(false);
-    window.removeEventListener('pointerup', this.onHeldEnd, true);
-    window.removeEventListener('pointercancel', this.onHeldEnd, true);
   }
 
   /** MNU-62: where focus returns when the menu closes — the anchor, or for a context menu the element that had focus. */

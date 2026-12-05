@@ -4,7 +4,8 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
  * The document's pointer moves, for an element that follows them for a while and not for long: a popover while the
  * pointer is its own or it is open by hover or focus (POP-48), a tooltip while its anchor is hovered (TIP-1), a switch
  * from a press on its control to the release (SWT-19), a list from a press on an item to the release (LST-36), a menu
- * while a touch is held in its area (MNU-60), a drop zone while files are dragged within it (DRZ-7).
+ * while a touch is held in its area (MNU-60), a drop zone while files are dragged within it (DRZ-7). A press also
+ * hears how it ends — the window's `pointerup` and `pointercancel` — where it gives `ended`.
  *
  * Playwright's WebKit on Linux keeps in every element's style whether the document listens for pointer moves, and
  * how: a `pointermove` listener added to the document or taken off it has the next read of a style restyle and lay out
@@ -12,48 +13,80 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
  * on the Button's documentation page, add or take off one listener and read the layout: 450–500 ms for a listener that
  * may cancel, 8–10 ms for a passive one, nothing for a `mousemove` or a `click` listener; nothing in WebKit on macOS,
  * in Chromium or in Firefox. A popover that added its listener as the pointer came onto it had a press on one of its
- * rows land in that restyle's repaint. So the moves are heard by ONE passive listener on the document, in the capture
- * phase, from the first follower's connection to the last one's disconnection — never from one hover to the next —
- * and handed to the followers that follow them now (`follow(true)`). A follower only reads the moves: none cancels one
- * (a list cancels the moves of the pointer that carries an item in a listener on itself, which captures that pointer).
+ * rows land in that restyle's repaint. A `pointerup` or `pointercancel` listener added to the window or taken off it
+ * cost 6–12 ms each there, on a page of 200 buttons, 200 switches and 3,000 rows. So the moves are heard by ONE
+ * passive listener on the document and the ends by one passive listener of each type on the window, all in the capture
+ * phase, from the first follower's connection to the last one's disconnection — never from one press or hover to the
+ * next — and handed to the followers that follow them now (`follow(true)`). The ends are heard at the window, the first
+ * place an event passes, so that a release a long press swallows there (`swallowRelease()`, whose listener is added
+ * later than these) still ends the press. A follower only reads them: none cancels one (a list cancels the moves of the
+ * pointer that carries an item in a listener on itself, which captures that pointer). As with a listener of its own, a
+ * follower added while an event is handed out is not handed that event, and one taken off is handed nothing more.
  */
-const followers = new Set<(event: PointerEvent) => void>();
-let connected = 0;
+class Heard {
+  readonly followers = new Set<(event: PointerEvent) => void>();
+  private connected = 0;
 
-function hear(event: PointerEvent) {
-  for (const follower of followers) follower(event);
+  constructor(
+    private readonly target: () => EventTarget,
+    private readonly types: readonly string[],
+  ) {}
+
+  private readonly hear = (event: Event) => {
+    const followers = this.followers;
+    for (const follower of [...followers]) if (followers.has(follower)) follower(event as PointerEvent);
+  };
+
+  connect() {
+    if (this.connected++ > 0) return;
+    for (const type of this.types) this.target().addEventListener(type, this.hear, { capture: true, passive: true });
+  }
+
+  disconnect() {
+    if (this.connected === 0 || --this.connected > 0) return;
+    for (const type of this.types) this.target().removeEventListener(type, this.hear, { capture: true });
+  }
 }
 
-export class DocumentPointerMoves implements ReactiveController {
-  private readonly listener: (event: PointerEvent) => void;
+const moves = new Heard(() => document, ['pointermove']);
+const ends = new Heard(() => window, ['pointerup', 'pointercancel']);
 
-  /** `listener` is handed each `pointermove` the document hears while the host follows them. */
-  constructor(host: ReactiveControllerHost, listener: (event: PointerEvent) => void) {
-    this.listener = listener;
+export class DocumentPointerMoves implements ReactiveController {
+  private readonly moved: (event: PointerEvent) => void;
+  private readonly ended: ((event: PointerEvent) => void) | undefined;
+
+  /**
+   * `moved` is handed each `pointermove` the document hears while the host follows them; `ended`, where given, each
+   * `pointerup` and `pointercancel` the window hears then.
+   */
+  constructor(host: ReactiveControllerHost, moved: (event: PointerEvent) => void, ended?: (event: PointerEvent) => void) {
+    this.moved = moved;
+    this.ended = ended;
     host.addController(this);
   }
 
   hostConnected() {
     if (typeof document === 'undefined') return;
-    if (connected++ > 0) return;
-    document.addEventListener('pointermove', hear, { capture: true, passive: true });
+    moves.connect();
+    if (this.ended) ends.connect();
   }
 
   hostDisconnected() {
-    followers.delete(this.listener);
-    if (typeof document === 'undefined' || connected === 0) return;
-    if (--connected > 0) return;
-    document.removeEventListener('pointermove', hear, { capture: true });
+    this.follow(false);
+    if (typeof document === 'undefined') return;
+    moves.disconnect();
+    if (this.ended) ends.disconnect();
   }
 
-  /** Whether the host follows the document's pointer moves from now on. */
+  /** Whether the host follows the document's pointer moves, and the window's ends where it hears them, from now on. */
   follow(on: boolean) {
-    if (on) followers.add(this.listener);
-    else followers.delete(this.listener);
+    const method = on ? 'add' : 'delete';
+    moves.followers[method](this.moved);
+    if (this.ended) ends.followers[method](this.ended);
   }
 
   /** Whether the host follows them now. */
   get following(): boolean {
-    return followers.has(this.listener);
+    return moves.followers.has(this.moved);
   }
 }
