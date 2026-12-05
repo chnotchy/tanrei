@@ -16,7 +16,7 @@
     "generate": "node scripts/generate.js",
     "clean": "node scripts/clean.js",
     "build": "node scripts/clean.js && tsc -p tsconfig.json",
-    "test": "tsc -p test/tsconfig.json && node ../tools/src/run-node-tests.js \"test/*.test.mjs\" \"test/browser/*.test.mjs\""
+    "test": "node test/gallery-built.mjs && tsc -p test/tsconfig.json && node ../tools/src/run-node-tests.js \"test/*.test.mjs\" \"test/browser/*.test.mjs\""
   },
   "dependencies": {
     "@lit/react": "^1.0.8",
