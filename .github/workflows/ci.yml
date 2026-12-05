@@ -849,7 +849,7 @@ jobs:
       # image update must not change the toolchain under the tests. Bump XCODE_VERSION on purpose, then re-record.
       - name: Select Xcode ${{ env.XCODE_VERSION }}
         run: |
-          app=$(ls -d "/Applications/Xcode_${XCODE_VERSION}.app" "/Applications/Xcode_${XCODE_VERSION}".*.app 2>/dev/null | head -n 1)
+          app=$(find /Applications -maxdepth 1 \( -name "Xcode_${XCODE_VERSION}.app" -o -name "Xcode_${XCODE_VERSION}.*.app" \) 2>/dev/null | sort | head -n 1)
           [ -n "$app" ] || { echo "::error::Xcode ${XCODE_VERSION} is not on this runner image:"; ls -d /Applications/Xcode*.app; exit 1; }
           sudo xcode-select -s "$app/Contents/Developer"
           xcodebuild -version
@@ -890,7 +890,7 @@ jobs:
       # image update must not change the toolchain under the tests. Bump XCODE_VERSION on purpose, then re-record.
       - name: Select Xcode ${{ env.XCODE_VERSION }}
         run: |
-          app=$(ls -d "/Applications/Xcode_${XCODE_VERSION}.app" "/Applications/Xcode_${XCODE_VERSION}".*.app 2>/dev/null | head -n 1)
+          app=$(find /Applications -maxdepth 1 \( -name "Xcode_${XCODE_VERSION}.app" -o -name "Xcode_${XCODE_VERSION}.*.app" \) 2>/dev/null | sort | head -n 1)
           [ -n "$app" ] || { echo "::error::Xcode ${XCODE_VERSION} is not on this runner image:"; ls -d /Applications/Xcode*.app; exit 1; }
           sudo xcode-select -s "$app/Contents/Developer"
           xcodebuild -version
@@ -972,7 +972,7 @@ jobs:
       # image update must not change the toolchain under the tests. Bump XCODE_VERSION on purpose, then re-record.
       - name: Select Xcode ${{ env.XCODE_VERSION }}
         run: |
-          app=$(ls -d "/Applications/Xcode_${XCODE_VERSION}.app" "/Applications/Xcode_${XCODE_VERSION}".*.app 2>/dev/null | head -n 1)
+          app=$(find /Applications -maxdepth 1 \( -name "Xcode_${XCODE_VERSION}.app" -o -name "Xcode_${XCODE_VERSION}.*.app" \) 2>/dev/null | sort | head -n 1)
           [ -n "$app" ] || { echo "::error::Xcode ${XCODE_VERSION} is not on this runner image:"; ls -d /Applications/Xcode*.app; exit 1; }
           sudo xcode-select -s "$app/Contents/Developer"
           xcodebuild -version
