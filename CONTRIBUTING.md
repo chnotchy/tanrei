@@ -234,7 +234,7 @@ gh workflow run record-baselines.yml --ref <branch> \
   # -f rewrite_all=true              # optional, web: write every selected baseline again (below)
 ```
 
-It runs each platform's record command on CI's own runner with `TANREI_SNAPSHOT_REASON` set to the reason, and commits only the changed files under the baseline directories above to the branch — one commit per platform, `test(<platform>): record baselines — <reason>`. It refuses the default branch. While native CI is paused its default is the web alone.
+It runs each platform's record command with `TANREI_SNAPSHOT_REASON` set to the reason, and commits only the changed files in the baseline directories above — one commit per platform, `test(<platform>): record baselines — <reason>` — and regenerated `docs/status/`. It refuses the default branch. While native CI is paused its default is the web alone.
 
 The web job writes only the baselines whose comparison fails: fewer than 1 % of the pixels changed, and the drawn box moved no more than its tolerance (`packages/web/test/baseline.ts`), keeps the old picture. A fix whose picture moves within that tolerance — an element shifted a few pixels on a large fixture — therefore records nothing, and the baseline still shows the bug, so a return to it would pass. For such a fix, set `rewrite_all=true` with a `filter` naming the components it touched: every baseline the filter selects is written again (Playwright's `--update-snapshots=all`), and every one whose bytes differ is committed, including pictures that differ only by rendering noise. The native platforms ignore it; their record commands already write every snapshot they run. Then:
 
