@@ -304,9 +304,12 @@ jobs:
           persist-credentials: false # no step pushes: the token stays out of .git/config and any artifact
       # The Xcode the Apple baselines and timings were taken with (runner image macos-26-arm64, Xcode 26.6); a runner
       # image update must not change the toolchain under the tests. Bump XCODE_VERSION on purpose, then re-record.
+      # Xcode_<XCODE_VERSION>.app when the image has it; otherwise its highest point release (Xcode_26.6.10 over
+      # Xcode_26.6.2, by version order), never another minor (26.60) or a suffixed build (26.6.1_beta).
       - name: Select Xcode ${{ env.XCODE_VERSION }}
         run: |
-          app=$(find /Applications -maxdepth 1 \( -name "Xcode_${XCODE_VERSION}.app" -o -name "Xcode_${XCODE_VERSION}.*.app" \) 2>/dev/null | sort | head -n 1)
+          app=/Applications/Xcode_${XCODE_VERSION}.app
+          [ -d "$app" ] || app=$(find /Applications -maxdepth 1 -name "Xcode_${XCODE_VERSION}.[0-9]*.app" ! -name "Xcode_${XCODE_VERSION}.*[!0-9]*.app" 2>/dev/null | sort -V | tail -n 1)
           [ -n "$app" ] || { echo "::error::Xcode ${XCODE_VERSION} is not on this runner image:"; ls -d /Applications/Xcode*.app; exit 1; }
           sudo xcode-select -s "$app/Contents/Developer"
           xcodebuild -version
