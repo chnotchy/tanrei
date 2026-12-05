@@ -44,7 +44,7 @@ describe('m3-like drives the FabMenu', () => {
   const system: TanreiSystem = m3Like;
   const tokens = system.components.fabMenu;
 
-  test('as its FAB: toggles 40 / 56 / 96 with icons 24 / 24 / 36; items 56 tall at corner.full with 24 icons, heading-5 labels and 4 between them', async () => {
+  test('as Material 3\'s FAB: toggles 40 / 56 / 96 with icons 24 / 24 / 36; items 56 tall at corner.full with 24 icons, heading-5 labels and 4 between them', async () => {
     expect(Object.values(tokens.sizes).map((each) => [each.containerSize, each.iconSize])).toEqual([
       [40, 24],
       [56, 24],

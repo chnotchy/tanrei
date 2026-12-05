@@ -19,14 +19,12 @@ import {
   DatePickerSurface,
   DialogSurface,
   Divider,
-  ExtendedFloatingActionButton,
   FabMenu,
   List,
   Menu,
   NavigationBar,
   NavigationDrawer,
   NavigationRail,
-  FloatingActionButton,
   IconButton,
   LoadingIndicator,
   ProgressIndicator,
@@ -60,10 +58,8 @@ import {
   type TimePickerProps,
   type DialogProps,
   type DividerProps,
-  type ExtendedFloatingActionButtonProps,
   type FabMenuItem,
   type FabMenuProps,
-  type FloatingActionButtonProps,
   type IconButtonProps,
   type ListItem,
   type ListProps,
@@ -104,8 +100,6 @@ import chipSpec from '../../../../specs/chip.spec.json';
 import datePickerSpec from '../../../../specs/date-picker.spec.json';
 import dialogSpec from '../../../../specs/dialog.spec.json';
 import dividerSpec from '../../../../specs/divider.spec.json';
-import extendedFabSpec from '../../../../specs/extended-fab.spec.json';
-import fabSpec from '../../../../specs/fab.spec.json';
 import fabMenuSpec from '../../../../specs/fab-menu.spec.json';
 import iconButtonSpec from '../../../../specs/icon-button.spec.json';
 import listSpec from '../../../../specs/list.spec.json';
@@ -279,9 +273,6 @@ export const COMPONENTS: Readonly<Record<string, GalleryEntry>> = {
     </View>
   )),
   'icon-button': entry<IconButtonProps>(iconButtonSpec, (props) => <IconButton {...props} />),
-  // A FAB fixture's `content` is the glyph: the `icon` prop on React Native.
-  fab: entry<FloatingActionButtonProps & { children?: string }>(fabSpec, ({ children, ...props }) => <FloatingActionButton {...props} icon={children} />),
-  'extended-fab': entry<ExtendedFloatingActionButtonProps & { children?: string }>(extendedFabSpec, ({ children, ...props }) => <ExtendedFloatingActionButton {...props} icon={children} />),
   // A chip fixture's `content` is its leading glyph (`icon`), or "avatar" (an input chip's image).
   chip: entry<ChipProps & { children?: string }>(chipSpec, ({ children, ...props }) => (children === 'avatar' ? <Chip {...props} avatar={FIXTURE_AVATAR} /> : <Chip {...props} icon={children} />)),
   badge: entry<BadgeProps>(badgeSpec, (props) => <Badge {...props} />),
