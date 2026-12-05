@@ -16,6 +16,8 @@
     "generate": "node scripts/generate.js",
     "clean": "node scripts/clean.js",
     "build": "node scripts/clean.js && tsc -p tsconfig.json",
+    "lint": "oxlint --deny-warnings src scripts test",
+    "validate": "pnpm run lint",
     "test": "node test/gallery-built.mjs && tsc -p test/tsconfig.json && node ../tools/src/run-node-tests.js \"test/*.test.mjs\" \"test/browser/*.test.mjs\""
   },
   "dependencies": {
@@ -23,5 +25,5 @@
     "@tanrei/web": "workspace:*"
   },
   "peerDependencies": { "react": ">=18" },
-  "devDependencies": { "@playwright/test": "^1.63.0", "@tanrei/tools": "workspace:*", "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "esbuild": "^0.28.2", "react": "^19.0.0", "react-dom": "^19.0.0", "typescript": "^7.0.2" }
+  "devDependencies": { "@playwright/test": "^1.63.0", "@tanrei/tools": "workspace:*", "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "esbuild": "^0.28.2", "oxlint": "^1.95.0", "react": "^19.0.0", "react-dom": "^19.0.0", "typescript": "^7.0.2" }
 }
