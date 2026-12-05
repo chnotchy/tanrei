@@ -1863,23 +1863,16 @@ test.describe('dismissal', () => {
       // The product declines every close (`data-keep`).
       await mount(at, `<div style="padding: 80px 200px"><button id="a" type="button">Storage</button> <button id="other" type="button">Other</button> <input id="field" aria-label="Field" /></div><${TAG} id="p" anchor="a" headline="Rename" data-keep><input id="one" aria-label="One" /></${TAG}>`);
       await open(at);
-      // Every click the page has seen: a tap's comes after the finger lifts, which the tap does not wait for.
-      await at.evaluate(() => {
-        const w = window as unknown as { __clicks: number };
-        w.__clicks = 0;
-        window.addEventListener('click', () => w.__clicks++, true);
-      });
-      const clicks = () => at.evaluate(() => (window as unknown as { __clicks: number }).__clicks);
       // The page's timers are held from here, so that none runs between a press and the focus moved after it: the press
       // is over without one.
       await holdClock(at);
-      // A press outside on nothing focusable asks, and is declined.
+      // A press outside on nothing focusable asks, and is declined. A tap there is followed by a click in some engines,
+      // in a later task in Chromium, and by none in WebKit on Linux.
       await focus('#one');
       await press(550, 450);
-      await expect.poll(clicks, how).toBe(1);
-      expect(await log(at), how).toEqual(['p:outside']);
-      // The press is over once its click has been handled: focus the product moves outside right after is not that
-      // press's.
+      await expect.poll(() => log(at), how).toEqual(['p:outside']);
+      // The press is over once it has been handled — its lift, and its click where it has one: focus the product moves
+      // outside right after is not that press's.
       await focus('#other');
       await expect.poll(() => log(at), how).toEqual(['p:outside', 'p:focus-out']);
       expect(await isShown(at), how).toBe(true);
