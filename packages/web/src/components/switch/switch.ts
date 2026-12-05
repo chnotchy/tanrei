@@ -24,6 +24,7 @@ import { focusedAtFirst } from '../../primitives/autofocus.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { FormDefault } from '../../primitives/form-default.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { DocumentPointerMoves } from '../../primitives/document-pointer-moves.js';
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -250,6 +251,12 @@ export class TanreiSwitch extends TanreiElement {
 
   /** The pointer that may become, or is, a drag (SWT-19); null when none is down on the control. */
   private drag: SheetDrag | null = null;
+  /**
+   * SWT-19: the document's pointer moves, followed from a press on the control to its release — by the one listener
+   * `DocumentPointerMoves` keeps, never one added and taken off from one press to the next (WebKit on Linux restyles the
+   * whole document for that). The drag only reads them: it cancels none.
+   */
+  private readonly moves = new DocumentPointerMoves(this, (event) => this.onPointerMove(event));
   /** The handle's progress while a drag holds it: what `PROGRESS` on `.root` was last written to. */
   private progress = 0;
   /** Where the pointer is along the track, as a progress, at its last move. */
@@ -295,7 +302,7 @@ export class TanreiSwitch extends TanreiElement {
     // SWT-25: a read-only switch takes no drag.
     if (this.drag || this.selection.disabled || this.readOnly || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     this.drag = new SheetDrag(event, 'x');
-    window.addEventListener('pointermove', this.onPointerMove, true);
+    this.moves.follow(true);
     window.addEventListener('pointerup', this.onPointerUp, true);
     window.addEventListener('pointercancel', this.onPointerCancel, true);
   }
@@ -321,7 +328,7 @@ export class TanreiSwitch extends TanreiElement {
     try {
       control.setPointerCapture(event.pointerId);
     } catch {
-      // A pointer that cannot be captured (it is no longer active) is still followed from the window's events.
+      // A pointer that cannot be captured (it is no longer active) is still followed from the document's moves and the window's release.
     }
     // The pointer may have left the switch, which ended the press, before it passed the slop along the track.
     if (this.renderRoot.querySelector<HTMLElement>('.container')?.dataset.pressed === undefined) this.press.press({ x: event.clientX, y: event.clientY });
@@ -427,7 +434,7 @@ export class TanreiSwitch extends TanreiElement {
     const drag = this.drag;
     if (!drag) return;
     this.drag = null;
-    window.removeEventListener('pointermove', this.onPointerMove, true);
+    this.moves.follow(false);
     window.removeEventListener('pointerup', this.onPointerUp, true);
     window.removeEventListener('pointercancel', this.onPointerCancel, true);
     window.removeEventListener('keydown', this.onDragKeyDown, true);
