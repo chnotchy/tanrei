@@ -28,14 +28,40 @@ export function watchInput() {
 /** A press of the person's: the path it came along, from its target out, and what waits for it to be over. */
 interface Press {
   readonly path: readonly EventTarget[];
+  /** Whether a mouse makes it: its release, and its click where it has one, come in one task. */
+  readonly mouse: boolean;
+  /**
+   * Its last event so far that ends it once dispatched — its lift, its click — or null while it has had none, or since
+   * the engine went on with it (the mouse events a touch is followed by): the press is over once that event has been
+   * dispatched, until another event of the press's comes.
+   */
+  last: Event | null;
+  /**
+   * The control of a label the press's click went to, until focus arrives somewhere: what the label gives focus to as
+   * its click is handled, once that click has been dispatched.
+   */
+  gives: Element | null;
   readonly then: (() => void)[];
 }
 
-/** The person's press going on now, once `watchPress()` has been called. */
+/** The person's last press, once `watchPress()` has been called: going on while `going()` says so. */
 let press: Press | null = null;
 let watchingPress = false;
 
-/** `which` is over, if it is still the press going on: what waited for it runs now. */
+/**
+ * Whether `which` is going on: it has had none of the events that may end it, or one of them is being dispatched now —
+ * read in a listener of that event, or in what the listeners leave to microtasks, which run before its dispatch is over.
+ */
+function going(which: Press | null): which is Press {
+  return !!which && !over(which);
+}
+
+/** Whether `which` is over: the last of its events that ends it has been dispatched. */
+function over(which: Press): boolean {
+  return !!which.last && which.last.eventPhase === Event.NONE;
+}
+
+/** `which` is done with, if it is still the last press: what waited for it runs now. */
 function endPress(which: Press | null) {
   if (!which || press !== which) return;
   press = null;
@@ -43,39 +69,81 @@ function endPress(which: Press | null) {
 }
 
 /**
- * `which` is over once the task now running is: with everything that task does for it — the listeners of its events,
- * and what they leave to microtasks (an overlay that closes as its element next renders).
+ * `event`, a release or a click, ends `which` once it has been dispatched; with `done`, what waits for the press runs
+ * once this task is over — nothing of the press's follows a click or a mouse's release in a later task.
  */
-function endPressAfterTask(which: Press | null) {
-  if (which) setTimeout(() => endPress(which), 0);
+function endsWith(which: Press, event: Event, done: boolean) {
+  which.last = event;
+  if (event.type === 'click') {
+    const path = event.composedPath();
+    const label = path.find((node): node is HTMLLabelElement => node instanceof HTMLLabelElement);
+    const control = label?.control;
+    if (control && !path.includes(control)) which.gives = control;
+  }
+  if (done) setTimeout(() => endPress(which), 0);
+}
+
+/** Whether `to` is `element` as an event outside its shadow roots names it: the element, or a host it is inside. */
+function isOrHolds(to: EventTarget | null, element: Element): boolean {
+  for (let at: Element | null = element; at; at = (at.getRootNode() as Partial<ShadowRoot>).host ?? null) if (at === to) return true;
+  return false;
+}
+
+/**
+ * Focus moving after `which`'s click has been dispatched, to `to`: where it is the control of the label the click went
+ * to, it is the label's answer to that click — what follows the click's dispatch in the same task — and the press goes
+ * on while `event` is dispatched. Focus that arrives anywhere else first leaves the press over.
+ */
+function focusMoving(which: Press | null, event: FocusEvent, to: EventTarget | null) {
+  if (!which?.gives || !over(which)) return;
+  if (!isOrHolds(to, which.gives)) which.gives = null;
+  else {
+    which.last = event;
+    if (event.type === 'focusin') which.gives = null;
+  }
 }
 
 /**
  * Starts noting the person's press (once per window), for `focusedByAnchorPress()`, `keepOverlayFocusAfterPress()` and
  * `pressGoingOn()`.
  * A press lasts from its pointer going down until it has been handled: a mouse moves focus as it goes down, and its
- * click follows its release in the same task; a touch moves focus after it is lifted, as its click is dispatched, in a
- * later task — the overlay it closed gives focus back after both. So a press is over once the task of its click is
- * over; at once if it is cancelled (it moves nothing more); for a mouse, once the task of its release is over (a
- * release on another element has no click in some engines); and, failing all of those (a touch lifted with no click),
- * at the next press or key, before that act moves anything. Focus a script moves once the press is over is not the
- * press's, and a press that comes later is the person's own. An overlay calls it when it connects, so that the press
- * is seen.
+ * click follows its release in the same task. A touch moves focus after it is lifted, as the mouse events and the click
+ * that follow it are dispatched — in the task of its lift, or in a later one (Chromium) — or has none of them (WebKit
+ * on Linux, for a touch on nothing that takes a click). The overlay it closed gives focus back after both. So a press is
+ * over once its lift has been dispatched (a touch's `touchend`, where the engine dispatches one), and again once its
+ * click has been, from the mouse events that follow a touch on; with everything the listeners of those events do and
+ * leave to microtasks, and the focus a label the click went to gives its control once that click's dispatch is over
+ * (`focusMoving()`). It is done with once the task of its click is over, or of a mouse's release (a release on another
+ * element has no click in some engines); at once if it is cancelled; and, failing those (a touch with no click), at
+ * the next press or key, before that act moves anything. Never at a timer of its own: a timer runs after the tasks
+ * queued before it — a frame's callbacks, a script's own task, in whatever order the engine takes them — so focus a
+ * script moved once the press was handled would be the press's or not by how soon it ran. It is not the press's, and a
+ * press that comes later is the person's own. Only events the browser dispatches are a press's (not a script's
+ * `click()`). An overlay calls it when it connects, so that the press is seen.
  */
 export function watchPress() {
   if (watchingPress || typeof window === 'undefined') return;
   watchingPress = true;
   const options = { capture: true, passive: true };
+  // Each heard as it starts to be dispatched, before anything else in the window hears it.
+  const on = <K extends keyof WindowEventMap>(type: K, listener: (event: WindowEventMap[K], which: Press) => void) =>
+    window.addEventListener(type, (event) => press && event.isTrusted && listener(event, press), options);
   window.addEventListener(
     'pointerdown',
     (event) => {
       endPress(press);
-      press = { path: event.composedPath(), then: [] };
+      press = { path: event.composedPath(), mouse: event.pointerType === 'mouse', last: null, gives: null, then: [] };
     },
     options,
   );
-  window.addEventListener('pointerup', (event) => event.pointerType === 'mouse' && endPressAfterTask(press), options);
-  window.addEventListener('click', () => endPressAfterTask(press), options);
+  on('pointerup', (event, which) => endsWith(which, event, which.mouse));
+  on('touchend', (event, which) => !which.mouse && endsWith(which, event, false));
+  // The mouse events that follow a touch: the engine goes on with the press, which goes on until its click.
+  on('mousedown', (_, which) => !which.mouse && (which.last = null));
+  on('mouseup', (event, which) => which.mouse && endsWith(which, event, true));
+  on('click', (event, which) => endsWith(which, event, true));
+  window.addEventListener('focusout', (event) => focusMoving(press, event, event.relatedTarget), options);
+  window.addEventListener('focusin', (event) => focusMoving(press, event, event.composedPath()[0] ?? null), options);
   window.addEventListener('pointercancel', () => endPress(press), options);
   window.addEventListener('keydown', () => endPress(press), options);
 }
@@ -85,7 +153,7 @@ export function watchPress() {
  * a press is still going on while this returns what it returned during that press.
  */
 export function pressGoingOn(): object | null {
-  return press;
+  return going(press) ? press : null;
 }
 
 /**
@@ -97,7 +165,7 @@ export function pressGoingOn(): object | null {
  * that went to none is. `to` must be an element the press passed on its way out from the anchor.
  */
 export function focusedByAnchorPress(to: Node | null | undefined, anchors: Iterable<Maybe>): boolean {
-  if (!to || !press) return false;
+  if (!to || !going(press)) return false;
   const { path } = press;
   const at = path.indexOf(to);
   if (at < 0) return false;
@@ -274,9 +342,10 @@ export function keepOverlayFocusAfterPress(opener: HTMLElement | null) {
     const active = deepActive();
     if ((!active || active === document.body || active === document.documentElement) && opener.isConnected && !opener.closest('[inert]')) opener.focus({ preventScroll: true });
   };
-  // A mouse moves focus as it goes down: looked at once this task is over. A touch moves it after it is lifted: looked
-  // at again when the press is over (`watchPress()`). Closed after the press was over — a product that closes later —
-  // nothing waits: a press that comes after is the person's own, and where it puts focus is theirs.
+  // A mouse moves focus as it goes down: looked at once this task is over. A touch moves it after it is lifted, as the
+  // mouse events that follow it are dispatched, in a later task in some engines: looked at again when the press is done
+  // with (`watchPress()`), which waits for those. Closed after that — a product that closes later — nothing waits: a
+  // press that comes after is the person's own, and where it puts focus is theirs.
   setTimeout(check, 0);
   press?.then.push(check);
 }

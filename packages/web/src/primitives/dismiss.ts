@@ -96,11 +96,12 @@ export interface DismissOptions {
 /**
  * POP-21, MNU-5, DTM-5: a surface asks its host to close once for one act of the person's, and asks again for the next
  * act — whether the host closed it or declined (a product that keeps the surface open). The next request waits until
- * the act that last asked is over. A press outside is over once it has been handled (`watchPress()`: a touch moves
- * focus after it is lifted, as its click is dispatched, which is still that press), and at the latest at the next press
- * or key; any other act (a key, focus arriving outside, an activation) is over once the event it asked with has been
- * dispatched — what the host and the product do while it is (focus they move, a request they decline) is part of it. A
- * later act — focus the product or assistive technology moves once the press is over — asks again. A request with no
+ * the act that last asked is over. A press outside is over once it has been handled — its click dispatched
+ * (`watchPress()`: a touch moves focus after it is lifted, as its click is dispatched, which is still that press) — and
+ * at the latest at the next press or key; any other act (a key, focus arriving outside, an activation) is over once the
+ * event it asked with has been dispatched — what the host and the product do while it is (focus they move, a request
+ * they decline) is part of it. A later act — focus the product or assistive technology moves once the press is over,
+ * in a frame callback or a task of its own however soon after — asks again. A request with no
  * event (what the surface stands against is no longer drawn) is over once it has been made. `DismissController` keeps
  * one; so does a surface that asks for reasons of its own (a menu, a date-time picker), which calls `watchPress()`.
  */

@@ -13,7 +13,7 @@ import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { withoutFocusVisibleOption } from '../../../test/focus-visible-option.js';
 import { expectFromNextFrame, motionEnded } from '../../../test/motions.js';
 import { type MotionRun, entrances, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
-import { releaseClock } from '../../../test/page-clock.js';
+import { holdClock, releaseClock } from '../../../test/page-clock.js';
 import { STOPPED_AFTER, flingThenHold, strokes } from '../../../test/stopped-release.js';
 import { expectOneThumb, readThumb } from '../../../test/thumb.js';
 import { expectBaseline } from '../../../test/baseline.js';
@@ -683,18 +683,19 @@ test.describe('presentation, focus and closing', () => {
       await expect.poll(() => log(at), how).toEqual(['close:outside', 'close:outside']);
       await settle(at, 'd');
       expect(await isOpen(at, 'd'), how).toBe(true);
-      // A press on a field outside, which that press focuses (a touch after it is lifted): one act, one request; then
-      // focus the product moves out of the picker, once the press is over, asks again.
+      // A press on a field outside, which that press focuses (a touch after it is lifted, in the task of its click): one
+      // act, one request; then focus the product moves out of the picker right after, once the press is over, asks
+      // again. The page's timers are held, so that none has run in between: the press is over without one.
       await clear();
       await focus(day(at, 'd', how === 'click' ? '2026-09-20' : '2026-09-17'));
+      await holdClock(at);
       await at.locator('#field')[how]();
       await expect.poll(() => focused(at), how).toBe('field');
-      // The press is over once the task of its click is: a timer of the page's set now runs after that.
-      await at.evaluate(() => new Promise((done) => setTimeout(done, 0)));
       expect(await log(at), how).toEqual(['close:outside']);
       await focus(day(at, 'd', how === 'click' ? '2026-09-20' : '2026-09-17'));
       await focus(at.locator('#other'));
       expect(await log(at), how).toEqual(['close:outside', 'close:focus-out']);
+      await releaseClock(at);
       expect(await isOpen(at, 'd'), how).toBe(true);
       if (how === 'tap') continue;
       // A modal picker: Escape, the scrim, Cancel and OK, each twice — each asks.
