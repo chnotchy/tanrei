@@ -93,6 +93,44 @@ export interface DismissOptions {
   tab?: (event: KeyboardEvent) => void;
 }
 
+/**
+ * POP-21, MNU-5, DTM-5: a surface asks its host to close once for one act of the person's, and asks again for the next
+ * act — whether the host closed it or declined (a product that keeps the surface open). The next request waits until
+ * the act that last asked is over. A press outside is over once it has been handled (`watchPress()`: a touch moves
+ * focus after it is lifted, as its click is dispatched, which is still that press), and at the latest at the next press
+ * or key; any other act (a key, focus arriving outside, an activation) is over once the event it asked with has been
+ * dispatched — what the host and the product do while it is (focus they move, a request they decline) is part of it. A
+ * later act — focus the product or assistive technology moves once the press is over — asks again. A request with no
+ * event (what the surface stands against is no longer drawn) is over once it has been made. `DismissController` keeps
+ * one; so does a surface that asks for reasons of its own (a menu, a date-time picker), which calls `watchPress()`.
+ */
+export class RequestsPerAct {
+  /** The act that last asked: the event it asked with and, for a press outside, that press (`pressGoingOn()`). */
+  private asked: { event: Event; press: object | null } | null = null;
+
+  /**
+   * Notes a request for the act of `event` and returns true; returns false while the act that last asked is still going
+   * on. `outside`: the request is for a press outside, which lasts as long as that press does.
+   */
+  ask(event: Event | null, outside: boolean): boolean {
+    if (this.asking) return false;
+    this.asked = event ? { event, press: outside ? pressGoingOn() : null } : null;
+    return true;
+  }
+
+  /** Whether the act that last asked is still going on. */
+  get asking(): boolean {
+    const asked = this.asked;
+    if (!asked) return false;
+    return asked.event.eventPhase !== Event.NONE || (asked.press !== null && asked.press === pressGoingOn());
+  }
+
+  /** A new act of the person's, or the surface opened or closed: the next request is asked. */
+  clear() {
+    this.asked = null;
+  }
+}
+
 /** The surfaces shown now, the topmost last: Escape is the last one's. */
 const shown: DismissController[] = [];
 
@@ -135,15 +173,8 @@ export class DismissController implements ReactiveController {
   private readonly adopted = new WeakSet<Element>();
   /** Whether the person's last press or key was inside the surface: a modal overlay that opens next is its own. */
   private actedInside = false;
-  /**
-   * The act that last asked, the event it asked with and, for a press, that press (`pressGoingOn()`): the next request
-   * waits until that act is over. A press is over once it has been handled (`watchPress()`: a touch moves focus after
-   * it is lifted, as its click is dispatched, which is still that press), and at the latest at the next press or key;
-   * Escape, or focus arriving outside, is over once its event has been dispatched — what the host and the product do
-   * while it is (focus they move, a request they decline) is part of it. A later act — focus the product or assistive
-   * technology moves once the press is over — asks again.
-   */
-  private asked: { reason: DismissReason; event: Event; press: object | null } | null = null;
+  /** One request for one act of the person's: a press outside that also moves focus asks once. */
+  private readonly requests = new RequestsPerAct();
 
   constructor(
     private readonly host: Host,
@@ -161,7 +192,7 @@ export class DismissController implements ReactiveController {
   start() {
     if (this.active || typeof window === 'undefined') return;
     this.active = true;
-    this.asked = null;
+    this.requests.clear();
     this.actedInside = this.owns(deepActive());
     if (shown.length === 0) window.addEventListener('keydown', onKey, true);
     shown.push(this);
@@ -173,7 +204,7 @@ export class DismissController implements ReactiveController {
   stop() {
     if (!this.active) return;
     this.active = false;
-    this.asked = null;
+    this.requests.clear();
     const at = shown.indexOf(this);
     if (at >= 0) shown.splice(at, 1);
     if (shown.length === 0) window.removeEventListener('keydown', onKey, true);
@@ -212,17 +243,9 @@ export class DismissController implements ReactiveController {
 
   /** @internal Asks once for one act of the person: a press outside that also moves focus is one request. */
   ask(reason: DismissReason, event: Event) {
-    if (!this.active || this.asking()) return;
     // The host may decline (a product that keeps the surface open): the next act asks again.
-    this.asked = { reason, event, press: reason === 'outside' ? pressGoingOn() : null };
+    if (!this.active || !this.requests.ask(event, reason === 'outside')) return;
     this.options.request(reason, event);
-  }
-
-  /** Whether the act that last asked is still going on (`asked`). */
-  private asking(): boolean {
-    const asked = this.asked;
-    if (!asked) return false;
-    return asked.event.eventPhase !== Event.NONE || (asked.press !== null && asked.press === pressGoingOn());
   }
 
   /**
@@ -238,14 +261,14 @@ export class DismissController implements ReactiveController {
 
   /** A key: a new act of the person's, which may ask again. */
   private readonly onAct = (event: Event) => {
-    this.asked = null;
+    this.requests.clear();
     this.actedInside = this.owns(event.composedPath()[0] as Node);
   };
 
   /** POP-21: a press outside the surface, its anchor, its opener and every overlay opened from inside it. */
   private readonly onPress = (event: PointerEvent) => {
     // A new act of the person's, which may ask again.
-    this.asked = null;
+    this.requests.clear();
     const target = event.composedPath()[0] as Node;
     const inside = this.owns(target) || this.adopt(target);
     this.actedInside = inside;
