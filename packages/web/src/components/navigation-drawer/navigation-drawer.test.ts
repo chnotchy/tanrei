@@ -4788,8 +4788,9 @@ test.describe('accessibility', () => {
   const responsive = spec.fixtures.filter((f) => f.props.responsive);
   const inline = spec.fixtures.filter((f) => !f.props.responsive && (f.props.variant !== 'modal' || !f.props.open));
   // The fixtures drawn in place, a few to a test: axe's contrast rule reads every node of a page, and the forty-odd
-  // drawers of the whole set took WebKit on a CI runner past a test's time in two analyses.
-  const PER_TEST = 11;
+  // drawers of the whole set took WebKit on a CI runner past a test's time in two analyses, and eleven still took one
+  // group to 31.9 s of its 30. Five keeps each group at about half its time there.
+  const PER_TEST = 5;
   const inlineGroups = Array.from({ length: Math.ceil(inline.length / PER_TEST) }, (_, i) => inline.slice(i * PER_TEST, (i + 1) * PER_TEST));
   // A test per group of fixtures, in both themes: two mounts a page, not one page that mounts every group twice.
   const groups: [string, Fixture[]][] = [
