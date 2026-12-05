@@ -513,84 +513,6 @@ maps the spec's HTML `autocomplete` names), the `leadingIcon` and `trailingIcon`
   text is highlighted in `comp.text-field.selection.color` in every variant and state, whatever an
   app's `DefaultSelectionStyle` says (TXF-6).
 
-### Floating action button
-
-```dart
-Stack(
-  children: <Widget>[
-    content,
-    // The FAB does not place itself: the screen's layout does (FAB-13).
-    PositionedDirectional(
-      end: 16,
-      bottom: 16,
-      child: TanreiFloatingActionButton(
-        onPressed: compose,
-        semanticLabel: 'Compose',
-        icon: const Icon(AppSymbols.edit),
-      ),
-    ),
-  ],
-);
-```
-
-`TanreiFloatingActionButton` (spec `fab`) follows `FloatingActionButton`: `onPressed` (null =
-disabled; hiding a FAB whose action is unavailable is usually better), `icon` (a slot, drawn by
-`TanreiControlIcon`), `semanticLabel` (the spec's `label`, the accessible name — **required**: an
-empty or blank one still renders and is reported through `debugTanreiReportMissingName`, FAB-14),
-`variant` (`filled` | `tonal` | `surface`, open key, default `filled`), `size` (`small` | `medium` |
-`large`, open key: a square of 40 / 48 / 64 with corners 8 / 12 / 16 and a 20 / 24 / 24 icon in
-the default system), `focusNode`, `autofocus`.
-
-- **Elevation is part of each state.** The container casts `variants[v].of(state).containerElevation`
-  outside itself, never clipped (FAB-12): level3 at rest, under focus and under press, level4 under
-  hover, nothing when disabled (the default system's values). Colors and elevation change over
-  `motionStateDuration` / `motionStateEasing`, at once where animations are disabled.
-- **Corners are the size's** (`sizes[s].containerShape`), in every state: a FAB does not change
-  shape when pressed. The icon keeps its size at any text size, as the square does.
-- **It does not position itself** (FAB-13): no `Hero`, no scrim, nothing moved. Put it where the
-  screen's layout wants it — a scaffold's slot, a `Stack`, an `Align`. Its place in the focus order
-  is its place in the tree.
-- Presses, keyboard focus, the target, the press-hold, `pressedFeedback`, `focusStyle` and corner
-  smoothing are Button's (FAB-1…10 = BTN-1…10), through the same primitives. The medium FAB is
-  exactly the touch target; the small one's hit area grows to it (FAB-5).
-
-### Extended floating action button
-
-```dart
-TanreiExtendedFloatingActionButton(
-  onPressed: compose,
-  label: 'Compose',
-  icon: const Icon(AppSymbols.edit),
-  isExtended: !scrolledDown, // collapses to the icon while the content scrolls
-);
-```
-
-`TanreiExtendedFloatingActionButton` (spec `extended-fab`) follows `FloatingActionButton.extended`
-as a class of its own, because it has its own tokens: `onPressed` (null = disabled), `label` (a
-`String`: the visible text **and** the accessible name, shown or collapsed away; an empty one
-renders and is reported, EFB-19), `icon` (optional leading slot), `isExtended` (the spec's
-`expanded`, default true), `variant` (`filled` | `tonal` | `surface`, open key), `size` (`small` |
-`medium` | `large`, open key: 40 / 48 / 64 high, the FAB's sides), `focusNode`, `autofocus`.
-
-- **Layout** is Button's (EFB-11): at least the size's `containerHeight`, as wide as start padding
-  (`containerPaddingInlineStartWithIcon` next to an icon, `containerPaddingInlineStart` without),
-  icon, `containerGap`, label, `containerPaddingInlineEnd`. The label (the size's `labelTypescale`,
-  `heading5` for large in the default system) never truncates: it wraps when the layout gives it
-  less width, and the container grows in both axes with it (EFB-12). The icon takes the label
-  color, unselected, and does not scale with text.
-- **Collapsing** (`isExtended: false`) narrows it to a square of `containerHeight` with the icon
-  centered — the FAB of the same size in the default system (EFB-13) — over
-  `motionResizeDuration` / `motionResizeEasing` (a springy curve, so it overshoots a little), the
-  label fading out as it narrows and in as it widens; at once where animations are disabled
-  (EFB-14). Which edge stays put is the layout's business: in a `PositionedDirectional(end: …)`
-  it collapses towards the end. Semantics do not change: one button named by `label`.
-- **Without an icon it cannot collapse** (EFB-15): `isExtended: false` is ignored and reported in
-  debug builds through `debugTanreiReportIgnoredValue` (`primitives/ignored_value.dart`; replace it
-  to collect or silence reports, as `debugTanreiReportMissingName`).
-- Elevation per state, placement, presses, focus, the target, corner smoothing and unknown values
-  are the FAB's (EFB-1…10, EFB-16, EFB-17). Right to left mirrors the order and the paddings
-  (EFB-18).
-
 ### Chip
 
 ```dart
@@ -1208,9 +1130,9 @@ toggle's glyph while closed), `variant` (`filled` | `tonal` | `surface`, or a va
 adds), `size`, `enabled` (the spec's `disabled`, inverted: the toggle's press is the component's
 own), `items` (`TanreiFabMenuItem(label:, icon:, onPressed:)`, the item kind `item`; `onPressed` is
 its `click`), `onToggle` (its `toggle`) and `onClose` (its `close`, with a `TanreiMenuCloseReason`).
-It does not position itself (FBM-12): place it where a FAB goes.
+It does not position itself (FBM-12): place it where a main action button goes.
 
-- **Toggle** (FBM-1, FBM-11, FBM-19, FBM-21): a FAB of its size; pointer, touch, Enter, Space — and
+- **Toggle** (FBM-1, FBM-11, FBM-19, FBM-21): a collapsed main action button of its size; pointer, touch, Enter, Space — and
   Down or Up Arrow while closed — call `onToggle(!open)` and open or close the menu through the
   controller. Opening turns it to the variant's `open.` look (colors and elevation), rounds its
   corners to `container.shape-open` and cross-fades its glyph to the close glyph
@@ -2733,8 +2655,8 @@ icon slot drawn with the system's icon style for a selection), `TanreiFocusRing`
 (`TanreiSelectionControlLayout`, `TanreiStateLayer`, `TanreiSelectionTransitionMixin`,
 `tanreiPaintOutlinedShape`), and `debugTanreiReportMissingName` (a control that needs an
 accessible name and has none; `icon_button.dart` shows how a component calls it), and
-`debugTanreiReportIgnoredValue` (a prop the spec says a component ignores and reports: an extended
-FAB asked to collapse without an icon, an avatar on a chip that is not an input chip). Composites of
+`debugTanreiReportIgnoredValue` (a prop the spec says a component ignores and reports: an avatar on a
+chip that is not an input chip). Composites of
 items (the list, the menu) add `TanreiItemRow` (one row: leading, text column, trailing; minimum
 heights by lines of text; centered, or aligned with the first line), `TanreiItemGroupMixin` (roving
 focus, Down / Up / Home / End — Right / Left for a horizontal `itemAxis`, mirrored in right-to-left —,
@@ -2802,13 +2724,12 @@ Presets record one representative fixture per component
 (`goldens/<component>/<preset id>/<fixture>.png`; Button records five, the icon button
 `filled-medium`, the divider `horizontal-inset-start`, the badge `count-double`, the progress
 indicator `linear-determinate`, the loading indicator `contained-medium`, the checkbox and the radio
-button `selected`, the switch `selected-icon`, the card `elevated`, the text field `outlined-filled`, the FAB and the extended FAB `filled-medium`, the chip `filter-selected`, the list `multiple-selected`, the menu `group-titles`, the tabs `primary-icons`, the segmented button `icons`, the button group `connected-icon-buttons`, the split button `filled-open`, the FAB menu `filled-open`, the tooltip `rich`, the snackbar `action-closable`, the dialog `icon`, the toolbar `floating`, the slider `discrete-stops`, the search `docked`, the bottom sheet and the side sheet `modal`, the carousel `multi-browse`). The divider, badge,
+button `selected`, the switch `selected-icon`, the card `elevated`, the text field `outlined-filled`, the chip `filter-selected`, the list `multiple-selected`, the menu `group-titles`, the tabs `primary-icons`, the segmented button `icons`, the button group `connected-icon-buttons`, the split button `filled-open`, the FAB menu `filled-open`, the tooltip `rich`, the snackbar `action-closable`, the dialog `icon`, the toolbar `floating`, the slider `discrete-stops`, the search `docked`, the bottom sheet and the side sheet `modal`, the carousel `multi-browse`). The divider, badge,
 indicator and selection-control baselines share one capture, `test/components/fixture_golden.dart`
 (the checkbox, radio button and switch on a wider 320 x 80 surface, so that the longest fixture
 label stays on one line beside the control; the card on 320 x 160, four `space900` wide, so the
 fixture's sentence wraps inside it; the text field on 320 x 160, so that a three-line field and a
-supporting row fit; the FAB on 160 x 112 and the extended FAB on 240 x 112, so that the large
-size, its label in the test font and the solid shadow below it fit; the chip on 320 x 80, like the
+supporting row fit; the chip on 320 x 80, like the
 selection controls, with a solid square of `secondary` standing in for the avatar image; the list on 392 x 304, a list 360 wide as LST-16 asks, tall enough for
 three three-line rows of m3-like — the test font's square glyphs wrap a sentence of supporting
 text that a real font keeps on one line, so those rows are three-line; the menu, drawn in place

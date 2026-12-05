@@ -240,26 +240,6 @@ void main() {
             expect(button.size.name, fixture.string('size'));
             expect(button.semanticLabel, fixture.string('label'));
           }
-          if (spec.name == 'fab') {
-            final TanreiFloatingActionButton button = tester.widget(
-              find.descendant(of: entry, matching: find.byType(TanreiFloatingActionButton)),
-            );
-            expect(button.enabled, !fixture.boolean('disabled'), reason: fixture.id);
-            expect(button.variant.name, fixture.string('variant'), reason: fixture.id);
-            expect(button.size.name, fixture.string('size'), reason: fixture.id);
-            expect(button.semanticLabel, fixture.string('label'), reason: fixture.id);
-          }
-          if (spec.name == 'extended-fab') {
-            final TanreiExtendedFloatingActionButton button = tester.widget(
-              find.descendant(of: entry, matching: find.byType(TanreiExtendedFloatingActionButton)),
-            );
-            expect(button.enabled, !fixture.boolean('disabled'), reason: fixture.id);
-            expect(button.isExtended, fixture.boolean('expanded'), reason: fixture.id);
-            expect(button.icon != null, fixture.content != null, reason: fixture.id);
-            expect(button.variant.name, fixture.string('variant'), reason: fixture.id);
-            expect(button.size.name, fixture.string('size'), reason: fixture.id);
-            expect(button.label, fixture.string('label'), reason: fixture.id);
-          }
           if (spec.name == 'chip') {
             final TanreiChip chip = tester.widget(
               find.descendant(of: entry, matching: find.byType(TanreiChip)),

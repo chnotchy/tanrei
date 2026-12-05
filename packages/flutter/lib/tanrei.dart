@@ -15,8 +15,6 @@ export 'src/components/chip.dart';
 export 'src/components/date_picker.dart';
 export 'src/components/dialog.dart';
 export 'src/components/divider.dart';
-export 'src/components/extended_fab.dart';
-export 'src/components/fab.dart';
 export 'src/components/fab_menu.dart';
 export 'src/components/icon_button.dart';
 export 'src/components/list.dart';
