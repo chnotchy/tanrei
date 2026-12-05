@@ -6,7 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { clickCentre, heldPress } from '../../../test/watched-press.js';
-import { type Fixture, acmeSystemCss, loadSpec, missingWords, mountFixtureAsInAll, mountFixtures, resolveColor, resolveToken, rootTokens, setWords, tab, tabTo, typeRole, warnings } from '../../../test/harness.js';
+import { type Fixture, acmeSystemCss, loadSpec, missingWords, mountFixtureAsInAll, mountFixtures, resolveColor, resolveToken, resolveTokenIn, rootTokens, setWords, tab, tabTo, typeRole, warnings } from '../../../test/harness.js';
 import { pressHoldAsRun } from '../../../test/harsh.js';
 import { withoutFocusVisibleOption } from '../../../test/focus-visible-option.js';
 import { expectKeyPressOutlastsPointer } from '../../../test/key-press-pointer-leaves.js';
@@ -491,7 +491,11 @@ test.describe('what is drawn', () => {
     expect(one.width).toBeCloseTo(medium, 1);
     const three = await bounds(pageItem(page, 'default', 3));
     expect(three.x - (one.x + one.width)).toBeCloseTo(gap, 1);
-    expect((await bounds(pageItem(page, 'small', 4))).height).toBeCloseTo(small, 1);
+    // A small item of one digit stands in a square too: its number and the padding on each side fit in it.
+    const smallOne = await bounds(pageItem(page, 'small', 4));
+    expect(smallOne.height).toBeCloseTo(small, 1);
+    expect(smallOne.width).toBeCloseTo(small, 1);
+    expect(pad).toBe(8);
     const glyph = await bounds(control(page, 'default', 'next').locator('.glyph'));
     const next = await bounds(control(page, 'default', 'next'));
     expect(glyph.x + glyph.width / 2).toBeCloseTo(next.x + next.width / 2, 0);
@@ -1024,16 +1028,17 @@ test.describe('states', () => {
     expect((await target(first)).width).toBeCloseTo(firstBox.width + gap / 2 + Math.max(0, (touch - firstBox.width) / 2), 1);
   });
 
-  test('PGN-12, PGN-20: the fixtures drawn at a control height of 32 — medium items 32 high and a one-digit number 32 wide, small items 24 (the small step) and at least as wide, whose hit areas reach the 32 target, each number and arrow whole inside its item', async ({ page }) => {
+  test('PGN-12, PGN-20: the fixtures drawn at a control height of 32 — medium items 32 high and a one-digit number 32 wide, small items 24 (the small step) and a one-digit number 24 wide, whose hit areas reach the 32 target, each number and arrow whole inside its item', async ({ page }) => {
     await mountFixtures(page, spec, { icons: true, fixtures: [fixture('default-control-height-32'), fixture('small-control-height-32')] });
-    // The spec's verify: at a control height of 32 a medium item is 32 high and a small one 24, reaching the 32 target.
-    // A small item's width is not held to 24: a number and the padding on each side may be wider than that square.
+    // The spec's verify: at a control height of 32 a medium item is 32 high and a small one 24, reaching the 32 target,
+    // and a page of one digit stands in a square at both sizes: the padding gives up half of what the small step loses
+    // below the control height's reference (6 on each side), so a number and its padding still fit in 24.
     const target = (locator: Locator) => locator.evaluate((el) => Number.parseFloat(getComputedStyle(el, '::before').height));
     for (const [id, height, n] of [['default-control-height-32', 32, 2], ['small-control-height-32', 24, 5]] as const) {
+      expect(await resolveTokenIn(stage(page, id), T('container-padding-inline')), `${id}: the padding`).toBe(6);
       const one = await bounds(pageItem(page, id, n));
       expect(one.height, id).toBeCloseTo(height, 1);
-      if (height === 32) expect(one.width, id).toBeCloseTo(height, 1);
-      else expect(one.width, id).toBeGreaterThanOrEqual(height - 0.05);
+      expect(one.width, `${id}: a page of one digit, square`).toBeCloseTo(height, 1);
       expect(await target(pageItem(page, id, n)), `${id}: the hit area`).toBeCloseTo(32, 1);
       for (const each of await items(page, id).all()) {
         const [b, inner] = [await bounds(each), await bounds(each.locator('.label, .glyph').first())];

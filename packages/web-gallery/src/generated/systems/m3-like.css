@@ -5770,7 +5770,7 @@
     --tanrei-comp-page-header-wide-container-width: round(nearest, calc(var(--tanrei-dial-size-unit) * 120), 0.25px);
     --tanrei-comp-pagination-container-height-medium: max(var(--tanrei-sys-target-minimum), var(--tanrei-sys-control-height-medium));
     --tanrei-comp-pagination-container-height-small: var(--tanrei-sys-control-height-small);
-    --tanrei-comp-pagination-container-padding-inline: var(--tanrei-sys-space-space100);
+    --tanrei-comp-pagination-container-padding-inline: min(var(--tanrei-sys-space-space100), max(0px, round(nearest, calc(var(--tanrei-sys-space-space125) + (var(--tanrei-comp-pagination-container-height-small) - calc(max(var(--tanrei-dial-control-height), 2.5rem) + var(--tanrei-dial-size-unit) * -2)) / 2), 0.25px)));
     --tanrei-comp-pagination-container-shape: var(--tanrei-sys-shape-corner-full);
     --tanrei-comp-pagination-container-shape-pill: 1;
     --tanrei-comp-pagination-count-color: var(--tanrei-sys-color-on-surface);

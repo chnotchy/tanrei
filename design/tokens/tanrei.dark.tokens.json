@@ -65709,7 +65709,7 @@
               "value": 8,
               "unit": "px"
             },
-            "$description": "Space on each side of a page number that is wider than the square: a number of three digits or more."
+            "$description": "Space on each side of a page number, which shows where the number is wider than the square: in the default system a number of two digits or more in a small item, of three or more in a medium one. One padding for both sizes, it gives up half of what a small item loses below the control height's reference, so that a number of one digit still stands in a square at a lower control height, and it takes none of it back above the default: it is never more than space100. 8 in the default system, 6 at a control height of 32 (a small item 24 square), 8 at 40."
           },
           "shape": {
             "$type": "dimension",
