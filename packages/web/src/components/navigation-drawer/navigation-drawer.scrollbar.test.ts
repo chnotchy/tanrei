@@ -26,8 +26,10 @@
 import { type Page, expect, test } from '@playwright/test';
 import { type Fixture, type FixtureItem, loadSpec, mountFixtures, resolveToken } from '../../../test/harness.js';
 import { sampleFrames } from '../../../test/frames.js';
-import { motionEnded } from '../../../test/motions.js';
+import { EVERY_ANIMATION, HOLD_NOW, motionCount, motionEnded } from '../../../test/motions.js';
 import { DRAWN_BARS, STYLED_BAR } from '../../../test/page-scroll-hold.js';
+import { atRest } from '../../../test/at-rest.js';
+import { restyle } from '../../../test/restyle.js';
 
 // A worker-scoped option: the whole file.
 test.use({ launchOptions: DRAWN_BARS });
@@ -130,3 +132,101 @@ for (const dir of ['ltr', 'rtl'] as const) {
     expect(Number(drawn[drawn.length - 1].probe.window), 'the bar is back as it slides out').toBe(260);
   });
 }
+
+/** A collapsible modal drawer of eighteen destinations and a group of four, open, after the ninth: taller than the window. */
+const TALL: Fixture = {
+  id: 'tall',
+  props: { variant: 'modal', collapsible: true, expanded: true, open: false, value: 'a1', label: 'Mail' },
+  items: [
+    { kind: 'header-button', props: { label: 'Menu' }, content: 'menu' },
+    ...Array.from({ length: 18 }, (_, i): FixtureItem[] => [
+      d(`d${i}`, `Destination ${i}`, 'inbox'),
+      ...(i === 8 ? [{ kind: 'group', props: { label: 'Archive', icon: 'archive', open: true }, items: ['a0', 'a1', 'a2', 'a3'].map((v) => d(v, `Archived ${v}`, 'label')) } as FixtureItem] : []),
+    ]).flat(),
+  ],
+};
+
+// A press on the items' scrollbar reaches the page as a pointerdown on the items themselves. In Chromium and WebKit it
+// also gives focus to the dialog (it has a tabindex of -1, and the bar is no focusable area of its own), which takes
+// focus off the destination; a drawer that stopped following only once focus left would pass this drag too. That the
+// press alone ends the following, focus or not, is held by navigation-drawer.test.ts, which dispatches the press.
+test('NVD-19, NVD-57: while the group of a collapsible modal drawer opened with it open still unfolds, a drag of the items’ scrollbar keeps them where the reader drags them: the press reaches the items themselves, and the focused destination is not brought back into view, then or once the group has settled', async ({ page, browserName }) => {
+  test.skip(browserName === 'firefox', 'headless Firefox draws no scroll bar and has no ::-webkit-scrollbar (see the head of this file)');
+  await page.setViewportSize({ width: 600, height: 480 });
+  // A bar that takes room, drawn through the items' part.
+  const bar = 'tanrei-navigation-drawer::part(content)::-webkit-scrollbar { width: 10px; background: Canvas; } tanrei-navigation-drawer::part(content)::-webkit-scrollbar-thumb { background: CanvasText; }';
+  await mountFixtures(page, spec, { icons: true, fixtures: [TALL], lead: `<style>${bar}</style>` });
+  const host = page.locator('[data-fixture="tall"] tanrei-navigation-drawer');
+  const items = host.locator('.items[part~="content"]');
+  const fold = host.locator('tanrei-navigation-drawer-group').locator('.items');
+  /** What has focus, as deep as it goes: a destination by its value, anything else by its tag. */
+  const focused = () =>
+    page.evaluate(() => {
+      let at: Element | null = document.activeElement;
+      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+      for (let node: Node | null = at; node; node = node.parentNode ?? (node as ShadowRoot).host ?? null) {
+        if ((node as Element).localName === 'tanrei-navigation-drawer-item') return (node as Element).getAttribute('value');
+      }
+      return at?.localName ?? null;
+    });
+  /** Where the destination `a1`'s row is against the items' space, as drawn. */
+  const a1 = () =>
+    host.evaluate((el) => {
+      const space = el.shadowRoot!.querySelector<HTMLElement>('.items[part~="content"]')!;
+      const row = [...el.querySelectorAll('tanrei-navigation-drawer-item')].find((item) => item.getAttribute('value') === 'a1')!.shadowRoot!.querySelector('.container')!.getBoundingClientRect();
+      const top = space.getBoundingClientRect().top + space.clientTop;
+      return { top: row.top, bottom: row.bottom, spaceBottom: top + space.clientHeight };
+    });
+  // The change of form, over which the group's items are revealed, is drawn long enough for the reader to scroll in it.
+  await restyle(host, { 'block-size': '100vh', '--tanrei-comp-navigation-drawer-motion-expand-duration': '3s' });
+  await host.evaluate(async (el) => {
+    const drawer = el as unknown as { open: boolean; updateComplete: Promise<unknown> };
+    drawer.open = true;
+    await drawer.updateComplete;
+  });
+  await expect.poll(focused, { message: 'NVD-19: focus on a1' }).toBe('a1');
+  const shown = await a1();
+  expect(shown.bottom, 'NVD-57: a1 wholly in view as focus is given').toBeLessThanOrEqual(shown.spaceBottom + 1);
+  // Every motion of the drawer is held where it is while the bar is dragged, so the bar stands still under the pointer
+  // (the dialog widens over the change of form, and the bar at its end edge with it); they play on once it is let go.
+  await host.evaluate(
+    (el, [every, holdNow]) => {
+      const motions = ((0, eval)(every) as (root: Element) => Animation[])(el);
+      (el as unknown as { resume: () => void }).resume = ((0, eval)(holdNow) as (held: Animation[]) => () => void)(motions);
+    },
+    [EVERY_ANIMATION, HOLD_NOW] as const,
+  );
+  const thumb = await items.evaluate((el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    const room = el.offsetWidth - el.clientWidth;
+    // The thumb's length and place along its track, the items' whole height (a styled bar draws no buttons).
+    const length = (el.clientHeight * el.clientHeight) / el.scrollHeight;
+    const start = r.top + el.clientTop + (el.scrollTop / (el.scrollHeight - el.clientHeight)) * (el.clientHeight - length);
+    const x = r.left + el.clientLeft + el.clientWidth + room / 2;
+    const y = start + length / 2;
+    return { room, x, y, hit: (el.getRootNode() as ShadowRoot).elementFromPoint(x, y) === el };
+  });
+  expect(thumb.room, 'the styled bar takes its width').toBe(10);
+  expect(thumb.hit, 'the bar is the items’ own').toBe(true);
+  // What the press gives the page: the drawer hears it as a pointerdown whose target is the items themselves.
+  await items.evaluate((el: HTMLElement & { pressedOn?: string[] }) => {
+    el.pressedOn = [];
+    el.addEventListener('pointerdown', (event) => el.pressedOn!.push(event.composedPath()[0] === el ? 'items' : String((event.composedPath()[0] as Element).localName)), { once: true });
+  });
+  // The thumb dragged up past the start of its track takes the items back to their start, and a1 out of view below.
+  await page.mouse.move(thumb.x, thumb.y);
+  await page.mouse.down();
+  await page.mouse.move(thumb.x, thumb.y - 240, { steps: 6 });
+  await page.mouse.up();
+  expect(await items.evaluate((el: HTMLElement & { pressedOn?: string[] }) => el.pressedOn), 'the press on the bar is a pointerdown on the items themselves').toEqual(['items']);
+  // WebKit on macOS scrolls an overflow off the main thread: the page learns where the drag left it a frame or more later.
+  await expect.poll(() => items.evaluate((el: HTMLElement) => el.scrollTop), { message: 'the drag scrolled the items to their start' }).toBe(0);
+  const left = await atRest(items);
+  await host.evaluate((el) => (el as unknown as { resume: () => void }).resume());
+  expect(await motionCount(fold), 'the group still unfolds after the reader’s drag').toBeGreaterThan(0);
+  expect((await atRest(items)).top, 'the items stay where the reader dragged them').toBe(left.top);
+  const after = await a1();
+  expect(after.top, 'a1 out of view below').toBeGreaterThanOrEqual(after.spaceBottom - 1);
+  await motionEnded(page);
+  expect((await atRest(items)).top, 'the items stay where the reader dragged them once the group has settled').toBe(left.top);
+});
