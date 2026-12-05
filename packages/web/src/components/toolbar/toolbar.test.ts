@@ -1557,6 +1557,48 @@ test.describe('inline, groups, separators and the overflow menu', () => {
     }
   });
 
+  test('TBR-24, TBR-10, MNU-1: the overflow menu opened while focus is elsewhere — a press where the engine gives a button no focus — gives focus back to the overflow button as it closes, by Escape or by a row chosen, and that button is then the one Tab stop', async ({ page }) => {
+    await mountFixtures(page, spec, {
+      icons: true,
+      fixtures: [{ id: 'kept', props: { label: 'Clipboard', overflowLabel: 'More actions' }, content: [B('Cut', 'content_cut', 'toolbar-overflow="never"'), B('Copy', 'content_copy'), B('Paste', 'content_paste'), B('Delete', 'delete')].join('') }],
+    });
+    // Cut is never hidden; some of the others are, behind the overflow button.
+    await page.addStyleTag({ content: `.stage[data-fixture='kept'] { inline-size: 120px; }` });
+    await page.evaluate(() => document.body.prepend(Object.assign(document.createElement('button'), { id: 'before', textContent: 'Before' })));
+    const id = 'kept';
+    const button = overflowButton(page, id);
+    const menu = overflowMenu(page, id);
+    const cut = bar(page, id).locator('tanrei-button[label="Cut"]');
+    await expect(button).toBeVisible();
+    await expect.poll(() => bar(page, id).evaluate((el) => [...el.querySelectorAll('tanrei-button')].filter((item) => item.getBoundingClientRect().width === 0).length)).toBeGreaterThan(0);
+    await expect(cut).toBeVisible();
+    /** The toolbar's elements at tabindex 0: its Tab stops. */
+    const stops = () =>
+      bar(page, id).evaluate((el) => [...el.querySelectorAll('tanrei-button'), el.shadowRoot!.querySelector('.overflow')!].filter((item) => item.getAttribute('tabindex') === '0').map((item) => item.getAttribute('label')));
+    for (const close of ['Escape', 'a row chosen'] as const) {
+      // Cut is the stop, and focus is outside the toolbar, as a press on the overflow button leaves it in WebKit.
+      await page.locator('#before').focus();
+      await tab(page);
+      await page.keyboard.press('Home');
+      await expect(cut, close).toBeFocused();
+      await page.locator('#before').focus();
+      expect(await stops(), close).toEqual(['Cut']);
+      // A click that moves no focus, as WebKit's press does not.
+      await button.evaluate((el) => (el as HTMLElement).click());
+      await expect(menu, close).toHaveAttribute('open', '');
+      await expect(menu.locator('tanrei-menu-item').first(), close).toBeFocused();
+      await page.keyboard.press(close === 'Escape' ? 'Escape' : 'Enter');
+      await expect(menu, close).not.toHaveAttribute('open');
+      await expect(button, close).toBeFocused();
+      // The button focus came back to is the one stop: Shift+Tab leaves the toolbar, Tab comes back to it.
+      await expect.poll(stops, close).toEqual(['More actions']);
+      await tab(page, { back: true });
+      await expect(page.locator('#before'), close).toBeFocused();
+      await tab(page);
+      await expect(button, close).toBeFocused();
+    }
+  });
+
   test('TBR-20, TBR-9, BTN-40: a destructive action draws its own destructive in the bar, and hidden is a destructive row of the overflow menu; a toggle (BTN-41) and a link (BTN-43) given destructive are not', async ({ page }) => {
     await mountFixtures(page, spec, {
       icons: true,

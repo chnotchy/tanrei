@@ -343,7 +343,10 @@ test.describe('selection and keyboard', () => {
   test('TAB-12: one Tab stop, the selected tab; Right and Left wrap over enabled tabs, Home and End, each selecting; mirrored in RTL; Tab goes into the panel', async ({ page }) => {
     const items = [t('a', 'A'), t('b', 'B', { disabled: true }), t('c', 'C'), t('d', 'D')];
     await mountFixtures(page, spec, { fixtures: [fixture('r', items, { value: 'c' }, panels(['a', 'c', 'd'], ['d']))] });
-    await page.evaluate(() => document.body.prepend(Object.assign(document.createElement('button'), { id: 'before', textContent: 'Before' })));
+    await page.evaluate(async () => {
+      document.body.prepend(Object.assign(document.createElement('button'), { id: 'before', textContent: 'Before' }));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
     await wire(page);
     await expect(tabAt(page, 'r', 2)).toHaveAttribute('tabindex', '0');
     for (const n of [0, 3]) await expect(tabAt(page, 'r', n)).toHaveAttribute('tabindex', '-1');
@@ -369,6 +372,33 @@ test.describe('selection and keyboard', () => {
     expect(await focused(page)).toBe('a');
     await page.keyboard.press('ArrowRight');
     expect(await focused(page)).toBe('d');
+  });
+
+  test('TAB-12, TAB-2: a strip that scrolls is no Tab stop of its own — Tab from before the row lands on the selected tab and Shift+Tab from it leaves the row — and a press on a disabled tab or on the track gives the strip no focus', async ({ page }) => {
+    const long = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel'].map((v, n) => t(v, `${v[0].toUpperCase()}${v.slice(1)} tab`, n === 1 ? { disabled: true } : {}));
+    await mountFixtures(page, spec, { fixtures: [fixture('r', long, { value: 'alpha' })] });
+    await page.addStyleTag({ content: `.stage[data-fixture='r'] { inline-size: 240px; }` });
+    await page.evaluate(async () => {
+      document.body.prepend(Object.assign(document.createElement('button'), { id: 'before', textContent: 'Before' }));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    const scroller = track(page, 'r');
+    await expect.poll(() => scroller.evaluate((el) => el.scrollWidth > el.clientWidth + 1)).toBe(true);
+    /** Whether focus is on the strip itself, inside the row's shadow root. */
+    const onStrip = () => row(page, 'r').evaluate((el) => !!el.shadowRoot?.activeElement?.classList.contains('scroller'));
+    await page.locator('#before').focus();
+    await tab(page);
+    expect(await focused(page)).toBe('alpha');
+    await tab(page, { back: true });
+    expect(await focused(page)).toBe('before');
+    // A press on the disabled tab, and on the track's padding past the last tab, take no focus to the strip.
+    await tab(page);
+    for (const at of ['disabled', 'padding'] as const) {
+      if (at === 'padding') await scroller.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+      const b = at === 'disabled' ? await bounds(tabAt(page, 'r', 1)) : await bounds(scroller);
+      await page.mouse.click(at === 'disabled' ? b.x + b.width / 2 : b.x + b.width - 1, b.y + b.height / 2);
+      expect(await onStrip(), at).toBe(false);
+    }
   });
 
   test('TAB-13: the tab list named by its label; tabs with their role, selection, position, count and name, drawn or not; the selected panel named by its tab and controlled by it, the others hidden; an empty panel is a Tab stop', async ({ page }) => {
