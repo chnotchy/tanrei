@@ -11,9 +11,11 @@ import { SystemError, collectVocabulary, mergeLayers, resolveNumericTokens, root
 import { DEFAULT_SYSTEM, heldComponents, layerChain, listSystems, outsideComponents } from '../src/bundle.js';
 import { emitCss } from '../src/emit/css.js';
 import { emitDart } from '../src/emit/dart.js';
+import { emitKotlin } from '../src/emit/kotlin.js';
+import { emitSwift } from '../src/emit/swift.js';
 import { emitTs } from '../src/emit/ts.js';
 import { buildIR } from '../src/ir.js';
-import { componentChoiceProblems, nativeChain } from '../src/layers.js';
+import { componentChoiceProblems, vocabularyChain } from '../src/layers.js';
 import { REPO_ROOT } from '../src/model.js';
 import { readSystemChain, resolveChain, validateSystem } from '../src/resolve.js';
 import { heldDocuments, loadSystem, sourceFiles } from '../src/scheme.js';
@@ -65,15 +67,15 @@ test('a product on the default system includes the FAB menu from m3-like and dra
   for (const each of fabMenu(css)) for (const [, name] of each.matchAll(/var\((--[a-z0-9-]+)\)/g)) assert.ok(declared.has(name), `${each.trim()}: ${name} is declared`);
 });
 
-test('SwiftUI and Compose still value every component in every system, with the system’s own tokens where it lives outside it', () => {
+test('the vocabulary is written from the default system with every component that lives in a layer included', () => {
   const tanrei = layerChain(DEFAULT_SYSTEM, read);
   assert.deepEqual(outsideComponents(tanrei, held()), { 'fab-menu': 'm3-like' });
-  assert.deepEqual(nativeChain(tanrei, held()).at(-1).components.include, [{ name: 'fab-menu', from: 'm3-like' }]);
+  assert.deepEqual(vocabularyChain(tanrei, held()).at(-1).components.include, [{ name: 'fab-menu', from: 'm3-like' }]);
   const m3 = layerChain('m3-like', read);
-  assert.equal(nativeChain(m3, held()), m3, 'nothing to add where the component lives');
+  assert.equal(vocabularyChain(m3, held()), m3, 'nothing to add where the component lives');
 });
 
-// React Native and Flutter type every system with one vocabulary in which a component that lives in a layer is an
+// Every native platform types every system with one vocabulary in which a component that lives in a layer is an
 // optional member: a system that does not descend from the layer (and does not include the component) has no value
 // for it, as its stylesheet has no declaration of it.
 const generated = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
@@ -98,9 +100,31 @@ test('Flutter: the FAB menu’s values are only in the systems that descend from
   assert.match(system, /\n {8}fabMenu: fabMenu \?\? this\.fabMenu,/);
 });
 
+const SWIFT = 'packages/swiftui/Sources/Tanrei/Generated/';
+const KOTLIN = 'packages/compose/tanrei/src/main/kotlin/io/github/chnotchy/tanrei/tokens/';
+
+test('SwiftUI: the FAB menu’s values are only in the systems that descend from m3-like, and optional on the system type', () => {
+  for (const file of ['TanreiSystem+Tanrei.swift', 'TanreiSystem+Cupertino.swift']) assert.doesNotMatch(generated(`${SWIFT}${file}`), /FabMenuTokens|\bfabMenu:/, file);
+  assert.match(generated(`${SWIFT}TanreiSystem+M3Like.swift`), /\n {4}fabMenu: m3LikeFabMenuTokens,/);
+  const vocabulary = generated(`${SWIFT}TanreiTokens.swift`);
+  assert.match(vocabulary, /\n {2}public var fabMenu: TanreiFabMenuTokens\? \{/);
+  assert.match(vocabulary, /\n {4}fabMenu: TanreiFabMenuTokens\? = nil[,\n]/);
+  assert.match(vocabulary, /\n {2}public var chip: TanreiChipTokens \{/, 'a component of the root stays required');
+  assert.match(vocabulary, /public struct TanreiFabMenuTokens: /, 'its types stay in the vocabulary, for the systems that have it');
+});
+
+test('Compose: the FAB menu’s values are only in the systems that descend from m3-like, and nullable on the system type', () => {
+  for (const file of ['TanreiSystemTanrei.kt', 'TanreiSystemCupertino.kt']) assert.doesNotMatch(generated(`${KOTLIN}${file}`), /FabMenuTokens|\bfabMenu\b/, file);
+  assert.match(generated(`${KOTLIN}TanreiSystemM3Like.kt`), /\n {12}fabMenu = fabMenu\(typescale, elevation\),/);
+  const vocabulary = generated(`${KOTLIN}TanreiTokens.kt`);
+  assert.match(vocabulary, /\n {4}public val fabMenu: TanreiFabMenuTokens\? = null,/);
+  assert.match(vocabulary, /\n {4}public val chip: TanreiChipTokens,/, 'a component of the root stays required');
+  assert.match(vocabulary, /\n {8}fabMenu\?\.let \{ addAll\(it\.referencedRoles\(\)\) \}/);
+});
+
 test('the emitters: a component that lives in a layer is optional in the vocabulary and has a value only where the system has it', async () => {
   const tanrei = await (await resolveChain(layerChain(DEFAULT_SYSTEM, read))).model();
-  const withIt = await (await resolveChain(nativeChain(layerChain(DEFAULT_SYSTEM, read), held()))).model();
+  const withIt = await (await resolveChain(vocabularyChain(layerChain(DEFAULT_SYSTEM, read), held()))).model();
   const ir = buildIR(tanrei);
   const vocabularyIr = buildIR(withIt);
   assert.equal(ir.componentTokens['fab-menu'], undefined, 'the default system does not have it');
@@ -117,6 +141,26 @@ test('the emitters: a component that lives in a layer is optional in the vocabul
   const included = buildIR(await (await resolveChain(readSystemChain({ layers: [product] }).chain)).model());
   assert.match(Object.values(emitTs(included, { external: true })).join('\n'), /\n {4}fabMenu: \{/);
   assert.match(Object.values(emitDart(included, { external: true })).join('\n'), /fabMenu: TanreiFabMenuTokens\(/);
+  assert.match(Object.values(emitSwift(included, { external: true })).join('\n'), /\n {4}fabMenu: acmeFabMenuTokens,/);
+  assert.match(Object.values(emitKotlin(included, { externalPackage: 'com.acme.tokens' })).join('\n'), /\n {12}fabMenu = fabMenu\(typescale, elevation\),/);
+});
+
+test('SwiftUI and Compose emitters: a component that lives in a layer is optional in the vocabulary and has a value only where the system has it', async () => {
+  const ir = buildIR(await (await resolveChain(layerChain(DEFAULT_SYSTEM, read))).model());
+  const vocabularyIr = buildIR(await (await resolveChain(vocabularyChain(layerChain(DEFAULT_SYSTEM, read), held()))).model());
+  const swift = emitSwift(ir, { vocabularyIr, layerComponents: held() });
+  assert.doesNotMatch(swift[`${SWIFT}TanreiSystem+Tanrei.swift`], /\bfabMenu:/);
+  assert.match(swift[`${SWIFT}TanreiTokens.swift`], /public var fabMenu: TanreiFabMenuTokens\? \{/);
+  assert.match(swift[`${SWIFT}TanreiTokens.swift`], /public var chip: TanreiChipTokens \{/);
+  const kotlin = emitKotlin(ir, { vocabularyIr, layerComponents: held() });
+  assert.doesNotMatch(kotlin[`${KOTLIN}TanreiSystemTanrei.kt`], /\bfabMenu\b/);
+  assert.match(kotlin[`${KOTLIN}TanreiTokens.kt`], /public val fabMenu: TanreiFabMenuTokens\? = null,/);
+  assert.match(kotlin[`${KOTLIN}TanreiTokens.kt`], /public val chip: TanreiChipTokens,/);
+  // The vocabulary must type every component the system has, and a system must have every component of the root.
+  for (const emit of [emitTs, emitDart, emitSwift, emitKotlin]) {
+    assert.throws(() => emit(vocabularyIr, { vocabularyIr: ir, layerComponents: held() }), /has components the vocabulary does not type: fab-menu/, emit.name);
+    assert.throws(() => emit(ir, { vocabularyIr }), /lacks fab-menu, which live in the root layer and are required/, emit.name);
+  }
 });
 
 test('a component that lives in a layer: what its declaration and an include must say', () => {

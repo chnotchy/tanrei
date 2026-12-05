@@ -3,7 +3,9 @@
 //   1. Vocabulary types — `TanreiSystem` and its parts. System-independent: every design system
 //      has the same shape. Each struct has exactly ONE public memberwise initializer with every
 //      label required, so a product's stale generated system file stops compiling when the
-//      vocabulary grows. (The one default is `extra: [:]`, below.)
+//      vocabulary grows. (The defaults are `extra: [:]`, below, and `nil` for the tokens of a component
+//      that lives in a layer, which are `Optional` on `TanreiSystem`: only the systems that have the
+//      component value them.)
 //   2. System values — `extension TanreiSystem { public static let <id> = … }`, one file per system.
 //
 // Everything a layer may EXTEND has one shape, the shape color roles have: named fields for the core
@@ -135,6 +137,9 @@ function struct(name, fields, doc, members = []) {
  * groups and one pointer per component, not every component's tokens: SwiftUI copies the theme through the environment,
  * and in a debug build whole copies of a vocabulary this size overflow a secondary thread's stack. The public surface is
  * a plain struct's: the same properties and the one memberwise initializer.
+ *
+ * A component marked `optional` (one that lives in a layer) is `Optional` and its label defaults to `nil`: only a system
+ * that has the component values it.
  */
 function systemStruct(fields, components, doc) {
   const stored = (f) => `_${f.name.replaceAll('`', '')}`;
@@ -143,6 +148,7 @@ function systemStruct(fields, components, doc) {
     'public struct TanreiSystem: Sendable, Equatable {',
     ...fields.flatMap((f) => [...docLines(f.doc, '  '), `  public var ${f.name}: ${f.type}`]),
     ...components.flatMap((f) => [
+      ...docLines(f.doc, '  '),
       `  public var ${f.name}: ${f.type} {`,
       `    get { ${stored(f)}.value }`,
       `    set { ${stored(f)}.value = newValue }`,
@@ -151,7 +157,7 @@ function systemStruct(fields, components, doc) {
     ...components.map((f) => `  private var ${stored(f)}: TanreiBox<${f.type}>`),
     '',
     '  public init(',
-    [...fields, ...components].map((f) => `    ${f.name}: ${f.type}`).join(',\n'),
+    [...fields, ...components].map((f) => `    ${f.name}: ${f.type}${f.optional ? ' = nil' : ''}`).join(',\n'),
     '  ) {',
     ...fields.map((f) => `    self.${f.name} = ${f.name}`),
     ...components.map((f) => `    self.${stored(f)} = TanreiBox(${f.name})`),
@@ -712,7 +718,12 @@ public struct TanreiShadowLayer: Sendable, Equatable {
 let externalModule = false;
 const header = (note) => [...GENERATED_HEADER.map((l) => `// ${l}`), ...note.map((l) => `// ${l}`), '// swiftlint:disable all', '', 'import SwiftUI', ...(externalModule ? [`import ${CONFIG.packages.swiftPackage}`] : []), ''];
 
-function emitVocabulary(ir) {
+/**
+ * @param {object} ir the IR the types are written from: one that has every component
+ * @param {Map<string, string>} layerComponents component → the layer it lives in, for each component that lives in one:
+ *   its property of `TanreiSystem` is `Optional`
+ */
+function emitVocabulary(ir, layerComponents) {
   const out = header(['Vocabulary types: the shape every design system has. System values live in TanreiSystem+<Id>.swift.']);
   out.push(SUPPORT.trimStart());
 
@@ -762,8 +773,12 @@ function emitVocabulary(ir) {
         { name: 'motion', type: 'TanreiMotionTokens' },
         { name: 'elevation', type: 'TanreiElevation' },
       ],
-      Object.keys(ir.componentTokens).map((name) => ({ name: memberName(name), type: `Tanrei${pascal([name])}Tokens` })),
-      'One design system: every token a component or primitive reads. `TanreiTheme` carries the instance;\nnothing in the package reads a token any other way.',
+      Object.keys(ir.componentTokens).map((name) => {
+        const layer = layerComponents.get(name);
+        const type = `Tanrei${pascal([name])}Tokens`;
+        return layer ? { name: memberName(name), type: `${type}?`, optional: true, doc: `Lives in the layer \`${layer}\`: \`nil\` in a system that neither descends from it nor includes it.` } : { name: memberName(name), type };
+      }),
+      'One design system: every token a component or primitive reads. `TanreiTheme` carries the instance;\nnothing in the package reads a token any other way. Every label is required — but the tokens of a component that\nlives in a layer, which only a system that has the component gives.',
     ),
   );
   return out.join('\n');
@@ -970,18 +985,28 @@ function emitSystem(ir) {
   return out.join('\n');
 }
 
-/** @returns {Record<string, string>} repo-relative path → file text */
 /**
- * @param {{ vocabulary?: boolean, external?: boolean }} [options] `vocabulary: false` = only the values of this
- *   system. `external` = the file lives in a product's module and imports the published library.
+ * @param {object} ir the system's own: its values have exactly the components the system has
+ * @param {{ vocabulary?: boolean, external?: boolean, vocabularyIr?: object, layerComponents?: Map<string, string> }} [options]
+ *   `vocabulary: false` = only the values of this system. `external` = the file lives in a product's module and
+ *   imports the published library. `vocabularyIr` is the IR the types are written from when the system does not have
+ *   every component (the default system with each component that lives in a layer included); `layerComponents` names
+ *   those components (component → its layer), whose properties of `TanreiSystem` are `Optional`.
+ * @returns {Record<string, string>} repo-relative path → file text
  */
-export function emitSwift(ir, { vocabulary = true, external = false } = {}) {
+export function emitSwift(ir, { vocabulary = true, external = false, vocabularyIr = ir, layerComponents = new Map() } = {}) {
   coreRoles = new Set(ir.coreRoles);
   externalModule = external;
   try {
     const files = { [`${DIR}/TanreiSystem+${pascal([ir.system])}.swift`]: emitSystem(ir) };
     typefaceNames = () => null;
-    if (vocabulary && !external) files[`${DIR}/TanreiTokens.swift`] = emitVocabulary(ir);
+    if (vocabulary && !external) {
+      const missing = Object.keys(ir.componentTokens).filter((name) => !vocabularyIr.componentTokens[name]);
+      if (missing.length) throw new Error(`swift emitter: system "${ir.system}" has components the vocabulary does not type: ${missing.join(', ')}`);
+      const absent = Object.keys(vocabularyIr.componentTokens).filter((name) => !ir.componentTokens[name] && !layerComponents.has(name));
+      if (absent.length) throw new Error(`swift emitter: system "${ir.system}" lacks ${absent.join(', ')}, which live in the root layer and are required`);
+      files[`${DIR}/TanreiTokens.swift`] = emitVocabulary(vocabularyIr, layerComponents);
+    }
     return files;
   } finally {
     externalModule = false;
