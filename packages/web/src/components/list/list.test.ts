@@ -952,11 +952,11 @@ test.describe('reordering', () => {
     expect(await moves(page)).toHaveLength(2);
   });
 
-  // A press and a carry follow the document's pointer moves through one listener kept from the list's connection, never
-  // one added as the press begins and taken off as it ends: Playwright's WebKit on Linux restyles and lays out the whole
-  // document after a `pointermove` listener that may cancel is added to the window or the document or taken off
-  // (test/window-listeners.ts).
-  test('LST-36, LST-39: from one drag to the next — a mouse pressed on an item, carried past the slop to the last place and released — no pointermove or pointerover listener is added to the window or the document or taken off, every move of the carrying pointer is still cancelled, and each drop still emits move', async ({ page }) => {
+  // A press and a carry follow the document's pointer moves and the window's release through listeners kept from the
+  // list's connection, never ones added as the press begins and taken off as it ends: Playwright's WebKit on Linux
+  // restyles and lays out the whole document after a `pointermove` listener that may cancel is added to the window or
+  // the document or taken off, and spends 6–12 ms on a `pointerup` or `pointercancel` one (test/window-listeners.ts).
+  test('LST-36, LST-39: from one drag to the next — a mouse pressed on an item, carried past the slop to the last place and released — no pointermove, pointerover, pointerup or pointercancel listener is added to the window or the document or taken off, every move of the carrying pointer is still cancelled, and each drop still emits move', async ({ page }) => {
     await product(page, 'reorderable');
     await list(page, 'reorderable').scrollIntoViewIfNeeded();
     // Whether each move heard while an item is carried was cancelled, as the window hears it last.
@@ -975,13 +975,74 @@ test.describe('reordering', () => {
     };
     await carry();
     await expect.poll(() => order(page, 'reorderable')).toEqual(['Noto Sans JP', 'Helvetica Neue', 'Inter']);
-    await countListeners(page, 'pointer(move|over)');
+    await countListeners(page, 'pointer(move|over|up|cancel)');
     await carry();
     await expect.poll(() => order(page, 'reorderable')).toEqual(['Helvetica Neue', 'Inter', 'Noto Sans JP']);
     expect([await moves(page), await listenersCounted(page)]).toEqual([[{ from: 0, to: 2 }, { from: 0, to: 2 }], []]);
     const carried = await page.evaluate(() => (window as unknown as { carried: boolean[] }).carried);
     expect(carried.length, 'moves heard while an item was carried').toBeGreaterThan(8);
     expect(carried.every(Boolean), `cancelled: ${carried.join(',')}`).toBe(true);
+  });
+
+  // A touch's moves go to the element it began on: a touch that lifts an item is refused its scrolling by the list's own
+  // `touchmove` listener, never one added to the document as the press begins and taken off as it ends, which has
+  // Playwright's WebKit on Linux restyle and lay out the whole document (about 70 ms each, test/window-listeners.ts).
+  // The touch is the page's own events, so every engine runs it: the pointer events of a touch (its pointer is captured
+  // by the list, so its moves and its release go to the list) and a `touchmove` at the element it began on.
+  test('LST-36: from one touch to the next — pressed on the handle and moved past the slop, or held on the item past the long press, carried to the last place and lifted — no touchmove, pointermove, pointerover, pointerup or pointercancel listener is added to the window or the document or taken off, the touch’s moves are cancelled while it carries and only then, and each drop still emits move', async ({ page }) => {
+    await product(page, 'reorderable');
+    await list(page, 'reorderable').scrollIntoViewIfNeeded();
+    /** One event of a touch: sent to the list, or to the element of the first item the touch began on. */
+    type Step = [to: 'list' | 'start', type: 'pointerdown' | 'pointermove' | 'pointerup' | 'touchmove', x: number, y: number];
+    /** Sends the steps in one task, as a touch would; says for each `touchmove` whether it was cancelled. */
+    const send = (start: 'handle' | 'content', steps: Step[]) =>
+      list(page, 'reorderable').evaluate(
+        (el, [start, steps]) => {
+          const begun = el.querySelector(':scope > tanrei-list-item:not([data-leaving])')!.shadowRoot!.querySelector(`.${start}`)!;
+          const cancelled: boolean[] = [];
+          for (const [to, type, x, y] of steps) {
+            const event = type === 'touchmove' ? new Event(type, { bubbles: true, composed: true, cancelable: true }) : new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, pointerType: 'touch', pointerId: 7, isPrimary: true, button: type === 'pointermove' ? -1 : 0, clientX: x, clientY: y });
+            (to === 'list' ? el : begun).dispatchEvent(event);
+            if (type === 'touchmove') cancelled.push(event.defaultPrevented);
+          }
+          return cancelled;
+        },
+        [start, steps] as const,
+      );
+    const carrying = () => list(page, 'reorderable').evaluate((el) => el.hasAttribute('data-pointer-carrying'));
+    const carry = async (from: 'handle' | 'held') => {
+      // The items rest where the last order put them (they slide there over the reorder motion, LST-39).
+      await motionEnded(list(page, 'reorderable'));
+      const [first, third] = [await bounds(item(page, 'reorderable', 0)), await bounds(item(page, 'reorderable', 2))];
+      const start = from === 'handle' ? 'handle' : 'content';
+      const box = await bounds(from === 'handle' ? handle(page, 'reorderable', 0) : item(page, 'reorderable', 0).locator('.content').first());
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      if (from === 'handle') await send(start, [['start', 'pointerdown', x, y], ['list', 'pointermove', x, y + 12]]);
+      else {
+        // The long press is the list's timer: the page clock holds it.
+        await holdClock(page);
+        expect(await send(start, [['start', 'pointerdown', x, y], ['start', 'touchmove', x, y]]), 'a touch held, before the long press: its scrolling is not refused').toEqual([false]);
+        await page.clock.runFor(600);
+        await releaseClock(page);
+      }
+      expect(await carrying()).toBe(true);
+      const along: Step[] = [['start', 'touchmove', x, y]];
+      for (let step = 1; step <= 6; step++) {
+        const at = y + ((third.y - first.y + 8) * step) / 6;
+        along.push(['list', 'pointermove', x, at], ['start', 'touchmove', x, at]);
+      }
+      expect(await send(start, along), 'the touch’s moves while it carries').toEqual(Array(7).fill(true));
+      expect(await send(start, [['list', 'pointerup', x, third.y + 8], ['start', 'touchmove', x, third.y + 8]]), 'after the drop: not refused').toEqual([false]);
+      expect(await carrying()).toBe(false);
+    };
+    await carry('handle');
+    await expect.poll(() => order(page, 'reorderable')).toEqual(['Noto Sans JP', 'Helvetica Neue', 'Inter']);
+    await countListeners(page, 'touchmove|pointer(move|over|up|cancel)');
+    await carry('held');
+    await expect.poll(() => order(page, 'reorderable')).toEqual(['Helvetica Neue', 'Inter', 'Noto Sans JP']);
+    await carry('handle');
+    await expect.poll(() => order(page, 'reorderable')).toEqual(NAMES);
+    expect([await moves(page), await listenersCounted(page)]).toEqual([[{ from: 0, to: 2 }, { from: 0, to: 2 }, { from: 0, to: 2 }], []]);
   });
 
   test('LST-36: a press on an interactive element of the content is that element’s; another mouse button lifts nothing; a disabled handle lifts nothing', async ({ page }) => {

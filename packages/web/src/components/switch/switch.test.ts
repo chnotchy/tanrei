@@ -1666,11 +1666,11 @@ test.describe('drag', () => {
     expect(await events(page)).toMatchObject({ click: 2, input: 3, change: 3 });
   });
 
-  // A drag follows the document's pointer moves through one listener kept from the switch's connection, never one added
-  // as the press begins and taken off as it ends: Playwright's WebKit on Linux restyles and lays out the whole document
-  // after a `pointermove` listener that may cancel is added to the window or the document or taken off
-  // (test/window-listeners.ts).
-  test('SWT-19, SWT-20: from one drag to the next — a real mouse pressed on the handle, carried to the other end and released — no pointermove or pointerover listener is added to the window or the document or taken off, and each drag still switches it', async ({ page }) => {
+  // A drag follows the document's pointer moves and the window's release through listeners kept from the switch's
+  // connection, never ones added as the press begins and taken off as it ends: Playwright's WebKit on Linux restyles and
+  // lays out the whole document after a `pointermove` listener that may cancel is added to the window or the document or
+  // taken off, and spends 6–12 ms on a `pointerup` or `pointercancel` one (test/window-listeners.ts).
+  test('SWT-19, SWT-20: from one drag to the next — a real mouse pressed on the handle, carried to the other end and released — no pointermove, pointerover, pointerup or pointercancel listener is added to the window or the document or taken off, and each drag still switches it', async ({ page }) => {
     const id = 'unselected';
     const target = host(page, id);
     await listen(target);
@@ -1686,7 +1686,7 @@ test.describe('drag', () => {
     };
     await dragFrom(off, on);
     expect(await isOn(target)).toBe(true);
-    await countListeners(page, 'pointer(move|over)');
+    await countListeners(page, 'pointer(move|over|up|cancel)');
     await dragFrom(on, off);
     expect([await isOn(target), await events(page), await listenersCounted(page)]).toEqual([false, { click: 0, input: 2, change: 2, carried: [true, false], checkedAtInput: [true, false] }, []]);
   });
