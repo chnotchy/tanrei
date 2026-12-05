@@ -17,6 +17,7 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { indexPointer, markdownPathOf } from '../../src/lib/page-markdown.mjs';
 import { translations } from '../../i18n/locales.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 register('../vite-shim.mjs', import.meta.url);
 const { strings } = await import('../../src/lib/i18n.ts');
@@ -24,7 +25,7 @@ const config = JSON.parse(fs.readFileSync(new URL('../../../../tanrei.config.jso
 
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
 const specsDir = fileURLToPath(new URL('../../../../specs/', import.meta.url));
-if (!fs.existsSync(path.join(dist, 'sitemap-index.xml'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt('sitemap-index.xml');
 const languages = translations.map(({ dir }) => dir);
 
 const files = fs.readdirSync(dist, { recursive: true, encoding: 'utf8' }).map((file) => file.split(path.sep).join('/'));

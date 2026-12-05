@@ -50,6 +50,7 @@ import { after, before, describe, test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the Web getting-started
 // page at 1440, took 9 s in CI.
@@ -57,7 +58,7 @@ const LIMIT = { timeout: 120_000 };
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 
 /** How late the text faces come. */
 const DELAY_MS = 3000;

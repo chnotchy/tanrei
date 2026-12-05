@@ -27,6 +27,7 @@ import { register } from 'node:module';
 import { sheetKept, until } from './kept-sheet.mjs';
 import { watchNetwork } from './network-quiet.mjs';
 import { launch, settle, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 register('../vite-shim.mjs', import.meta.url);
 const { APPEARANCE_KEY, CUSTOM_KEY, LOOK_SHEET_ID, LATE_ATTR, SHEET_KEY } = await import('../../src/lib/appearance.ts');
@@ -37,7 +38,7 @@ const LIMIT = { timeout: 120_000 };
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 
 /** The most the layout may shift while a page loads. */
 const BUDGET = 0.01;

@@ -9,12 +9,12 @@
 //
 // It reads `dist/` and serves it on a free port, as the host does (host.mjs).
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { engines, launch } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, focus on the trigger, took
 // 7 s in CI.
@@ -22,7 +22,7 @@ const LIMIT = { timeout: 120_000 };
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 
 const ENGINES = engines();
 const SEARCH = 'tanrei-search.docs-search';

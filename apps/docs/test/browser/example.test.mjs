@@ -22,6 +22,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { engines, launch, settle, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the frames under the
 // reader’s system, in WebKit, took 34 s in CI.
@@ -32,7 +33,7 @@ const { strings } = await import('../../src/lib/i18n.ts');
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 const config = JSON.parse(fs.readFileSync(path.join(docs, '../../tanrei.config.json'), 'utf8'));
 /** The select's spec: the fixtures its page's gallery draws, some of which name a direction. */
 const SELECT = JSON.parse(fs.readFileSync(path.join(docs, '../../specs/select.spec.json'), 'utf8'));

@@ -9,20 +9,20 @@
 // It reads `dist/` and serves it on a free port, as the host does (host.mjs). Chromium alone: it is the engine that
 // prerenders and has cross-document view transitions.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { launch } from './launch.mjs';
 import { speculationRules } from '../../src/lib/speculation-rules.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs).
 const LIMIT = { timeout: 120_000 };
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 
 const FROM = '/components/button/';
 const TO = '/components/checkbox/';

@@ -25,6 +25,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { headerRules, headersFor, serveDist } from './host.mjs';
 import { launch, settlePage } from './launch.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the Button page, took 91 s
 // in CI, and the Navigation drawer's 219 s on a loaded Mac beside two other files. It is above ANSWER (below), so a
@@ -34,7 +35,7 @@ const LIMIT = { timeout: 600_000 };
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
 const repo = path.join(docs, '../..');
-if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('apps/docs/dist holds no site: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt();
 
 // Every component page of the root language, the fixtures its spec lists, and the direction each of them names, by id.
 const pages = fs

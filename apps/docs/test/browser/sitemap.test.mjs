@@ -15,10 +15,11 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { pageSources } from '../../src/lib/lastmod.mjs';
 import { translations } from '../../i18n/locales.mjs';
+import { siteBuilt } from './site-built.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
-if (!fs.existsSync(path.join(dist, 'sitemap-index.xml'))) throw new Error('apps/docs/dist holds no sitemap: run `pnpm --filter @tanrei/docs build` first');
+siteBuilt('sitemap-index.xml');
 const where = { repoRoot, contentDir: 'apps/docs/src/content/docs', languages: translations.map(({ dir }) => dir) };
 
 /** The entries of a sitemap or of its index: each `<url>` or `<sitemap>`, its address and every `<lastmod>` it holds. */
