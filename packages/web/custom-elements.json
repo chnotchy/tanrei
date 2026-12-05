@@ -2458,6 +2458,24 @@
           "kind": "class",
           "description": "Performs a main action with one press, and offers related actions in a menu from a second, joined button beside it.\n\nContract: specs/button-with-menu.spec.json. Two native buttons in one row: the leading half (the optional icon and the\nlabel) performs the main action and fires `click`; the trailing half (the chevron) asks to open or close the menu and\nfires `toggle`. The menu is a Tanrei Menu in the shadow root, holding the `menu` slot's items, placed below the whole\nbutton with menu with the end edges aligned; focus returns to the trailing half when it closes. It never opens or closes\nitself: set `open` from `toggle`, and to false from `close`.\n\nWith `hover-open`, a mouse or a pen resting on the trailing half for `hover-delay` ms (unset: the\n`comp.button-with-menu.motion.hover-open-delay` token) asks to open it too, through the same `toggle`. A menu open from\nhover takes no focus, asks to close (`toggle` with false) once the pointer has been off the trailing half and the menu\nfor `motion.hover-close-delay`, and closes on Escape wherever focus is; a press or a key on the trailing half keeps it\nopen and moves focus in, as if that activation had opened it.\n\nThe halves are joined as `separation` names (SPB-30): under `divider` they touch, with square corners where they meet\nand a line on the seam, and neither half draws its outline or its elevation's ring along the seam; under `gap` they\nstand `container.inner-gap` apart with `container.inner-shape` corners. `auto` — the default — takes\n`comp.button-with-menu.container.separation`, which follows the design system's `sys.behavior.separation`. They are\nnever stacked. `trailing-width=\"narrow\"` draws a slim trailing half: the chevron and a small inset on each side, with\nno padding added at its round end — as wide as a narrow icon-only Button (SPB-32).\n\nEvery visual value comes from `--tanrei-comp-button-with-menu-*` tokens, one set per variant shared by both halves, each\nhalf drawn in its own state: how a state looks is the active design system's decision, not this component's. How a\npress is answered and how keyboard focus is drawn are the system's choices of kind (`--tanrei-sys-behavior-*`),\nand how far its corners ease is the system's amount (`--tanrei-sys-shape-corner-smoothing`); all\nare read from the cascade, so they follow `data-tanrei-system`.",
           "name": "TanreiButtonWithMenu",
+          "cssProperties": [
+            {
+              "description": "Inherited: how far the leading half's hit area may reach past its visible bounds at the start of the row (SPB-6). Set it, with `--tanrei-target-cap-end`, to half the gap on the product's own container of buttons laid out side by side, as for a button. Toward the other half each half sets its own reach, over what the product gave.",
+              "name": "--tanrei-target-cap-start"
+            },
+            {
+              "description": "Inherited: the same for the trailing half at the end of the row.",
+              "name": "--tanrei-target-cap-end"
+            },
+            {
+              "description": "Inherited: the same for both halves at the top, for buttons stacked in a column.",
+              "name": "--tanrei-target-cap-top"
+            },
+            {
+              "description": "Inherited: the same for both halves at the bottom.",
+              "name": "--tanrei-target-cap-bottom"
+            }
+          ],
           "cssParts": [
             {
               "description": "Both halves: each is a native button carrying its own state, shape and elevation.",
