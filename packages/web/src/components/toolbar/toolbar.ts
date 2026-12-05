@@ -24,6 +24,7 @@ import {
   syncSeparation,
 } from '../../primitives/index.js';
 import { WordsController } from '../../primitives/words.js';
+import { laidOut } from '../../primitives/laid-out.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { holdsProductName, nameHost, namedByProduct } from '../../primitives/delegated-aria.js';
 import '../button/button.js';
@@ -267,7 +268,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
 
   /** TBR-10: the next and previous enabled stop, wrapping, and the first and last (no typeahead is passed to it). */
   private readonly keys = new RovingKeys({ wrap: true });
-  /** TBR-10: the stop that had focus last — the Tab stop while it is here and enabled. */
+  /** TBR-10: the Tab stop: the stop that had focus last, or the one the stop moved to when that one left (`rove`). */
   private last: HTMLElement | null = null;
   /** The items whose `tabindex` the toolbar set, so that it can take it back when one leaves or is hidden. */
   private readonly roved = new Set<HTMLElement>();
@@ -867,7 +868,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     const overflow = this.overflowButton;
     const active = deepActive();
     const focusedHidden = [...this.folded].some((item) => !before.has(item) && active instanceof Node && (item === active || item.contains(active) || item.shadowRoot?.contains(active)));
-    const lastHidden = this.last && [...this.folded].some((item) => item === this.last || item.contains(this.last) || item.shadowRoot?.contains(this.last));
+    const lastHidden = !!this.last && this.hidesInMenu(this.last);
     if ((focusedHidden || lastHidden) && overflow) this.last = overflow;
     if (focusedHidden && overflow) {
       this.rove();
@@ -905,13 +906,26 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
   }
 
   /**
-   * TBR-10: one Tab stop — the stop focused last while it is here and enabled, else the first enabled one — at tabindex
-   * 0, every other enabled stop at -1, a disabled one untouched (it takes no focus, BTN-2). An item that left the toolbar,
-   * or is hidden, gets its tabindex back; a Button with menu that left is given both halves back (SPB-33).
+   * TBR-10: one Tab stop — the stop focused last while it is here and enabled, else the first enabled one, where it then
+   * stays — at tabindex 0, every other enabled stop at -1, a disabled one untouched (it takes no focus, BTN-2). An item
+   * that left the toolbar, or is hidden, gets its tabindex back; a Button with menu that left is given both halves back
+   * (SPB-33).
    */
   private rove() {
     const stops = this.stops();
-    const current = stops.find((stop) => stop.element === this.last && this.enabled(stop)) ?? stops.find((stop) => this.enabled(stop)) ?? null;
+    const overflow = stops.find((stop) => stop.element === this.overflowButton);
+    const lastHidden = !!this.last && this.hidesInMenu(this.last);
+    const current =
+      stops.find((stop) => stop.element === this.last && this.enabled(stop)) ??
+      // TBR-21: the stop hidden into the overflow menu is the overflow button's.
+      (lastHidden ? overflow : undefined) ??
+      stops.find((stop) => this.enabled(stop)) ??
+      null;
+    // TBR-10: the stop that moved off the item focused last — removed, disabled, hidden, or the overflow button gone
+    // because no item is hidden any more — stays where it moved, and the item does not take it back when it returns.
+    // Not while the toolbar is not laid out: it shows nothing hidden then (no length is offered, TBR-18), and the stop
+    // it had is the one it shows again. Nor while an item hidden waits for the overflow button to be drawn (TBR-21).
+    if (this.last && current && current.element !== this.last && !(lastHidden && !overflow) && this.container && laidOut(this.container)) this.last = current.element;
     const halves = new Map<Item, 0 | 1 | null>();
     const seen = new Set<HTMLElement>();
     for (const stop of stops) {
@@ -948,6 +962,11 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
       owner[ROVING_HALVES]?.setStop(undefined);
       this.halved.delete(owner);
     }
+  }
+
+  /** TBR-21: whether `element` is an item hidden into the overflow menu, or inside one (a half of a Button with menu). */
+  private hidesInMenu(element: HTMLElement) {
+    return [...this.folded].some((item) => item === element || item.contains(element) || !!item.shadowRoot?.contains(element));
   }
 
   /** The stop an event came from (an item, a half, the overflow button), or null — never from inside a Menu. */
