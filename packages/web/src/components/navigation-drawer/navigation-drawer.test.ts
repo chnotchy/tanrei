@@ -1795,6 +1795,35 @@ test.describe('the collapsed form', () => {
     });
   }
 
+  for (const how of ['wheel', 'PageUp'] as const) {
+    test(`NVD-19, NVD-57: while the group of a collapsible modal drawer opened with it open still unfolds, the reader scrolling the items (${how === 'wheel' ? 'a turn of the wheel' : 'a key that scrolls'}) keeps them where the reader took them: the focused destination is not brought back into view, then or once the group has settled`, async ({ page }) => {
+      await page.setViewportSize({ width: 600, height: 480 });
+      const items = drawer(page, 'tall').locator('.items[part~="content"]');
+      const fold = drawer(page, 'tall').locator('tanrei-navigation-drawer-group').locator('.items');
+      await mount(page, [tallColumn('a1', true)]);
+      // The change of form, over which the group's items are revealed, is drawn long enough for the reader to scroll in it.
+      await restyle(drawer(page, 'tall'), { 'block-size': '100vh', '--tanrei-comp-navigation-drawer-motion-expand-duration': '3s' });
+      await setProps(page, 'tall', { open: true });
+      await expect.poll(() => activeValue(page), { message: 'NVD-19: focus on a1' }).toBe('a1');
+      // Focus brings a1 wholly into view (NVD-57); the items are scrolled to bring it there.
+      const before = await tallLook(page, 'a1');
+      expect(before.row!.bottom, `${how}: a1 wholly in view as focus is given`).toBeLessThanOrEqual(before.space.bottom + 1);
+      // The reader scrolls back toward the start, which takes a1 out of view below. The wheel is turned over the items
+      // within the column's width, which the change of form starts from.
+      if (how === 'wheel') {
+        await page.mouse.move(40, 240);
+        await page.mouse.wheel(0, -300);
+      } else await page.keyboard.press(how);
+      const left = await atRest(items);
+      expect(await motionCount(fold), `${how}: the group still unfolds after the reader's scroll`).toBeGreaterThan(0);
+      const after = await tallLook(page, 'a1');
+      expect(after.row!.top, `${how}: the items stay where the reader left them, a1 out of view below`).toBeGreaterThanOrEqual(after.space.bottom - 1);
+      await motionEnded(page);
+      expect((await atRest(items)).top, `${how}: the items stay where the reader left them once the group has settled`).toBe(left.top);
+      expect(await activeValue(page), `${how}: focus stays on a1`).toBe('a1');
+    });
+  }
+
   test('NVD-40: closing, the drawer is never swapped for another look — 800 wide the dialog narrows to its column and its color, elevation, corners and edge move to the column’s with it, in every engine, the column then drawn as its last frame was, and the selected destination’s color moves with its width, focused or not (NVD-35); 390 wide the modal drawer slides all the way out before it leaves, its scrim gone from the first frame (MOT-8); 1280 wide the standard drawer keeps its look while it collapses — and the column’s last look is the docked column’s', async ({ page }) => {
     const docs = (open: boolean) => [rail('r', MAIL, { responsive: true, open, expanded: true })];
     // 1280: the docked drawer collapses to its column (NVD-35); its look is the standard drawer's throughout.
