@@ -4,6 +4,7 @@ import { GROUP_ITEM, type GroupItem } from './group-item.js';
 import { report } from './report.js';
 import { TARGET_CAPS } from './target.js';
 import { DEBUG } from './debug.js';
+import { readInPhase } from './read-phase.js';
 
 // The actions at the foot of a host that places them as a full-width Button group places its items (BGR-12…19): a
 // dialog's (DLG-10, DLG-20) and a side sheet's (SSH-11, SSH-17). The host assigns its children to its slots by hand
@@ -193,6 +194,100 @@ export class ActionPlacement {
     const changed = stacked !== this.stacked;
     this.stacked = stacked;
     return { stacked, row, natural, widest, changed };
+  }
+}
+
+/** The box of an action's label inside a Button: its `label` part, a name of the Button's styling API. */
+const LABEL_PART = '[part~="label"]';
+
+/**
+ * The resize watch a host lays its actions out from, as `ActionWatch` uses it (`ResizeWatch` is one): `watch` makes an
+ * element the host's and observes it, `unwatch` stops and forgets it, `watches` says whether it is the host's now;
+ * `hold` stops observing an element that stays the host's, and `resume` observes it again.
+ */
+export interface HeldWatch {
+  watch(element: Element): void;
+  unwatch(element: Element): void;
+  watches(element: Element): boolean;
+  hold(element: Element): void;
+  resume(element: Element): void;
+}
+
+/**
+ * What a host that lays its actions out in a resize observer's report watches of them beside its own parts (a popover's,
+ * a dialog's, a side sheet's, a date-time picker's), so that whether they are a row or a column is drawn in the frame
+ * that changes them.
+ *
+ * Each action's label box (a Button's `label` part, `watchLabels`): its own width follows its text and the face it is
+ * drawn in whatever the arrangement — an action that shares the row equally keeps its share while its label outgrows
+ * it, so nothing the host draws changes size for it. A face that arrives is drawn in the next layout (Firefox draws it
+ * a frame before its `loadingdone` and `document.fonts.ready`), and the report of the labels is what hears it there.
+ *
+ * And the host lays the actions out in that report, so that the frame of the change draws them (`hold`). A box that
+ * changes size in a report is reported again in that frame only if it lies deeper than every box reported before it;
+ * else the browser raises "ResizeObserver loop completed with undelivered notifications". In a report in which a label
+ * or an action is the shallowest box reported, turning the actions to a column changes the size of boxes above it. So
+ * the host first lets go of what that layout changes the size of, so that the frame leaves no report of theirs
+ * undelivered, and watches them again in the next frame's read phase (src/primitives/read-phase.ts), whose observer
+ * watches the root, and so reports each of them in that frame once, as it is — a layout that finds nothing to change
+ * (src/primitives/follow.ts lets go of what it sizes in the same way).
+ */
+export class ActionWatch {
+  /** Each action's label box, by action. */
+  private readonly labels = new Map<Element, Element>();
+  /** What `hold` let go of, watched again in the next frame. */
+  private readonly held = new Set<Element>();
+
+  constructor(private readonly sizes: HeldWatch) {}
+
+  /** The label boxes watched now. */
+  get labelBoxes(): IterableIterator<Element> {
+    return this.labels.values();
+  }
+
+  /**
+   * Watches each action's label box, and only the current one: a label part another render drew in its place (a Button
+   * turned into a link) is watched instead, and an action no longer the host's is let go of. An action that is not a
+   * Button, or one not drawn yet, has none; it is looked for again at the next call — the host's next layout.
+   */
+  watchLabels(actions: readonly Element[]) {
+    const now = new Set(actions);
+    for (const [action, label] of this.labels) {
+      if (now.has(action) && label.isConnected && action.shadowRoot?.querySelector(LABEL_PART) === label) continue;
+      this.labels.delete(action);
+      this.held.delete(label);
+      this.sizes.unwatch(label);
+    }
+    for (const action of now) {
+      if (this.labels.has(action)) continue;
+      const label = action.shadowRoot?.querySelector(LABEL_PART);
+      if (!label) continue;
+      this.labels.set(action, label);
+      this.sizes.watch(label);
+    }
+  }
+
+  /**
+   * Lets go of `elements` — what the layout about to be written changes the size of, of what the host watches — and
+   * watches them again in the next frame's read phase. Called before the layout's writes are laid out: in the write of
+   * a read the host asked for with `readTogether` in the report, before the report's microtasks end.
+   */
+  hold(elements: Iterable<Element>) {
+    for (const element of elements) {
+      if (!this.sizes.watches(element) || this.held.has(element)) continue;
+      this.held.add(element);
+      this.sizes.hold(element);
+    }
+    readInPhase(this, () => {
+      for (const element of this.held) if (this.sizes.watches(element)) this.sizes.resume(element);
+      this.held.clear();
+    });
+  }
+
+  /** The host stopped watching all it watched: nothing is held, and every label is looked for again. */
+  clear() {
+    this.labels.clear();
+    this.held.clear();
   }
 }
 

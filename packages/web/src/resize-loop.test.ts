@@ -7,8 +7,8 @@
 // changes size — a box of fixed size — because a page that observes its root element hides it
 // (src/primitives/read-phase.ts).
 //
-// Each subject here measures with an observer of its own or a shared one (the snackbar, the chat composer, the dialog
-// and the side sheet through src/primitives/resize-watch.ts, the popover, the date-time picker, the embedded text input
+// Each subject here measures with an observer of its own or a shared one (the snackbar, the chat composer, the dialog,
+// the side sheet and the date-time picker through src/primitives/resize-watch.ts, the popover, the embedded text input
 // and the size transition). Each is put in a box of fixed size and changed in every way that has its observer report:
 // the box's width (or the window's, for a surface in the top layer), the text it holds, the direction, a CSS zoom.
 // Each change is made in a frame callback of its own, before that frame's layout. The probe counts the loop errors —
