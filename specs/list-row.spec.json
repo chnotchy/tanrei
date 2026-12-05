@@ -213,7 +213,7 @@
     {
       "id": "LRW-19",
       "text": "WHEN the control height (dial.control.height) is N THE list row's default row SHALL be N tall: a row of one line SHALL be drawn at comp.list-row.container.height.one-line.medium at medium, which is sys.control.height.medium held at sys.target.minimum, and at comp.list-row.container.height.one-line.small at small, the small step; a row of two lines SHALL be the one-line row of its size and what its second line needs (comp.list-row.container.height.two-line.medium, comp.list-row.container.height.two-line.small), and a row of three lines the one-line row and what two more lines need (comp.list-row.container.height.three-line.medium, comp.list-row.container.height.three-line.small), five size units for each line, the line of the supporting text; the row's block padding SHALL give up half of what its one-line height loses below the control height's reference, so that every line still fits, and the pointer and touch targets SHALL still hold an item that holds the row up where they are taller.",
-      "verify": "With the control height at 32, 36 and 40 and the minimum target no higher, the fixture one-line is 32, 36 and 40 tall, two-line 52, 56 and 60 and three-line 72, 76 and 80 under a fine pointer, every line of its text whole inside the row."
+      "verify": "With the control height at 32, 36 and 40 and the minimum target no higher, the fixture one-line is 32, 36 and 40 tall, two-line 52, 56 and 60 and three-line 72, 76 and 80 under a fine pointer, every line of its text whole inside the row. The fixtures drawn at a control height of 32: one-line-control-height-32 is 32 tall, and small-control-height-32, a small row of two lines, 52 (the small step of 24, held at the minimum target, and its second line)."
     }
   ],
   "accessibility": {
@@ -351,6 +351,23 @@
         "trailingText": "2.4 GB",
         "trailingIcon": "chevron_right"
       }
+    },
+    {
+      "id": "one-line-control-height-32",
+      "props": {
+        "headline": "Wi-Fi"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "small-control-height-32",
+      "props": {
+        "leadingIcon": "description",
+        "headline": "brief.pdf",
+        "supportingText": "820 KB",
+        "size": "small"
+      },
+      "controlHeight": 32
     }
   ],
   "platforms": {

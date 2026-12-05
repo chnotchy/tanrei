@@ -246,7 +246,7 @@
     {
       "id": "PGN-12",
       "text": "THE pagination SHALL lay its items out in one row at the start edge of its box, comp.pagination.gap apart, each item the container height of its size high (comp.pagination.container.height.medium for medium, and so on) and at least as wide, a page's number centred in it with comp.pagination.container.padding-inline on each side where the number is wider than the square, and each control's arrow centred in its square; it SHALL NOT wrap the row.",
-      "verify": "Under the default system: medium items 36 high and 36 wide for one digit, 4 apart; small items 28, the small step, their hit areas reaching the minimum target."
+      "verify": "Under the default system: medium items 36 high and 36 wide for one digit, 4 apart; small items 28, the small step, their hit areas reaching the minimum target. At a control height of 32 (default-control-height-32, small-control-height-32) medium items are 32 high and 32 wide for one digit and small items 24, the small step, and at least as wide, their hit areas reaching the 32 target (PGN-20)."
     },
     {
       "id": "PGN-13",
@@ -537,6 +537,31 @@
         "countText": "الصفحة {page} من {count}"
       },
       "direction": "rtl"
+    },
+    {
+      "id": "default-control-height-32",
+      "props": {
+        "label": "Pages",
+        "page": 1,
+        "count": 10,
+        "previousLabel": "Previous page",
+        "nextLabel": "Next page",
+        "pageLabel": "Page {page}"
+      },
+      "controlHeight": 32
+    },
+    {
+      "id": "small-control-height-32",
+      "props": {
+        "label": "Table pages",
+        "page": 4,
+        "count": 8,
+        "size": "small",
+        "previousLabel": "Previous page",
+        "nextLabel": "Next page",
+        "pageLabel": "Page {page}"
+      },
+      "controlHeight": 32
     }
   ],
   "platforms": {
