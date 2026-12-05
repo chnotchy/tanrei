@@ -4,7 +4,9 @@
 //   TanreiTokens.kt          the VOCABULARY — system-independent types (`TanreiSystem` and its parts,
 //                            `TanreiPaint`, `TanreiColorRole`, per-component token classes). Every
 //                            constructor parameter for a CORE token is required, so a product's stale
-//                            generated system stops compiling when the vocabulary grows.
+//                            generated system stops compiling when the vocabulary grows — but the tokens
+//                            of a component that lives in a layer, which are nullable on `TanreiSystem`
+//                            (default `null`): only the systems that have the component value them.
 //   TanreiSystem<Id>.kt      the VALUES of one system, as `TanreiSystem.Companion.<Id>`. Other systems
 //                            (presets, a product's own) are generated the same way into other files.
 //
@@ -784,7 +786,14 @@ function seriesClass(s, ir) {
   ];
 }
 
-function emitVocabulary(ir, structures, states) {
+/**
+ * @param ir the IR the types are written from: one that has every component
+ * @param structures its components' structures
+ * @param states every interaction state its components declare
+ * @param {Map<string, string>} layerComponents component → the layer it lives in, for each component that lives in one:
+ *   its property of `TanreiSystem` is nullable
+ */
+function emitVocabulary(ir, structures, states, layerComponents) {
   for (const needed of ['primary', 'on-primary', 'primary-container', 'on-primary-container']) {
     if (!ir.roles.includes(needed)) throw new Error(`kotlin: the fallback role "${needed}" is not in the vocabulary`);
   }
@@ -828,7 +837,8 @@ function emitVocabulary(ir, structures, states) {
   out.push(
     '/**',
     ' * One design system: every token a component or primitive reads. `TanreiTheme(system = …)` provides it.',
-    ' * Instances are generated (one file per system); construct with named arguments only.',
+    ' * Instances are generated (one file per system); construct with named arguments only. Every parameter is required',
+    ' * — but the tokens of a component that lives in a layer, which only a system that has the component gives.',
     ' */',
     '@Immutable',
     'public data class TanreiSystem(',
@@ -850,12 +860,19 @@ function emitVocabulary(ir, structures, states) {
     '    public val elevation: TanreiElevation,',
     '    /** Choices of kind: how a press is answered and how keyboard focus is drawn. How corners ease is an amount, `shape.cornerSmoothing`. */',
     '    public val behavior: TanreiBehavior,',
-    ...structures.map((s) => `    public val ${c(s.component)}: Tanrei${P(s.component)}Tokens,`),
+    ...structures.flatMap((s) => {
+      const layer = layerComponents.get(s.component);
+      if (!layer) return [`    public val ${c(s.component)}: Tanrei${P(s.component)}Tokens,`];
+      return [
+        `    /** Lives in the layer \`${layer}\`: \`null\` in a system that neither descends from it nor includes it. */`,
+        `    public val ${c(s.component)}: Tanrei${P(s.component)}Tokens? = null,`,
+      ];
+    }),
     ') {',
     '    /** Every role a component token or an elevation level of this system reads. */',
     '    public fun referencedRoles(): Set<TanreiColorRole> = buildSet {',
     `        (listOf(${keys(ir.elevation).map((k) => `elevation.${c(k)}`).join(', ')}) + elevation.extra.values).forEach { level -> level.forEach { add(it.role) } }`,
-    ...structures.map((s) => `        addAll(${c(s.component)}.referencedRoles())`),
+    ...structures.map((s) => (layerComponents.has(s.component) ? `        ${c(s.component)}?.let { addAll(it.referencedRoles()) }` : `        addAll(${c(s.component)}.referencedRoles())`)),
     '    }',
     '',
     '    /**',
@@ -1091,12 +1108,15 @@ function emitSystem(ir, structures) {
 }
 
 /**
- * @param ir the system to emit.
- * @param {{ vocabulary?: boolean, externalPackage?: string }} [options] `vocabulary: false` = only the values of
- *   this system. `externalPackage` = the file lives in a product's module, in that package, and imports the library.
+ * @param ir the system to emit, its own: its values have exactly the components the system has
+ * @param {{ vocabulary?: boolean, externalPackage?: string, vocabularyIr?: object, layerComponents?: Map<string, string> }} [options]
+ *   `vocabulary: false` = only the values of this system. `externalPackage` = the file lives in a product's module, in
+ *   that package, and imports the library. `vocabularyIr` is the IR the types are written from when the system does not
+ *   have every component (the default system with each component that lives in a layer included); `layerComponents`
+ *   names those components (component → its layer), whose properties of `TanreiSystem` are nullable.
  * @returns {Record<string, string>} repo-relative path → file text
  */
-export function emitKotlin(ir, { vocabulary = true, externalPackage: pkg = null } = {}) {
+export function emitKotlin(ir, { vocabulary = true, externalPackage: pkg = null, vocabularyIr = ir, layerComponents = new Map() } = {}) {
   const unsupported = Object.keys(ir.extensions.series).filter((g) => !EXTENSIBLE_SERIES.has(g));
   if (unsupported.length) throw new Error(`kotlin: a design system cannot add steps to sys.${unsupported.join(', sys.')} on this platform yet`);
   const structures = Object.entries(ir.componentTokens).map(([name, tokens]) => structure(name, tokens, ir.axes[name]));
@@ -1110,7 +1130,12 @@ export function emitKotlin(ir, { vocabulary = true, externalPackage: pkg = null 
   try {
     const values = { [`${KOTLIN_DIR}/TanreiSystem${P(ir.system)}.kt`]: emitSystem(ir, structures) };
     if (!vocabulary || pkg) return values;
-    return { [`${KOTLIN_DIR}/TanreiTokens.kt`]: emitVocabulary(ir, structures, allStates(ir)), ...values };
+    const missing = Object.keys(ir.componentTokens).filter((name) => !vocabularyIr.componentTokens[name]);
+    if (missing.length) throw new Error(`kotlin: system "${ir.system}" has components the vocabulary does not type: ${missing.join(', ')}`);
+    const absent = Object.keys(vocabularyIr.componentTokens).filter((name) => !ir.componentTokens[name] && !layerComponents.has(name));
+    if (absent.length) throw new Error(`kotlin: system "${ir.system}" lacks ${absent.join(', ')}, which live in the root layer and are required`);
+    const vocabularyStructures = vocabularyIr === ir ? structures : Object.entries(vocabularyIr.componentTokens).map(([name, tokens]) => structure(name, tokens, vocabularyIr.axes[name]));
+    return { [`${KOTLIN_DIR}/TanreiTokens.kt`]: emitVocabulary(vocabularyIr, vocabularyStructures, allStates(vocabularyIr), layerComponents), ...values };
   } finally {
     constantRoles = null;
     paintSchemes = [];
