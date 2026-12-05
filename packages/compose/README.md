@@ -976,100 +976,6 @@ TanreiChip(                                                                     
   `sys.state.disabled-content-opacity` when the chip is disabled. The baselines and the gallery draw a neutral grey
   square (#9E9E9E) for the fixture's `avatar`, and a stand-in calendar for `event`.
 
-## Floating action button
-
-`TanreiFloatingActionButton` (`specs/fab.spec.json`, FAB-1…14) performs the single most important action of a screen
-with one icon on a raised container, from `TanreiTheme.tokens.fab`. It is `TanreiButton`'s chain (press and
-press-hold, pressed feedback and ripple, keyboard focus ring, minimum target, elevation, container, corner smoothing,
-unknown-value reports) with `TanreiIconButton`'s icon slot.
-
-```kotlin
-Box(Modifier.fillMaxSize()) {
-    content()
-    TanreiFloatingActionButton(
-        onClick = { compose() },
-        contentDescription = "Create",                     // required: the icon alone is not a name
-        modifier = Modifier.align(Alignment.BottomEnd).padding(TanreiTheme.tokens.space.space200),
-        variant = TanreiFabVariant.Tonal,                  // Filled (default) | Tonal | Surface — open
-        size = TanreiFabSize.Large,                        // Small | Medium (default) | Large: 40 / 48 / 64 in the default system
-    ) { TanreiText("add") }
-}
-```
-
-| Spec (`platforms.compose`) | Compose |
-|---|---|
-| `label` | `contentDescription: String` — required; an empty one still renders, and a debuggable app reports it once (FAB-14) |
-| `disabled` | `enabled` (inverse) — prefer hiding a FAB whose action is unavailable |
-| `click` | `onClick` |
-| `variant`, `size` | `TanreiFabVariant`, `TanreiFabSize` — keys of `tokens.fab.variants` / `.sizes`; a key the system lacks draws the default's tokens and is reported in debuggable apps (FAB-7) |
-| slot `icon` | `icon: @Composable () -> Unit`, the trailing lambda |
-
-- **Placement (FAB-13).** The FAB does not position itself, draw a scrim or move content: it lays out at its own size
-  where its parent puts it — `Modifier.align(Alignment.BottomEnd)` in a `Box` (the inline end follows the layout
-  direction), or a scaffold's `floatingActionButton` slot — clear of any navigation bar. Its place in the focus order
-  is its place in the tree.
-- **Semantics.** One `Role.Button` node named by `contentDescription`; the icon is decorative (its semantics are
-  cleared, so a ligature drawn as text is never announced). Disabled leaves the focus order and is announced disabled.
-- **States and elevation (FAB-3, FAB-6, FAB-12).** Container, icon, shadow and opacity come from
-  `tokens.fab.variants[variant][state]` and `tokens.fab.opacity(state)`, moving over `motionStateDuration` with
-  `motionStateEasing` (entering pressed snaps; at once where motion is reduced). The default system rests the FAB at
-  `level3`, raises it to `level4` under hover, keeps `level3` under focus and press, and drops the shadow when
-  disabled (a fill of on-surface at 12 %). The shadow is drawn outside the container and is never clipped — the group
-  opacity of a `dim` press dims it with the rest.
-- **Size, corner and icon (FAB-5, FAB-11).** The container is a square of `sizes[size].containerSize` with the corner of
-  its size, `sizes[size].containerShape` (8 / 12 / 16: a larger FAB keeps the same proportion of rounding; cupertino
-  draws a circle). The hit area grows to `sys.target.touch` on both axes when the square is smaller (the default
-  system's medium FAB is exactly the target). The icon slot is a box of `sizes[size].iconSize`, given the icon color of
-  the state, the unselected glyph (`LocalTanreiIconGlyph`) and a text style that draws one glyph of the icon font — as
-  the icon button's. The box is dp, not sp: at 200 % text size the FAB keeps its size. The large FAB's glyph is 24 in
-  the default system, whose `sys.icon` has no larger step. The baselines and the gallery draw a stand-in
-  plus for the fixtures' `add`.
-
-## Extended floating action button
-
-`TanreiExtendedFloatingActionButton` (`specs/extended-fab.spec.json`, EFB-1…19) is the FAB with its name written out —
-a label and an optional leading icon — from `TanreiTheme.tokens.extendedFab`, with its own tokens (a layer can style it
-apart from the FAB) and Button's geometry. It collapses to a square that holds only its icon.
-
-```kotlin
-val listState = rememberLazyListState()
-TanreiExtendedFloatingActionButton(
-    text = "Compose",                                  // the label AND the accessible name, drawn or collapsed away
-    onClick = { compose() },
-    modifier = Modifier.align(Alignment.BottomEnd),
-    expanded = listState.firstVisibleItemIndex == 0,   // the screen decides when it collapses
-    icon = { TanreiText("edit") },                     // required to collapse
-)
-```
-
-| Spec (`platforms.compose`) | Compose |
-|---|---|
-| `label` | `text: String` — the drawn label and the node's `contentDescription`; an empty one still renders, and a debuggable app reports it once (EFB-19) |
-| `expanded` | `expanded: Boolean = true` |
-| `disabled` | `enabled` (inverse) |
-| `click` | `onClick` |
-| `variant`, `size` | `TanreiExtendedFabVariant` (`Filled` default, `Tonal`, `Surface`), `TanreiExtendedFabSize` (`Small`, `Medium` default, `Large`) — open keys of `tokens.extendedFab.variants` / `.sizes`; one the system lacks draws the default's tokens and is reported in debuggable apps (EFB-7) |
-| slot `icon` | `icon: (@Composable () -> Unit)?` |
-
-- **Semantics.** One `Role.Button` node whose `contentDescription` is `text` — expanded or collapsed, the name and the
-  role never change (EFB-13); the drawn label and the icon are not announced again. Disabled leaves the focus order.
-- **Layout (EFB-11, EFB-12, EFB-18).** `[padding-inline-start(-with-icon)][icon][gap][label][padding-inline-end]`, at
-  least `containerHeight` high and padded by at least `containerPaddingBlock`, exactly as wide as that content. The label
-  is set in the size's `labelTypescale` (`heading5` at large in the default system) and the state's `labelColor`, and
-  the icon — a box of `iconSize`, the unselected glyph — takes the same color. The label never truncates: given less
-  width it wraps and the container grows; at 200 % text size it grows too. Paddings are logical, so right-to-left
-  mirrors the row.
-- **Collapsing (EFB-13, EFB-14, EFB-15).** `expanded = false` collapses it to a square of `containerHeight` with the
-  icon centered, over `motionResizeDuration` with `motionResizeEasing` (the standard spatial spring, 500 ms in the
-  default system), the label fading out as it narrows; at once where motion is reduced. The content is clipped to the
-  container while it moves. It changes only its own width: which edge stays put is the parent's alignment
-  (`Alignment.BottomEnd` keeps the inline end). Without an icon it cannot collapse: it stays expanded and a debuggable
-  app reports it.
-- **States, elevation, placement (EFB-3, EFB-6, EFB-16, EFB-17).** As the FAB's: every part from
-  `variants[variant][state]` and `opacity(state)`, over the state motion; `level3` at rest and `level4` under hover in
-  the default system, no shadow when disabled; the shadow outside the container and never clipped. It does not position
-  itself. The baselines and the gallery draw a stand-in pencil for the fixtures' `edit`.
-
 ## List
 
 `TanreiList` and `TanreiListItem` (`specs/list.spec.json`, LST-1…26) show a column of related items that people read,
@@ -1910,8 +1816,8 @@ Also `interactionSource` (the leading half) and `menuInteractionSource` (the tra
 ## FAB menu
 
 `TanreiFabMenu` (`specs/fab-menu.spec.json`, FBM-1…23) is a floating action button that opens a short column of related
-actions above it, from `TanreiTheme.tokens.fabMenu` (its own tokens, whose values copy the FAB's). Each
-action is the spec's item kind `item`, a `TanreiFabMenuItem` called in the content lambda. Place it as a FAB — through
+actions above it, from `TanreiTheme.tokens.fabMenu` (its own tokens; its toggle is drawn as a collapsed main action button). Each
+action is the spec's item kind `item`, a `TanreiFabMenuItem` called in the content lambda. Place it as a main action button — through
 `Scaffold`'s `floatingActionButton` slot or at the inline-end bottom corner of your layout: it positions nothing itself.
 Material 3's `FloatingActionButtonMenu` is not used.
 
@@ -1943,7 +1849,7 @@ TanreiFabMenu(
 
 Also `interactionSource` (the toggle).
 
-- **The toggle (FBM-1, FBM-2, FBM-6, FBM-8 – FBM-11, FBM-21).** The FAB's chain with the FAB menu's tokens: a square of
+- **The toggle (FBM-1, FBM-2, FBM-6, FBM-8 – FBM-11, FBM-21).** `TanreiButton`'s chain with the FAB menu's tokens: a square of
   the size's `containerSize` with its `containerShape` corners, the slot's glyph at `iconSize` (the unselected glyph),
   its hover lift and elevation from its look and state. Activating it calls `onExpandedChange(!expanded)`; Down or Up
   Arrow on the closed toggle calls it with true (Up then moves focus to the last item). While open it takes the
@@ -2814,8 +2720,6 @@ and what this README documents; everything else is `internal`.
 | `components` | `TanreiNavigationBar`: `modifier`, `labelVisibility`, `contentDescription`, `windowInsets`, `content`; `RowScope.TanreiNavigationBarItem`: `selected`, `onClick`, `icon`, `label`, `modifier`, `enabled`, `badge`, `interactionSource`; `TanreiNavigationLabelVisibility` (`Always`, `Selected`, `Never`), `TanreiNavigationBadge` (`count`, `contentDescription`), `TanreiNavigationBarDefaults` (`windowInsets`) |
 | `components` | `TanreiNavigationRail`: `modifier`, `header`, `labelVisibility`, `contentDescription`, `windowInsets`, `content`; `ColumnScope.TanreiNavigationRailItem`: `selected`, `onClick`, `icon`, `label`, `modifier`, `enabled`, `badge`, `interactionSource`; `TanreiNavigationRailDefaults` (`windowInsets`) |
 | `components` | `TanreiNavigationDrawer`: `drawerContent`, `modifier`, `variant`, `drawerState`, `contentDescription`, `header`, `windowInsets`, `content`; `TanreiNavigationDrawerItem`: `selected`, `onClick`, `label`, `modifier`, `icon`, `badge`, `enabled`, `interactionSource`; `TanreiNavigationDrawerSection`: `modifier`, `heading`, `divider`, `content`; `TanreiDrawerState` (`currentValue`, `isOpen`, `isClosed`, `open()`, `close()`, `Saver`), `rememberTanreiDrawerState(initialValue, confirmValueChange)`, `TanreiDrawerValue` (`Closed`, `Open`), `TanreiNavigationDrawerDefaults` (`windowInsets`) |
-| `components` | `TanreiExtendedFloatingActionButton`: `text`, `onClick`, `modifier`, `variant`, `size`, `expanded`, `enabled`, `icon`, `interactionSource` |
-| `components` | `TanreiFloatingActionButton`: `onClick`, `contentDescription`, `modifier`, `variant`, `size`, `enabled`, `interactionSource`, `icon` |
 | `components` | `TanreiTextField` (`String` and `TextFieldValue` overloads): `value`, `onValueChange`, `label`, `modifier`, `variant`, `size`, `type`, `labelHidden`, `placeholder`, `supportingText`, `errorText`, `isError`, `enabled`, `readOnly`, `required`, `singleLine`, `minLines`, `maxLines`, `maxLength`, `counter`, `prefix`, `suffix`, `contentType`, `onCommit`, `keyboardActions`, `leadingIcon`, `trailingIcon`, `interactionSource`; `TanreiTextFieldType` (`Text`, `Email`, `Password`, `Number`, `Search`, `Tel`, `Url`) |
 | `primitives` | `TanreiText`; `TanreiDiagnostics` (`reporter`, `LogWarning`, and `missingStep`, which generated accessors call) |
 | `theme` | `TanreiTheme` (composable and accessor object: `tokens`, `colors`), `TanreiThemeMode`, `TanreiContrast`, `systemTanreiContrast`, `TanreiColorSchemes.select`, `LocalTanreiSystem`, `LocalTanreiColors`, `LocalTanreiContentColor`, `LocalTanreiTextStyle`, `LocalTanreiFontFamilies`, `TanreiFontFamilies` (`resolve`, `resolveIcon`), `LocalTanreiIconGlyph`, `TanreiFontStack.platformFontFamily` / `toFontFamily`, `TanreiTextStyle.toTextStyle` / `emphasized()`, `TanreiColorRole.color`, `TanreiPaint.color`, `TanreiCubicBezier.toEasing`, `tanreiTween`, `TanreiIconGlyph`, `TanreiIconStyle.glyph` / `variationSettings` |
@@ -2892,7 +2796,7 @@ TANREI_SNAPSHOT_REASON="<what changed and why>" ./gradlew :tanrei:recordRoborazz
 ```
 
 Shipped presets record one representative fixture per component next to the default's baselines, at
-`<component>/<system-id>/<fixture-id>.png` (Button: every variant at medium; icon button: `filled-selected` for m3-like, `standard-unselected` — an off toggle — for cupertino; divider: `horizontal-inset-both` for m3-like, `horizontal-inset-start` for cupertino; badge: `count-single` for m3-like, `count-double` for cupertino; progress indicator: `linear-determinate`; loading indicator: `medium` — every progress and loading baseline is recorded with reduced motion, at the start of a cycle; checkbox and radio button: `unselected` for m3-like, `selected` for cupertino; switch: `selected-icon` for m3-like, `selected` for cupertino; card: `elevated` for m3-like, `filled` for cupertino; text field: `filled-filled` for m3-like, `outlined-label-hidden` for cupertino; FAB: `filled-large` for m3-like, `filled-medium` for cupertino; extended FAB: `tonal-medium` for m3-like, `filled-medium` for cupertino — the stage of both leaves `space600` around them so the whole shadow is in the image; chip: `action-outlined` for m3-like, `filter-selected` for cupertino; list: `three-line-image` for m3-like, `single-selected` for cupertino; menu: `icons-shortcut` for m3-like, `group-titles` for cupertino — drawn in place, with `space600` around them for the shadow; app bar: `small-scrolled` for m3-like, `large` for cupertino; navigation bar: `badges` for m3-like, `four-destinations` for cupertino; navigation rail: `four-destinations` for m3-like, `long-label` for cupertino; navigation drawer: `standard`; segmented button: `icons` for m3-like, `single` for cupertino; button group: `connected` for m3-like, `connected-large` for cupertino; split button: `filled-open` for m3-like, `filled-icon` for cupertino; FAB menu: `tonal-open` for m3-like, `surface-open` for cupertino — drawn in place).
+`<component>/<system-id>/<fixture-id>.png` (Button: every variant at medium; icon button: `filled-selected` for m3-like, `standard-unselected` — an off toggle — for cupertino; divider: `horizontal-inset-both` for m3-like, `horizontal-inset-start` for cupertino; badge: `count-single` for m3-like, `count-double` for cupertino; progress indicator: `linear-determinate`; loading indicator: `medium` — every progress and loading baseline is recorded with reduced motion, at the start of a cycle; checkbox and radio button: `unselected` for m3-like, `selected` for cupertino; switch: `selected-icon` for m3-like, `selected` for cupertino; card: `elevated` for m3-like, `filled` for cupertino; text field: `filled-filled` for m3-like, `outlined-label-hidden` for cupertino; chip: `action-outlined` for m3-like, `filter-selected` for cupertino; list: `three-line-image` for m3-like, `single-selected` for cupertino; menu: `icons-shortcut` for m3-like, `group-titles` for cupertino — drawn in place, with `space600` around them for the shadow; app bar: `small-scrolled` for m3-like, `large` for cupertino; navigation bar: `badges` for m3-like, `four-destinations` for cupertino; navigation rail: `four-destinations` for m3-like, `long-label` for cupertino; navigation drawer: `standard`; segmented button: `icons` for m3-like, `single` for cupertino; button group: `connected` for m3-like, `connected-large` for cupertino; split button: `filled-open` for m3-like, `filled-icon` for cupertino; FAB menu: `tonal-open` for m3-like, `surface-open` for cupertino — drawn in place).
 
 A snapshot diff is a finding. Re-record only when the visual change is the intended result of a spec or
 token change, and say so in the changeset (root `AGENTS.md`).
