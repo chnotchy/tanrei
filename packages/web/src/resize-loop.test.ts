@@ -411,9 +411,10 @@ const SUBJECTS: Subject[] = [
   },
   {
     // At the window's height: the header drawn larger leaves the body less room than a line, and the whole surface
-    // scrolls as one (DTM-9, `whole`), and back — each a report of the body alone. The picker does not draw `whole` yet
-    // (it reads its line as 0: date-time-picker.ts says why); then this is the change that turns it in such a report.
-    name: 'date-time-picker, modal, at the window’s height, whose header grows until its body has no room (DTM-9)',
+    // scrolls as one (DTM-36, `whole`), and back. A token written on the root re-renders the picker (the system watch
+    // hears the root's style), so it turns `whole` in a turn of its own; the page's rule on the header's part changes
+    // the header's height alone, with nothing else to hear it, so it turns `whole` in a report of the body alone.
+    name: 'date-time-picker, modal, at the window’s height, whose header grows until its body has no room (DTM-36)',
     tag: 'tanrei-date-time-picker',
     props: { open: true, presentation: 'modal', mode: 'date-time', value: '2026-08-17T07:30', today: '2026-09-24', locale: 'en-US', label: 'Select date and time', dateLabel: 'Date', hourLabel: 'Hour', minuteLabel: 'Minute', periodLabel: 'Period', confirmLabel: 'OK', cancelLabel: 'Cancel', previousMonthLabel: 'Previous month', nextMonthLabel: 'Next month', yearViewLabel: 'Choose a year', todayLabel: 'Today', wheelsLabel: 'Wheels', dialLabel: 'Dial', entryModeLabel: 'Time input' },
     width: 400,
@@ -425,6 +426,11 @@ const SUBJECTS: Subject[] = [
       { root: { [HEADER_SIZE]: '96px', [HEADER_LINE]: '104px' } },
       { root: { [HEADER_SIZE]: '40px', [HEADER_LINE]: '48px' } },
       { root: { [HEADER_SIZE]: '', [HEADER_LINE]: '' } },
+      { sheet: 'tanrei-date-time-picker::part(header) { padding-block-end: 160px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-date-time-picker::part(header) { padding-block-end: 240px }' },
+      { sheet: 'tanrei-date-time-picker::part(header) { padding-block-end: 8px }' },
+      { sheet: '' },
     ],
   },
   {

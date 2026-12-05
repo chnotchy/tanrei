@@ -240,7 +240,6 @@ export const styles = css`
      inset by the padding. DTM-36: the header and the actions stay; the body scrolls between them; with no room left for
      them, everything scrolls together. */
   .body {
-    --_line: max(${t('wheel-row-height')}, var(--_target));
     display: flex;
     flex: 0 1 auto;
     flex-direction: column;
@@ -263,6 +262,12 @@ export const styles = css`
        them to the start instead, should they ever overflow while the layout is decided again. Where a browser lacks
        \`safe\`, the declaration before stands. */
     justify-content: safe center;
+  }
+  /* DTM-36: a line of the body (a wheel's row, never less than the target): the least room the body scrolls in before
+     everything scrolls together. Never drawn; its block-size is read as a length, so the token is never parsed. */
+  .line {
+    display: none;
+    block-size: max(${t('wheel-row-height')}, var(--_target));
   }
   .surface.whole {
     overflow-y: auto;
