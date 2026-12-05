@@ -3,6 +3,7 @@ import { delegatedAria, delegatesAria, namedByProduct } from '../../primitives/d
 import { classMap } from 'lit/directives/class-map.js';
 import {
   ActionPlacement,
+  ActionWatch,
   AppearController,
   AvailabilityController,
   BUTTON_SIZES,
@@ -220,6 +221,11 @@ export class TanreiSideSheet extends TanreiElement {
   private afterLayout: (() => void)[] = [];
   /** What is watched for it with every other sheet's and dialog's parts (src/primitives/resize-watch.ts): its parts and its actions. */
   private readonly resizes = new ResizeWatch(() => this.layout());
+  /**
+   * SSH-11: each action's label box, watched with the parts (a face that arrives for the labels changes no other box
+   * under `fill`), and the parts let go of while a layout in their report turns the actions (src/primitives/actions.ts).
+   */
+  private readonly actionWatch = new ActionWatch(this.resizes);
 
   private get modal(): boolean {
     return this.variant === 'modal';
@@ -276,6 +282,7 @@ export class TanreiSideSheet extends TanreiElement {
     window.visualViewport?.removeEventListener('resize', this.onViewport);
     window.visualViewport?.removeEventListener('scroll', this.onViewport);
     this.resizes.stop();
+    this.actionWatch.clear();
     this.drag = null;
     this.listenToDrag(false);
     if (this.shown) this.withdraw(false);
@@ -508,7 +515,11 @@ export class TanreiSideSheet extends TanreiElement {
     const measure = actions ? this.placement.readMeasure(actions, arrangement === 'start' ? 'packed' : 'fill') : null;
     const parts = this.readParts();
     return () => {
+      if (actions) this.actionWatch.watchLabels(this.placement.actions);
       const changed = !!actions && !!measure && this.placement.endMeasure(actions, measure).changed;
+      // Turned, the actions, their box and the content change size: in a report of a label or an action alone, they are
+      // let go of until the next frame, so that this frame draws them laid out.
+      if (changed) this.actionWatch.hold(this.resizes.elements());
       if (!changed) {
         this.writeParts(parts);
         this.laidOut()?.();

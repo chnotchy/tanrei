@@ -18,6 +18,7 @@ import { type DocumentOptions, type Fixture, type FixtureItem, type MountOptions
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectGlyphsHeldBack } from '../../../test/held-glyphs.js';
 import { contrastChecked } from '../../../test/contrast-checked.js';
+import { countDrawnFrames, drawnErrors, drawnSince, lateLabelFace } from '../../../test/label-faces.js';
 
 const spec = loadSpec('dialog');
 type P = Page;
@@ -1748,5 +1749,45 @@ test.describe('a glyph the icon set cannot draw yet', () => {
     await iconFaceArrives(page, family);
     await expect.poll(() => icon.getAttribute('data-drawn')).not.toBeNull();
     expect(await css(glyph, 'visibility')).toBe('visible');
+  });
+});
+
+/**
+ * DLG-10: a change that only the actions see — a face of their labels arriving — is laid out in the frame that draws the
+ * labels so: whether the actions are a row or a column is drawn with those labels, never a frame after them
+ * (test/label-faces.ts). The content holds the dialog at its greatest width, so that nothing but the actions changes
+ * size.
+ */
+test.describe('a change of the actions alone, laid out in the frame that draws it', () => {
+  test('DLG-10: a face that arrives for the actions’ labels is drawn with the actions turned to a column in the frame it changes the labels — the dialog as wide as before', async ({ page }) => {
+    const face = await lateLabelFace(page, 'dialog');
+    await page.setViewportSize(WIDE);
+    await mountFixtures(page, spec, { fixtures: [], reducedMotion: true, lead: face.lead });
+    await page.evaluate(countDrawnFrames, '#late-face');
+    await page.evaluate(
+      ({ content, actions }) => {
+        const element = document.createElement('tanrei-dialog');
+        element.id = 'late-face';
+        Object.assign(element, { open: true, headline: 'Empty the trash?' });
+        element.innerHTML = `<p>${content}</p>${actions}`;
+        document.body.append(element);
+      },
+      {
+        content: 'Every item in the trash will be deleted for good, and nobody in the family will be able to bring any of them back again.',
+        actions: '<tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Empty the trash for good</tanrei-button>',
+      },
+    );
+    const family = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tanrei-sys-typescale-label-font-family').trim());
+    await rootTokens(page, { '--tanrei-comp-button-label-typescale-medium-font-family': `"${face.family}", ${family}` });
+    // Its file asked for (WebKit says the face is in error while it is drawn in the face after it, past the face's
+    // block period: its status says nothing of the load).
+    await face.askedFor;
+    const parts = { actions: '.actions', container: 'dialog' };
+    const before = await page.evaluate(drawnSince, parts);
+    expect(before, 'a row in the face after it').toMatchObject({ stacked: false });
+    face.release();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(drawnSince, parts), 'the labels in the face that arrived, the actions a column, drawn whole in one frame').toEqual({ stacked: true, width: before.width, frames: 1 });
+    expect(await drawnErrors(page)).toEqual([]);
   });
 });

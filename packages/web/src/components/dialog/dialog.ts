@@ -4,6 +4,7 @@ import { classMap } from 'lit/directives/class-map.js';
 import { hiddenHost } from '../../primitives/hidden.js';
 import {
   ActionPlacement,
+  ActionWatch,
   AppearController,
   AvailabilityController,
   BUTTON_VARIANTS,
@@ -232,6 +233,11 @@ export class TanreiDialog extends TanreiElement {
   private pressedScrim = false;
   /** What is watched for it with every other dialog's and sheet's parts (src/primitives/resize-watch.ts): its parts, its probes and its actions. */
   private readonly resizes = new ResizeWatch(() => this.layout());
+  /**
+   * DLG-10: each action's label box, watched with the parts (a face that arrives for the labels changes no other box
+   * under `fill`), and the parts let go of while a layout in their report turns the actions (src/primitives/actions.ts).
+   */
+  private readonly actionWatch = new ActionWatch(this.resizes);
   private readonly mutation$ = new MutationObserver(() => this.readSlots());
 
   private get dialog(): HTMLDialogElement | null {
@@ -267,6 +273,7 @@ export class TanreiDialog extends TanreiElement {
     super.disconnectedCallback();
     this.mutation$.disconnect();
     this.resizes.stop();
+    this.actionWatch.clear();
     this.compact.stop();
     if (this.shown) this.withdraw(false);
   }
@@ -619,7 +626,11 @@ export class TanreiDialog extends TanreiElement {
         if (dialog.style.getPropertyValue(name) !== value) dialog.style.setProperty(name, value);
       }
       if (box && measure) {
+        this.actionWatch.watchLabels(this.placement.actions);
         const { row, changed } = this.placement.endMeasure(box, measure);
+        // Turned, or the row's width changed, the actions, their box and the dialog change size: in a report of a label
+        // or an action alone, they are let go of until the next frame, so that this frame draws them laid out.
+        if (changed || dialog.style.getPropertyValue('--_row') !== `${row}px`) this.actionWatch.hold(this.resizes.elements());
         dialog.style.setProperty('--_row', `${row}px`);
         if (changed) this.assign();
       }
