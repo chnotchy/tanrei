@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
+import galleryBuilt from './test/gallery-built.mjs';
 import { harshConfig, harshProject } from './test/harsh.js';
+
+// The tests read the presets as the gallery package builds them (packages/web-gallery/dist/), some while their files
+// load: built here, in the runner's process, when missing or stale (test/gallery-built.mjs) — before any file loads, in
+// a listing (`--list`, which runs no global setup) as in a run. A worker loads this file too and leaves it be: the
+// runner built it before starting any.
+if (!process.env.TEST_WORKER_INDEX) galleryBuilt();
 
 /** Tests that compare against a recorded image are titled `snapshot: <fixture id>`. */
 const BASELINES = /snapshot: /;
