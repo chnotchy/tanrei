@@ -14,7 +14,7 @@ import 'elevation.dart';
 /// A component reads its per-state tokens (container, label and outline color, elevation, opacity,
 /// shape) and hands them to [TanreiControlVisuals.resolve]; it never computes how a state looks
 /// (spec BTN-3 / BTN-6). Every component whose tokens have that shape — a button, a chip, an icon
-/// button, a FAB — draws with the same class, [TanreiControlContainer] and
+/// button, a FAB menu's toggle — draws with the same class, [TanreiControlContainer] and
 /// [TanreiControlContent].
 @immutable
 class TanreiControlVisuals {

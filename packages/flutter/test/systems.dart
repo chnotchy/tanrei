@@ -175,36 +175,6 @@ Map<String, Set<TanreiColorRole>> referencedRoles(TanreiSystem system) {
       };
     }
   }
-  for (final TanreiFabVariant variant in system.fab.variants.keys) {
-    for (final TanreiInteractionState state in TanreiInteractionState.values) {
-      final TanreiFabVariantStateTokens tokens = system.fab.variants[variant].of(state);
-      roles['comp.fab.${variant.name}.${state.name}'] = <TanreiColorRole>{
-        for (final TanreiPaint paint in <TanreiPaint>[
-          tokens.containerColor,
-          tokens.iconColor,
-          tokens.stateLayerColor,
-        ])
-          ...rolesOfPaint(paint),
-        for (final TanreiShadowLayer layer in tokens.containerElevation) layer.role,
-      };
-    }
-  }
-  for (final TanreiExtendedFabVariant variant in system.extendedFab.variants.keys) {
-    for (final TanreiInteractionState state in TanreiInteractionState.values) {
-      final TanreiExtendedFabVariantStateTokens tokens = system.extendedFab.variants[variant].of(
-        state,
-      );
-      roles['comp.extended-fab.${variant.name}.${state.name}'] = <TanreiColorRole>{
-        for (final TanreiPaint paint in <TanreiPaint>[
-          tokens.containerColor,
-          tokens.labelColor,
-          tokens.stateLayerColor,
-        ])
-          ...rolesOfPaint(paint),
-        for (final TanreiShadowLayer layer in tokens.containerElevation) layer.role,
-      };
-    }
-  }
   for (final TanreiChipVariant variant in system.chip.variants.keys) {
     for (final TanreiInteractionState state in TanreiInteractionState.values) {
       final TanreiChipVariantStateTokens tokens = system.chip.variants[variant].of(state);

@@ -9,11 +9,10 @@ typedef TanreiMissingNameReporter = void Function(String component, Widget widge
 /// with an empty one (an icon button without `semanticLabel`, spec ICB-14; a progress or loading
 /// indicator without `semanticsLabel`; a badge's dot without `semanticLabel`, BDG-9; a checkbox,
 /// radio button or switch without `label`, CHK-16 / RAD-18 / SWT-16; an interactive card without
-/// `semanticLabel`, CRD-14; a text field without `labelText`, TXF-23; a FAB without
-/// `semanticLabel`, FAB-14; an extended FAB or a chip without `label`, EFB-19 / CHP-26; an input
-/// chip's remove action without `removeSemanticLabel`, reported as `chip remove action`; a
-/// selectable list without `semanticLabel`, LST-23; a list tile without `title`, reported as
-/// `list item`; a menu item whose label `Text` is empty, MNU-26, reported as `menu item`; a tab
+/// `semanticLabel`, CRD-14; a text field without `labelText`, TXF-23; a chip without `label`,
+/// CHP-26; an input chip's remove action without `removeSemanticLabel`, reported as
+/// `chip remove action`; a selectable list without `semanticLabel`, LST-23; a list tile without
+/// `title`, reported as `list item`; a menu item whose label `Text` is empty, MNU-26, reported as `menu item`; a tab
 /// without `label`, TAB-22, reported as `tab`; a navigation bar's, rail's or drawer's destination
 /// without `label`, NVB-20 / NVR-21 / NVD-24, reported as `navigation destination`; a modal
 /// navigation drawer without `semanticLabel`, NVD-24, reported as `navigation drawer`; a snackbar's close button without `closeIconLabel`,
