@@ -7,6 +7,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { type Fixture, iconFaceArrives, loadSpec, missingWords, mountFixtures, resolveToken, rootTokens, setWords, tab, withoutIconFont, isRobotoMonoGlyphWarning } from '../../../test/harness.js';
 import { motionEnded } from '../../../test/motions.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { countListeners, listenersCounted } from '../../../test/window-listeners.js';
 
 const spec = loadSpec('drop-zone');
 type P = Page;
@@ -308,6 +309,24 @@ test.describe('behavior', () => {
     await enter(page, 'a');
     await drag(page, 'a', 'dragleave', { files: [PDF], on: 'p' });
     expect(await condition(page, 'a')).toBeNull();
+  });
+
+  // The pointer moving is heard through the document's pointer moves, by one listener kept from the zone's connection,
+  // never one added as a drag comes in and taken off as it ends: Playwright's WebKit on Linux restyles and lays out the
+  // whole document after a `pointermove` listener that may cancel is added to the window or the document or taken off
+  // (test/window-listeners.ts).
+  test('DRZ-7: from one drag to the next — files dragged into the zone, then the pointer moving — no pointermove or pointerover listener is added to the window or the document or taken off, and the pointer moving still ends the condition', async ({ page }) => {
+    await mount(page, [fx('a', { multiple: true, dropText: 'Drop files' })]);
+    const dragged = async () => {
+      await enter(page, 'a');
+      expect(await condition(page, 'a')).toBe('receiving');
+      await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointermove', { bubbles: true })));
+      expect(await condition(page, 'a')).toBeNull();
+    };
+    await dragged();
+    await countListeners(page, 'pointer(move|over)');
+    await dragged();
+    expect(await listenersCounted(page)).toEqual([]);
   });
 
   test('DRZ-8: the innermost target takes the drag — a drop zone inside, a File picker’s drop area, a target of the product’s — and the zone takes it again outside that target; a disabled zone inside takes nothing', async ({ page }) => {

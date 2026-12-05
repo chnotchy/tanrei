@@ -2,7 +2,9 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 
 /**
  * The document's pointer moves, for an element that follows them for a while and not for long: a popover while the
- * pointer is its own or it is open by hover or focus (POP-48), a tooltip while its anchor is hovered (TIP-1).
+ * pointer is its own or it is open by hover or focus (POP-48), a tooltip while its anchor is hovered (TIP-1), a switch
+ * from a press on its control to the release (SWT-19), a list from a press on an item to the release (LST-36), a menu
+ * while a touch is held in its area (MNU-60), a drop zone while files are dragged within it (DRZ-7).
  *
  * Playwright's WebKit on Linux keeps in every element's style whether the document listens for pointer moves, and
  * how: a `pointermove` listener added to the document or taken off it has the next read of a style restyle and lay out
@@ -12,7 +14,8 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
  * in Chromium or in Firefox. A popover that added its listener as the pointer came onto it had a press on one of its
  * rows land in that restyle's repaint. So the moves are heard by ONE passive listener on the document, in the capture
  * phase, from the first follower's connection to the last one's disconnection — never from one hover to the next —
- * and handed to the followers that follow them now (`follow(true)`). A follower only reads the moves: none cancels one.
+ * and handed to the followers that follow them now (`follow(true)`). A follower only reads the moves: none cancels one
+ * (a list cancels the moves of the pointer that carries an item in a listener on itself, which captures that pointer).
  */
 const followers = new Set<(event: PointerEvent) => void>();
 let connected = 0;

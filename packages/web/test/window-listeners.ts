@@ -12,8 +12,9 @@ import type { Page } from '@playwright/test';
  * Playwright's WebKit on Linux, as CI runs it, does the same for a `pointermove` listener on the document, and far
  * more dearly: on the Button's documentation page, in the CI image on 2 CPUs, the read after one was added or taken off
  * took 450–500 ms for a listener that may cancel and 8–10 ms for a passive one (none in WebKit on macOS, in Chromium or
- * in Firefox). What follows the pointer for a while (a popover, POP-48; a tooltip, TIP-1) hears it through one listener
- * kept from the first connection (`DocumentPointerMoves`, src/primitives/document-pointer-moves.ts).
+ * in Firefox). What follows the pointer for a while (a popover, POP-48; a tooltip, TIP-1; a switch's drag, SWT-19; a
+ * list's, LST-36; a touch held in a menu's area, MNU-60; files dragged within a drop zone, DRZ-7) hears it through one
+ * listener kept from the first connection (`DocumentPointerMoves`, src/primitives/document-pointer-moves.ts).
  *
  * `countListeners(page, types)` starts counting, in the page, every listener of one of `types` (a regular expression's
  * source, matched against the whole type) added to or taken off the window or the document; `listenersCounted()`
