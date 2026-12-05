@@ -1023,7 +1023,7 @@ struct TanreiChipSnapshotTests {
     Fixture(id: "input-disabled", kind: .input, disabled: true, label: "Ada Lovelace", removeLabel: "Remove Ada Lovelace"),
   ]
 
-  /// Room around the chip for the elevated chip's shadow, as in TanreiFabTests (a test value, not a design value).
+  /// Room around the chip for the elevated chip's shadow (a test value, not a design value).
   static func shadowRoom(_ system: TanreiSystem) -> CGFloat {
     let layers = system.chip.variants.elevated.hovered.containerElevation
     let reach = layers.map { max(abs($0.x), abs($0.y)) + max(0, $0.spread) + TanreiShadowBlur.extent(cssBlur: $0.blur) }.max() ?? 0

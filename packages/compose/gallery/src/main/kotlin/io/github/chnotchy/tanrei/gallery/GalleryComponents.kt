@@ -63,8 +63,6 @@ import io.github.chnotchy.tanrei.components.TanreiDateSelection
 import io.github.chnotchy.tanrei.components.TanreiDialog
 import io.github.chnotchy.tanrei.components.TanreiDivider
 import io.github.chnotchy.tanrei.components.TanreiDividerInset
-import io.github.chnotchy.tanrei.components.TanreiExtendedFloatingActionButton
-import io.github.chnotchy.tanrei.components.TanreiFloatingActionButton
 import io.github.chnotchy.tanrei.components.TanreiIconButton
 import io.github.chnotchy.tanrei.components.TanreiCheckboxMenuItem
 import io.github.chnotchy.tanrei.components.TanreiList
@@ -135,10 +133,6 @@ import io.github.chnotchy.tanrei.tokens.TanreiCardVariant
 import io.github.chnotchy.tanrei.tokens.TanreiChipSize
 import io.github.chnotchy.tanrei.tokens.TanreiChipVariant
 import io.github.chnotchy.tanrei.tokens.TanreiColorRole
-import io.github.chnotchy.tanrei.tokens.TanreiExtendedFabSize
-import io.github.chnotchy.tanrei.tokens.TanreiExtendedFabVariant
-import io.github.chnotchy.tanrei.tokens.TanreiFabSize
-import io.github.chnotchy.tanrei.tokens.TanreiFabVariant
 import io.github.chnotchy.tanrei.tokens.TanreiIconButtonSize
 import io.github.chnotchy.tanrei.tokens.TanreiIconButtonVariant
 import io.github.chnotchy.tanrei.tokens.TanreiLoadingIndicatorSize
@@ -356,31 +350,6 @@ val GalleryComponents: Map<String, GalleryComponent> = mapOf(
             onCommit = { onClick() },
             leadingIcon = icons["leading-icon"]?.let { glyph -> { GalleryFieldGlyph(glyph, Modifier.size(iconSize)) } },
             trailingIcon = icons["trailing-icon"]?.let { glyph -> { GalleryFieldGlyph(glyph, Modifier.size(iconSize)) } },
-        )
-    },
-    "fab" to GalleryComponent(props = setOf("variant", "size", "disabled", "label")) {
-        TanreiFloatingActionButton(
-            onClick = onClick,
-            contentDescription = fixture.string("label"),
-            modifier = modifier,
-            variant = TanreiFabVariant(fixture.string("variant")),
-            size = TanreiFabSize(fixture.string("size")),
-            enabled = !fixture.boolean("disabled"),
-        ) {
-            GalleryNamedGlyph(fixture.content.orEmpty())
-        }
-    },
-    "extended-fab" to GalleryComponent(props = setOf("variant", "size", "expanded", "disabled", "label")) {
-        // A fixture without content has no icon (and so cannot collapse, EFB-15).
-        TanreiExtendedFloatingActionButton(
-            text = fixture.string("label"),
-            onClick = onClick,
-            modifier = modifier,
-            variant = TanreiExtendedFabVariant(fixture.string("variant")),
-            size = TanreiExtendedFabSize(fixture.string("size")),
-            expanded = fixture.boolean("expanded"),
-            enabled = !fixture.boolean("disabled"),
-            icon = fixture.content?.let { name -> { GalleryNamedGlyph(name) } },
         )
     },
     "chip" to GalleryComponent(props = setOf("kind", "variant", "size", "selected", "disabled", "label", "removeLabel")) {
@@ -1147,7 +1116,7 @@ private fun GallerySwitchGlyph(name: String) {
 }
 
 /**
- * What the gallery draws for the FAB's, the extended FAB's, the chip's, the list's, the menu's and the tabs' glyphs (`add` a plus, `edit` a pencil, `event`
+ * What the gallery draws for the FAB menu's, the chip's, the list's, the menu's and the tabs' glyphs (`add` a plus, `edit` a pencil, `event`
  * a calendar, `check` a check mark, `close` a cross, `chevron_right` a chevron, `dashboard` four tiles, `history` a clock, `settings` a cog, `info` a circled i, `view_list` a list, `grid_view` four tiles, `map` a folded map, `format_align_*` four lines, `format_bold` / `format_italic` / `format_underlined` text marks, `save` a floppy disk —
  * the tiles, the clock and the cog filled while the glyph's `FILL` is on; anything else a plus), stroked by the glyph's weight in the icon
  * color the slot provides, read through the public `LocalTanreiIconGlyph` and `LocalTanreiContentColor`. The same

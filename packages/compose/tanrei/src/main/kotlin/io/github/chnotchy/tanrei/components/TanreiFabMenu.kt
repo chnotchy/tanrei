@@ -122,7 +122,7 @@ import io.github.chnotchy.tanrei.tokens.TanreiShadowLayer
 /*
  * `specs/fab-menu.spec.json` (FBM-1…23) on Compose, as `platforms.compose` maps it:
  * `TanreiFabMenu(expanded, onExpandedChange, onDismissRequest, contentDescription, icon, variant, size, enabled)
- * { TanreiFabMenuItem(text, onClick, icon) }` — the toggle is a FAB (the FAB's chain with the FAB menu's own tokens)
+ * { TanreiFabMenuItem(text, onClick, icon) }` — the toggle is drawn as a collapsed main action button (`TanreiButton`'s chain with the FAB menu's own tokens)
  * laid out where the caller puts it; the items are a column in a `Popup` above it, end-aligned with it. An operated
  * overlay that is not modal, as the menu: the popup takes focus to an item and the toggle — which keeps its focus in its
  * own window — has it again when it closes; the caller closes it from `onDismissRequest`. Three looks per variant: the

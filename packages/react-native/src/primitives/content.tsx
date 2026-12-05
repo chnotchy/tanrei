@@ -62,7 +62,7 @@ export type GlyphSlot<Props extends GlyphSlotProps = GlyphSlotProps> = ReactNode
  * The content of a glyph icon slot, for `<IconBox>`: a string or a number is a glyph of the system's icon font (a
  * ligature name such as `'add'`, or a codepoint), drawn with `props.glyph.style` in `drawn` — the icon color as the
  * state transition hands it back — with font scaling off (an icon is not text); a function receives `props`; any other
- * node is returned as given. FloatingActionButton, ExtendedFloatingActionButton and Chip draw their glyphs with it.
+ * node is returned as given. Chip, the FAB menu, Menu and the other glyph slots draw their glyphs with it.
  */
 export function glyphSlotContent<Props extends GlyphSlotProps>(slot: GlyphSlot<Props>, props: Props, drawn: Moving<string>, testID?: string): ReactNode {
   if (typeof slot === 'function') return slot(props);
@@ -109,7 +109,7 @@ export interface LabelProps {
   testID?: string;
   /** The laid-out lines (a selection control centers itself on the first one). */
   onTextLayout?: TextProps['onTextLayout'];
-  /** The laid-out box (an extended FAB measures the width its label needs). */
+  /** The laid-out box (a segmented button measures the width its label needs). */
   onLayout?: TextProps['onLayout'];
   /** A label that must stay on one line (a chip's) ends in an ellipsis when it does not fit; unset: no line limit. */
   numberOfLines?: number;

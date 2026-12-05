@@ -33,7 +33,10 @@ minimumReleaseAgeExclude:
 # Security fixes no direct dependency reaches yet, each scoped to the vulnerable range so other lines are untouched.
 # react-native-builder-bob asks for glob ^13, whose fixes (GHSA-3g3m-2fjr-6pw4, and minimatch's GHSA-g3hv-75wg-m249)
 # are only in glob 14 and minimatch 11; bob calls only `glob(pattern, { cwd, absolute, nodir, ignore })`, which glob 14
-# keeps. Remove these once bob depends on glob 14.
+# keeps. Remove these once bob depends on glob 14. minimatch 11 before 11.0.10 lets a `__proto__` key in the options
+# poison its shared matcher cache for every later caller (GHSA-3924-r96c-gp9w), so the floor is 11.0.10; minimatch 3
+# (glob 7, test-exclude) is outside that advisory's range. glob 7 (Jest 29) has no fixed release for GHSA-c6wh-w8c3-cv3g
+# and does not need one: it compiles each `ignore` pattern on its own and never pastes `root`/`cwd` into it.
 # cross-spawn 7.0.x lets arguments inject commands when it spawns a batch file on Windows (GHSA-ghv9-86vm-4v8m), fixed
 # in 7.1.0; @modelcontextprotocol/sdk (in @tanrei/mcp) asks for ^7.0.5, and the React Native tooling reaches it
 # too (debugger-shell, builder-bob, execa). 7.1 keeps the 7.0 API. Remove this once the sdk depends on cross-spawn ^7.1.
@@ -42,7 +45,7 @@ minimumReleaseAgeExclude:
 # exactly 8.21.0, up to wrangler 4.170. 8.23 keeps the 8.x API. Remove this once miniflare depends on ws >=8.23.
 overrides:
   glob@>=9.0.0 <14.0.2: ^14.0.2
-  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  minimatch@>=7.0.0 <11.0.10: ^11.0.10
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.2
   ws@>=8.0.0 <8.23.0: ^8.23.0
 patchedDependencies:

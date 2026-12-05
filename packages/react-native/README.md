@@ -229,7 +229,7 @@ that is a recorded mimicry gap, not something this helper papers over.
 
 ```tsx
 import { useState } from 'react';
-import { Badge, Button, Card, Checkbox, Chip, TextField, Divider, ExtendedFloatingActionButton, FloatingActionButton, IconButton, LoadingIndicator, ProgressIndicator, RadioButton, RadioGroup, Switch, TanreiProvider } from '@tanrei/react-native';
+import { Badge, Button, Card, Checkbox, Chip, TextField, Divider, IconButton, LoadingIndicator, ProgressIndicator, RadioButton, RadioGroup, Switch, TanreiProvider } from '@tanrei/react-native';
 
 export default function App() {
   const [favorite, setFavorite] = useState(false);
@@ -250,8 +250,6 @@ export default function App() {
       <IconButton accessibilityLabel="Favorite" toggle selected={favorite} onSelectedChange={setFavorite}>
         favorite
       </IconButton>
-      <FloatingActionButton accessibilityLabel="Compose" icon="edit" onPress={compose} />
-      <ExtendedFloatingActionButton label="Compose" icon="edit" onPress={compose} />
       <Divider inset="start" />
       <Badge count={3} label="3 unread">
         <IconButton accessibilityLabel="Inbox">inbox</IconButton>
@@ -502,97 +500,13 @@ const [open, setOpen] = useState(false);
 - **Right-to-left** (SPB-19) — the row mirrors (the trailing half on the left) with logical paddings and corners; the
   chevron is not mirrored; a ripple grows from the point of contact.
 
-### `FloatingActionButton`
-
-The single most important action of a screen: one icon on a raised square that floats above the content, named by
-`accessibilityLabel` (`specs/fab.spec.json`). **It does not position itself** (FAB-13): it lays out at its own size
-where your layout puts it — usually absolutely in the inline-end bottom corner of the screen's root view, clear of any
-navigation bar — and draws no scrim.
-
-```tsx
-<View style={{ flex: 1 }}>
-  <MessageList />
-  <FloatingActionButton accessibilityLabel="Compose" icon="edit" onPress={compose} style={{ position: 'absolute', end: 16, bottom: 16 }} />
-</View>
-```
-
-| Prop | Type | Default | |
-|---|---|---|---|
-| `variant` | `FloatingActionButtonVariant`: `'filled' \| 'tonal' \| 'surface'` + values the design system added | `'filled'` | Emphasis: `filled` at full strength, `tonal` quieter, `surface` a neutral container (over a map or a photo) with a primary glyph. |
-| `size` | `FloatingActionButtonSize`: `'small' \| 'medium' \| 'large'` + values the design system added | `'medium'` | A square of the size's `containerSize` (40 / 48 / 64) with the size's corners `containerShape` (8 / 12 / 16) and an icon of its `iconSize` (20 / 24 / 24). |
-| `disabled` | `boolean` | `false` | No `onPress`, not focusable, exposed as disabled. Hiding a FAB whose action is unavailable is usually better. |
-| `accessibilityLabel` | `string` | | **Required**: the accessible name (the spec's `label`). Without one the button still renders and development builds warn (FAB-14). `aria-label` / `aria-labelledby` count too. |
-| `onPress` | `(event) => void` | | The spec's `click`. |
-| `icon` | `string \| ReactNode \| ({ color, size, glyph }) => ReactNode` | | The icon. A **string** is a glyph of the system's icon font (`'add'`), drawn with `iconGlyphStyle` (unselected family and FILL, the system's weight, opsz clamped) at the size's `iconSize` in the icon color of the current state. A **function** receives that color, the size and the `glyph`; any other node is rendered as given. |
-| `style` | `StyleProp<ViewStyle>` | | Layout only — this is where the FAB is placed. |
-| `ref` | `Ref<View>` | | Forwarded to the underlying `Pressable`. |
-
-Every other `Pressable` prop is passed through. Press hold, the minimum target (`hitSlop` to
-`system.measure.target.touch`: 4 on each side of the small 40 square; the medium square is exactly 48), keyboard focus,
-`pressedFeedback` (overlay, ripple, dim, none), `focusStyle`, corner smoothing, motion and open axis keys behave exactly
-as for `Button` (above); only the parts differ:
-
-- **Parts** (FAB-3, FAB-6, FAB-11) — the host carries the container color, the state's opacity, the size's corners and
-  the elevation (`boxShadow` layers and the elevation ring, outside it — nothing clips it). The corners are the size's
-  in every state: a FAB has no per-state shape tokens. There is no outline.
-- **Elevation per state** (FAB-12) — each state's `containerElevation` is a token. In the default system the FAB rests
-  at `level3`, **rises to `level4` under hover**, keeps `level3` under focus and press, and has none when disabled
-  (an on-surface fill at 12 % with an on-surface glyph at 38 %). Every shadow layer and the ring's color move with
-  `motionStateDuration` / `motionStateEasing`; the press is immediate; reduce motion changes them at once.
-  `cupertino` has no hover lift and dims the pressed FAB to 0.7; `m3-like` is 40 / 56 / 96 with a 36 px large icon.
-- **Accessibility** — `accessibilityRole="button"`, named by `accessibilityLabel`; the icon box is hidden from
-  assistive technology. Its place in the reading order is where you put it in the element tree, not where it is drawn.
-- **Text size** — the square is a fixed `width` / `height` and the glyph has `allowFontScaling={false}`: at 200 % text
-  size the FAB keeps its size and its label is still announced.
-- **The large icon** — the default system's large FAB draws a 24 glyph in a 64 square, because `sys.icon` stops at 24.
-
-### `ExtendedFloatingActionButton`
-
-The FAB with its name written out next to its icon, which collapses to the icon when the room goes away
-(`specs/extended-fab.spec.json`). Like the FAB it **does not position itself** (EFB-17).
-
-```tsx
-const [scrolled, setScrolled] = useState(false);
-<ExtendedFloatingActionButton label="Compose" icon="edit" expanded={!scrolled} onPress={compose} style={{ position: 'absolute', end: 16, bottom: 16 }} />
-```
-
-| Prop | Type | Default | |
-|---|---|---|---|
-| `variant` | `ExtendedFloatingActionButtonVariant`: `'filled' \| 'tonal' \| 'surface'` + values the design system added | `'filled'` | Emphasis, with the FAB's meanings. |
-| `size` | `ExtendedFloatingActionButtonSize`: `'small' \| 'medium' \| 'large'` + values the design system added | `'medium'` | Minimum height `containerHeight` (40 / 48 / 64 — the FAB's sides), corners `containerShape`, paddings, gap, `labelTypescale` (`label`, `label`, `heading5`) and `iconSize` of the size. |
-| `expanded` | `boolean` | `true` | `false` collapses it to a square of the height holding only the icon; `label` stays the accessible name. **Without an icon it cannot collapse**: it stays expanded and development builds say why (EFB-15). |
-| `disabled` | `boolean` | `false` | No `onPress`, not focusable, exposed as disabled. |
-| `label` | `string` | `''` | The visible text and the accessible name (EFB-19: empty still renders, and development builds warn). Never truncated: it wraps when the layout gives it less width, and the container grows with it. |
-| `accessibilityLabel` | `string` | `label` | Overrides the accessible name. |
-| `onPress` | `(event) => void` | | The spec's `click`. |
-| `icon` | `string \| ReactNode \| ({ color, size, glyph }) => ReactNode` | | Leading icon **in the label color** (the extended FAB has no icon color of its own, as Button). A string is a glyph of the system's icon font (`'edit'`); a function receives the color, the size and the unselected `glyph`. |
-| `style` | `StyleProp<ViewStyle>` | | Layout only — this is where it is placed. |
-| `ref` | `Ref<View>` | | Forwarded to the underlying `Pressable`. |
-
-Every other `Pressable` prop is passed through. Press, focus, target, corner smoothing and open keys behave as for
-`Button`; elevation per state as for `FloatingActionButton` (level3 at rest, level4 under hover in the default system).
-
-- **Geometry** (EFB-11) — a row: the icon, then the label, `containerGap` apart; `paddingStart` is
-  `containerPaddingInlineStartWithIcon` with an icon and `containerPaddingInlineStart` without, `paddingEnd` is
-  `containerPaddingInlineEnd`, `paddingVertical` `containerPaddingBlock`; the height is a minimum. Logical paddings and
-  a `row` mirror in right-to-left (EFB-18).
-- **Collapse** (EFB-13, EFB-14) — collapsed, the host is a fixed `width` / `height` of `containerHeight` with the icon
-  centered and **no label node** (the host's `accessibilityLabel` still names it). Between the two forms the width moves
-  over `motionResizeDuration` / `motionResizeEasing` (the standard spatial spring's duration and curve): the paddings and
-  the gap move, and the label sits in a clip (`<testID>.label-clip`, `overflow: 'hidden'`) whose width moves between 0
-  and the label's width while its opacity fades. The label's width is what it measured when it was last laid out
-  (`onLayout`); one that was never laid out (mounted collapsed) is measured off the flow when the width starts to move.
-  Reduce motion changes it at once. **Which edge stays put is your layout's**: anchor it with `end` to collapse toward
-  the inline-end corner. The resize runs on the JS thread (widths and paddings cannot use the native driver).
-- **Text size** — the label scales with the system font size and the container grows with it (a `minHeight`); the
-  glyph does not scale.
-
 ### `FabMenu`
 
-A floating action button that opens a short column of related actions above itself (`specs/fab-menu.spec.json`): the
-toggle is a FAB (its own tokens, `system.components.fabMenu`) whose look turns to its `open…` parts, its corners to
-`containerShapeOpen` and its glyph to the close glyph while open; the items are drawn on `TanreiProvider`'s overlay
-layer, as the `Menu` is. You position the toggle, as you would a `FloatingActionButton`.
+A toggle drawn as a collapsed main action button that opens a short column of related actions above itself
+(`specs/fab-menu.spec.json`): the toggle has its own tokens (`system.components.fabMenu`), and its look turns to its
+`open…` parts, its corners to `containerShapeOpen` and its glyph to the close glyph while open; the items are drawn on
+`TanreiProvider`'s overlay layer, as the `Menu` is. It does not position itself: you place the toggle, usually
+absolutely in the inline-end bottom corner of the screen, clear of any navigation bar.
 
 ```tsx
 const [open, setOpen] = useState(false);
@@ -2596,7 +2510,7 @@ toolbar pattern, TBR-10).
 | `accessibilityLabel` | `string` | | The spec's `label`: names the toolbar; never drawn. Required: without it the toolbar still renders and development builds say so (TBR-12). |
 | `insets` | `TanreiInsets` | the provider's | A docked toolbar's bottom and side insets (its color fills them, its items stay inside them). Each side given replaces `TanreiProvider`'s (`{ bottom: 0 }` for a toolbar that is not at the bottom of the window). A floating toolbar reads none. |
 | `children` | `IconButton` / `Button` elements | | The items, in reading order (a fragment is fine). Anything else, or no item, still renders and is reported in development builds: a field or a slider would take the arrow keys (TBR-12). |
-| `style` | `StyleProp<ViewStyle>` | | Layout of the toolbar. A floating toolbar does not place itself (TBR-5): give it `alignSelf`, margins or a `position` here, as you would a FAB. |
+| `style` | `StyleProp<ViewStyle>` | | Layout of the toolbar. A floating toolbar does not place itself (TBR-5): give it `alignSelf`, margins or a `position` here, as you would a `FabMenu`. |
 
 - **Docked** (TBR-1 … TBR-3) — the parent's full width, the items' row at least `variants.docked.containerSize` high
   above the bottom inset, filled with `containerColor`, raised by `containerElevation`, cornered by `containerShape`,
@@ -2705,12 +2619,12 @@ destination cell the bar shares with the rail (`src/primitives/destination.tsx`)
 - **Text size** (NVB-21) — the bar's height is a minimum, so labels at an enlarged text size grow it and stay on one
   line; item containers and icons do not scale. **React Native has no large-content viewer** (iOS shows one for its own
   tab bar on a long press).
-- **Not in the bar** — a floating action button over it and hiding it while scrolling are the screen's.
+- **Not in the bar** — a main action button over it and hiding it while scrolling are the screen's.
 
 ### `NavigationRail`
 
 The navigation bar's destinations along the start edge of a wide window (`specs/navigation-rail.spec.json`), with an
-optional header for your menu icon button and floating action button. The same props and destination shape as
+optional header for your menu icon button and main action. The same props and destination shape as
 `NavigationBar`, so a product switches between them without touching its data; the destination cell is the same
 (`src/primitives/destination.tsx`).
 
@@ -2723,7 +2637,7 @@ optional header for your menu icon button and floating action button. The same p
     header={
       <>
         <IconButton accessibilityLabel="Menu" onPress={openDrawer}>menu</IconButton>
-        <FloatingActionButton accessibilityLabel="Compose" icon="edit" onPress={compose} />
+        <IconButton accessibilityLabel="Compose" onPress={compose}>edit</IconButton>
       </>
     }
     destinations={destinations}
@@ -2736,7 +2650,7 @@ optional header for your menu icon button and floating action button. The same p
 |---|---|---|---|
 | `destinations` | `readonly NavigationRailDestination[]` | | The destinations, in order: three to seven (fewer or more still render, reported). The same shape as `NavigationBarDestination`. |
 | `value`, `onValueChange`, `onReselect`, `labelVisibility`, `accessibilityLabel`, `positionText` | | | As `NavigationBar`'s. |
-| `header` | `ReactNode` | | Above the destinations: your `IconButton`s (the spec's `header-button` items) and floating action button, each centred, stacked in order `containerGap` apart. Laid out, never restyled; first in reading and focus order. |
+| `header` | `ReactNode` | | Above the destinations: your `IconButton`s (the spec's `header-button` items) and main action, each centred, stacked in order `containerGap` apart. Laid out, never restyled; first in reading and focus order. |
 | `insets` | `TanreiInsets` | the provider's | The top, bottom and start insets the rail reaches under. Each side given replaces `TanreiProvider`'s. |
 
 - **The rail** (NVR-11, NVR-19) — the parent's full height (it stretches in a row) at the start edge, `containerWidth`
