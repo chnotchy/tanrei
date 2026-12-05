@@ -19,7 +19,8 @@
 # The native record commands already write every snapshot they run, so `rewrite_all` changes only the web job.
 #
 # Each platform job uploads only the files that changed under its baseline directories; the commit job adds only
-# those directories, so nothing else can reach the branch. A push made with GITHUB_TOKEN creates the pull request's
+# those directories, then regenerates the status files (`pnpm --filter @tanrei/tools generate`: docs/status/PARITY.md
+# lists a fixture without a baseline as missing) and adds docs/status/ alone, so nothing else can reach the branch. A push made with GITHUB_TOKEN creates the pull request's
 # pull_request runs, but they wait for approval (the actor is github-actions[bot]) and are not approved, so none of
 # their jobs runs. The commit job therefore dispatches CI on the branch after it pushes: by default with
 # `scope: pull-request` (what the pull request's own run would have been: its changes against the default branch, the
@@ -347,6 +348,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: true # zizmor: ignore[artipacked] the last step pulls and pushes the baseline commits with git
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # For the status generator alone (packages/tools). No install script runs in a job that holds a write token.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: baselines-*
@@ -406,6 +413,17 @@ jobs:
             made=$((made + 1))
           done
           if [ "$made" = 0 ]; then echo "No baseline changed; nothing to commit."; exit 0; fi
+          # The parity sheet (docs/status/PARITY.md) shows each fixture's baseline or `_missing_`: a new baseline changes
+          # it, and the branch's drift check fails until it is regenerated. Only docs/status/ is committed; whatever else
+          # the generator rewrites is dropped, so nothing outside these paths reaches the branch.
+          pnpm --filter @tanrei/tools generate
+          git add -- docs/status
+          if ! git diff --cached --quiet; then
+            git diff --cached --stat
+            git commit -q -m "docs(status): regenerate after recording baselines — $subject_reason" -m "Recorded by the record-baselines workflow: $RUN_URL"
+            made=$((made + 1))
+          fi
+          git reset -q --hard HEAD
           git pull --rebase origin "$BRANCH"
           git push origin "HEAD:$BRANCH"
           # The push creates the pull request's pull_request runs, but as github-actions[bot]'s they wait for approval and

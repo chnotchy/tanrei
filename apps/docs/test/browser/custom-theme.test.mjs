@@ -20,7 +20,7 @@ import { bounded, engines, launch, settlePage } from './launch.mjs';
 
 register('../vite-shim.mjs', import.meta.url);
 const { strings } = await import('../../src/lib/i18n.ts');
-const { APPEARANCE_KEY, CUSTOM_ATTR, CUSTOM_KEY, CUSTOM_LOOK, LOOK_SHEET_ID, LATE_ATTR, MISSING_ATTR, PENDING_ATTR, REVEAL_AFTER, SHEET_STORE } = await import('../../src/lib/appearance.ts');
+const { APPEARANCE_KEY, CUSTOM_ATTR, CUSTOM_KEY, CUSTOM_LOOK, LOOK_SHEET_ID, LATE_ATTR, SHEET_KEY, SHEET_SCRIPT_ID } = await import('../../src/lib/appearance.ts');
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
@@ -34,15 +34,12 @@ const LIMIT = { timeout: 180_000 };
 const INTERACTION = 150;
 
 const ENGINES = engines('chromium,firefox,webkit');
-// The engines whose first page under a theme not kept yet is shown in the theme, asserted; the others may take the late
-// path (shown in the default system after REVEAL_AFTER, the sheet kept for the next page). Measured in a container like
-// CI's (two CPUs, this file alone), from navigation until the sheet was in: Chromium 0.9 to 2.0 s; Firefox 1.3 to 2.0 s,
-// but up to 3.9 s with the host busy, and in about one load of 30 it still fetched the worker's script only once the
-// document was parsed (5 s there), though the head's script had started it; WebKit 1.2 to 3.9 s, its main thread too
-// busy loading the page to take the worker's answer in time. Beside a second browser test file on the same two CPUs, Chromium was late once in six loads
-// (twice in three before the worker was started from the head), so even Chromium holds only with this file's share of
-// a runner.
-const IN_TIME = new Set(['chromium']);
+// The engines whose first page under a theme not kept yet is drawn in the theme from its first frame, asserted: every
+// one. The head's script gives the parser the worker's script, which computes the sheet before the body is read, so
+// the first frame waits for the sheet however long it takes — no time limit, no race with the page's own work. (A page
+// hidden until a worker answered, for at most three seconds, was drawn in the default system in Firefox and WebKit on
+// a slow machine: their main thread took the worker's answer only after the parse of the button's 1 MB page.)
+const IN_TIME = new Set(['chromium', 'firefox', 'webkit']);
 const WIDE = { width: 1440, height: 900 };
 const PAGE = '/components/button/';
 const en = strings('en');
@@ -64,16 +61,34 @@ after(async () => host?.close());
 /** What `<html>` says of the look, and what this browser keeps. */
 const state = (page) =>
   page.evaluate(
-    ({ appearance, custom, style, pending, available }) => ({
+    ({ appearance, custom, style, available, late }) => ({
       look: document.documentElement.dataset.docsLook,
       kept: document.documentElement.hasAttribute(available),
-      pending: document.documentElement.hasAttribute(pending),
+      late: document.documentElement.getAttribute(late),
       sheet: Boolean(document.getElementById(style)),
       stored: JSON.parse(localStorage.getItem(appearance) ?? 'null'),
       theme: JSON.parse(localStorage.getItem(custom) ?? 'null'),
     }),
-    { appearance: APPEARANCE_KEY, custom: CUSTOM_KEY, style: LOOK_SHEET_ID, pending: PENDING_ATTR, available: CUSTOM_ATTR },
+    { appearance: APPEARANCE_KEY, custom: CUSTOM_KEY, style: LOOK_SHEET_ID, available: CUSTOM_ATTR, late: LATE_ATTR },
   );
+
+/**
+ * Run in the page as an init script: the first frame that draws the page — its body there — and whether the theme's
+ * sheet was in then (`window.firstFrame`); and when the sheet was put in, from navigation (`window.sheetIn`, ms).
+ */
+function watchFirstFrame(style) {
+  window.firstFrame = null;
+  window.sheetIn = null;
+  const look = () => {
+    if (!document.body) return requestAnimationFrame(look);
+    window.firstFrame = { at: Math.round(performance.now()), sheet: Boolean(document.getElementById(style)), look: document.documentElement.dataset.docsLook };
+  };
+  requestAnimationFrame(look);
+  // (The document has no root element yet when this runs: the document is watched, its head with it.)
+  new MutationObserver((records) => {
+    for (const record of records) for (const node of record.addedNodes) if (node.id === style) window.sheetIn ??= Math.round(performance.now());
+  }).observe(document, { subtree: true, childList: true });
+}
 
 /**
  * The brand role as drawn: the color a probe takes from it on the root (`root`) and in the first example's stage
@@ -98,33 +113,19 @@ const primary = (page) =>
     };
   }, LOOK_SHEET_ID);
 
-/** Waits for the theme's sheet to be in and the page shown. */
+/** Waits for the theme's sheet to be in. */
 const drawn = (page) =>
   bounded(
-    `${page.url()}: the theme's stylesheet in and the page shown`,
-    page.waitForFunction(({ style, pending }) => document.getElementById(style) && !document.documentElement.hasAttribute(pending), { style: LOOK_SHEET_ID, pending: PENDING_ATTR }, { timeout: 60_000 }),
+    `${page.url()}: the theme's stylesheet in`,
+    page.waitForFunction((style) => document.getElementById(style), LOOK_SHEET_ID, { timeout: 60_000 }),
     () => state(page).then((now) => JSON.stringify({ ...now, theme: Boolean(now.theme) })),
   );
 
-/**
- * Waits for a page under the theme to be shown, then for the theme to be drawn. A page whose sheet was not in after
- * the reveal limit (`REVEAL_AFTER`) — read from IndexedDB, which a loaded machine can answer later than that (Firefox's
- * read in CI) — is late by design: drawn whole in the default system, the sheet not put in on that page, and the reader
- * told so, with an action that applies it now. No wait of the test's keeps the page's own limit from passing: a late
- * page is asserted as drawn, and the theme drawn through that action. Answers whether the page was late.
- */
-async function shownInTheme(page, t) {
-  await bounded(`${page.url()}: the page shown`, page.waitForFunction((pending) => !document.documentElement.hasAttribute(pending), PENDING_ATTR, { timeout: 60_000 }));
-  const late = await page.evaluate((attr) => document.documentElement.getAttribute(attr), LATE_ATTR);
-  if (late !== null) {
-    t.diagnostic(`${page.url()}: the theme's sheet not in after ${REVEAL_AFTER} ms; the page is drawn in ${DEFAULT}, as a late page is`);
-    assert.equal(late, CUSTOM_LOOK);
-    assert.deepEqual(await state(page).then(({ look, sheet }) => ({ look, sheet })), { look: DEFAULT, sheet: false }, 'the late page is drawn in the default system, the late sheet not put in');
-    await page.locator('tanrei-snackbar').getByRole('button', { name: en.frame.applyNow, exact: true }).click();
-  }
-  await drawn(page);
-  return late !== null;
-}
+/** Waits for the first frame of a page watched by `watchFirstFrame`, and answers it. */
+const firstFrameOf = async (page) => {
+  await bounded(`${page.url()}: the first frame`, page.waitForFunction(() => window.firstFrame !== null, undefined, { timeout: 60_000 }));
+  return page.evaluate(() => window.firstFrame);
+};
 
 /** How long a press takes to be drawn: from its pointerdown to the frame after the `change` it fires, in the page's clock. */
 async function pressed(page, locator, event = 'change') {
@@ -183,7 +184,7 @@ for (const engine of ENGINES) {
       const reader = await tabs.newPage();
       await reader.goto(`${origin}${PAGE}`);
       await reader.waitForFunction(() => customElements.get('tanrei-app-bar'));
-      assert.deepEqual(await state(reader), { look: DEFAULT, kept: false, pending: false, sheet: false, stored: null, theme: null }, 'nothing kept before the switch');
+      assert.deepEqual(await state(reader), { look: DEFAULT, kept: false, late: null, sheet: false, stored: null, theme: null }, 'nothing kept before the switch');
       const own = await primary(reader);
 
       await studio.locator('[data-share-open]').click();
@@ -219,26 +220,15 @@ for (const engine of ENGINES) {
       assert.equal(await reader.locator('#docs-appearance .docs-look-name').textContent(), en.frame.myTheme, 'the header names it');
       assert.equal(await reader.locator('#docs-appearance').getAttribute('label'), en.frame.appearanceOf.replace('{look}', en.frame.myTheme));
 
-      // The next page: the sheet from IndexedDB, before anything is shown, and no worker asked for. (A page is shown in
-      // the theme as soon as its sheet is computed; the sheet is written to IndexedDB meanwhile, which an engine still
-      // loading the page's modules may finish only later: the next page is opened once it is kept.)
-      await until(reader, 'the theme’s sheet kept', sheetKept, { ...SHEET_STORE, hash: kept.theme.hash });
+      // The next page: the sheet from storage, in before anything is drawn, and nothing computed. (The open tab's sheet
+      // is kept once the worker has answered: the next page is opened once it is kept.)
+      await until(reader, 'the theme’s sheet kept', sheetKept, { key: SHEET_KEY, hash: kept.theme.hash });
       const next = await tabs.newPage();
-      await next.addInitScript(({ style, pending }) => {
-        window.cloak = { hidden: null, shown: null, sheetThen: null };
-        // (The document has no root element yet when this runs: the document is watched, its root with it.)
-        new MutationObserver(() => {
-          const on = document.documentElement.hasAttribute(pending);
-          if (on && window.cloak.hidden === null) window.cloak.hidden = performance.now();
-          if (!on && window.cloak.hidden !== null && window.cloak.shown === null) Object.assign(window.cloak, { shown: performance.now(), sheetThen: Boolean(document.getElementById(style)) });
-        }).observe(document, { subtree: true, attributes: true, attributeFilter: [pending] });
-      }, { style: LOOK_SHEET_ID, pending: PENDING_ATTR });
+      await next.addInitScript(watchFirstFrame, LOOK_SHEET_ID);
       const before = requests.length;
       await next.goto(`${origin}/foundations/accessibility/`);
-      await shownInTheme(next, t);
-      const cloak = await next.evaluate(() => window.cloak);
-      // Shown with the sheet in — or, on an engine too loaded to answer IndexedDB in time, once REVEAL_AFTER had passed.
-      assert.ok(cloak.hidden !== null && (cloak.sheetThen || cloak.shown - cloak.hidden >= REVEAL_AFTER - 50), `the page was shown with the theme’s sheet in, never before it (${JSON.stringify(cloak)})`);
+      const first = await firstFrameOf(next);
+      assert.deepEqual({ sheet: first.sheet, look: first.look }, { sheet: true, look: CUSTOM_LOOK }, `the first frame drawn is drawn in the theme (${JSON.stringify(first)})`);
       assert.equal((await primary(next)).root, colors.root, 'the theme survives the navigation');
       assert.deepEqual(requests.slice(before).filter((url) => /sheet-worker/.test(url)), [], 'the kept sheet is read, not computed again');
 
@@ -246,7 +236,7 @@ for (const engine of ENGINES) {
       await toggle.click();
       await reader.waitForFunction((look) => document.documentElement.dataset.docsLook === look, DEFAULT);
       const off = await state(reader);
-      assert.deepEqual({ ...off, stored: off.stored?.look ?? null }, { look: DEFAULT, kept: false, pending: false, sheet: false, stored: null, theme: null });
+      assert.deepEqual({ ...off, stored: off.stored?.look ?? null }, { look: DEFAULT, kept: false, late: null, sheet: false, stored: null, theme: null });
       assert.equal(await reader.locator('#docs-appearance .docs-look-name').textContent(), DEFAULT);
       assert.equal((await primary(reader)).root, own.root, 'the default system’s brand color again');
       await tabs.close();
@@ -269,7 +259,7 @@ for (const engine of ENGINES) {
       await page.evaluate(({ key, layer }) => localStorage.setItem(key, JSON.stringify({ hash: 'k3x9', layer })), { key: CUSTOM_KEY, layer: LAYER });
       await page.reload();
       await page.waitForFunction(() => customElements.get('tanrei-app-bar'));
-      assert.deepEqual(await state(page).then(({ look, kept, pending }) => ({ look, kept, pending })), { look: DEFAULT, kept: true, pending: false });
+      assert.deepEqual(await state(page).then(({ look, kept, late }) => ({ look, kept, late })), { look: DEFAULT, kept: true, late: null });
       await settlePage(page, { frames: 0 });
       const underDefault = [...new Set((await new AxeBuilder({ page }).include('main').analyze()).violations.map((violation) => violation.id))];
       await page.locator('#docs-appearance').click();
@@ -298,7 +288,7 @@ for (const engine of ENGINES) {
       assert.deepEqual(problems, [], 'no console errors, page errors or refusals of the policy');
     });
 
-    test('a page opened under a theme whose sheet is not kept yet: hidden, computed in the worker, then shown in the theme', LIMIT, async (t) => {
+    test('a page opened under a theme whose sheet is not kept yet: computed by the worker’s script before the body is read, and drawn in the theme from its first frame', LIMIT, async (t) => {
       const { context: tabs, problems, requests } = await context();
       await tabs.addInitScript(({ key, appearance, layer, look }) => {
         if (location.protocol !== 'http:' || localStorage.getItem(key)) return;
@@ -306,97 +296,65 @@ for (const engine of ENGINES) {
         localStorage.setItem(appearance, JSON.stringify({ look }));
       }, { key: CUSTOM_KEY, appearance: APPEARANCE_KEY, layer: LAYER, look: CUSTOM_LOOK });
       const page = await tabs.newPage();
-      // When the page was hidden (before its body was parsed?) and when it was shown: with the sheet in, or not before
-      // REVEAL_AFTER from when it was hidden (a slow engine on a loaded machine may take longer than that to compute it).
-      // And where the time went, from navigation (`performance.now()`, ms): the head's IndexedDB read answered (`missing`:
-      // the root marked), the theme's module run (`moduleRan`: the mark taken away), its script elements put in
-      // (`early`: the parser's and the head's), the worker made and its answer heard, the sheet put in, the first
-      // animation frame, the document's milestones, the fetches of the theme's scripts and the worker's
-      // (`resources`: start–end), and the main thread's long tasks before the page was shown (Chromium only).
-      await page.addInitScript(({ pending, style, missing }) => {
-        window.cloak = { hidden: null, bodyThen: null, shown: null, sheetThen: null };
-        const now = () => Math.round(performance.now());
-        const at = (window.timings = { missing: null, moduleRan: null, early: [], workerMade: null, workerAnswered: null, sheetIn: null, firstFrame: null, longTasks: [] });
-        const Made = window.Worker;
-        window.Worker = class extends Made {
-          constructor(...args) {
-            super(...args);
-            at.workerMade ??= now();
-            this.addEventListener('message', () => (at.workerAnswered ??= now()));
-          }
-        };
-        requestAnimationFrame(() => (at.firstFrame = now()));
+      // The first frame that draws the page, and whether the sheet was in then; and where the time went, from
+      // navigation (`performance.now()`, ms): the sheet put in (`sheetIn`), whether the body had been read then, the
+      // document's milestones, the fetch of the worker's script (`resources`: start–end), and the main thread's long
+      // tasks before the first frame (Chromium only).
+      await page.addInitScript(watchFirstFrame, LOOK_SHEET_ID);
+      await page.addInitScript((style) => {
+        window.longTasks = [];
+        window.bodyAtSheet = null;
         try {
           new PerformanceObserver((list) => {
-            for (const entry of list.getEntries()) at.longTasks.push([Math.round(entry.startTime), Math.round(entry.duration)]);
+            for (const entry of list.getEntries()) window.longTasks.push([Math.round(entry.startTime), Math.round(entry.duration)]);
           }).observe({ type: 'longtask', buffered: true });
         } catch {
           // Only Chromium reports long tasks.
         }
         new MutationObserver((records) => {
-          const time = performance.now();
-          const on = document.documentElement.hasAttribute(pending);
-          if (on && window.cloak.hidden === null) Object.assign(window.cloak, { hidden: time, bodyThen: Boolean(document.body) });
-          if (!on && window.cloak.hidden !== null && window.cloak.shown === null) Object.assign(window.cloak, { shown: time, sheetThen: Boolean(document.getElementById(style)) });
-          for (const record of records) {
-            if (record.attributeName === missing) {
-              if (document.documentElement.hasAttribute(missing)) at.missing ??= now();
-              else if (at.missing !== null) at.moduleRan ??= now();
-            }
-            for (const node of record.addedNodes) {
-              if (node.localName === 'script' && /ThemeProvider/.test(node.getAttribute('src') ?? '')) at.early.push(now());
-              if (node.id === style) at.sheetIn ??= now();
-            }
-          }
-        }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: [pending, missing] });
-      }, { pending: PENDING_ATTR, style: LOOK_SHEET_ID, missing: MISSING_ATTR });
+          for (const record of records) for (const node of record.addedNodes) if (node.id === style && window.bodyAtSheet === null) window.bodyAtSheet = Boolean(document.body);
+        }).observe(document, { subtree: true, childList: true });
+      }, LOOK_SHEET_ID);
       await page.goto(`${origin}${PAGE}`);
-      await page.waitForFunction(() => window.cloak.shown !== null, undefined, { timeout: 60_000 });
-      const cloak = await page.evaluate(() => window.cloak);
-      assert.ok(cloak.hidden !== null && cloak.bodyThen === false, `hidden by the head’s script, before the body (${JSON.stringify(cloak)})`);
-      // The worker answers whether or not the page waited for it.
-      await page.waitForFunction(() => window.timings.workerAnswered !== null, undefined, { timeout: 60_000 });
-      const timings = await page.evaluate((shown) => {
+      const first = await firstFrameOf(page);
+      const timings = await page.evaluate((frame) => {
         const nav = performance.getEntriesByType('navigation')[0];
         const resources = performance
           .getEntriesByType('resource')
-          .filter((entry) => /ThemeProvider|custom-theme|appearance\.|sheet-worker/.test(entry.name))
+          .filter((entry) => /sheet-worker/.test(entry.name))
           .map((entry) => `${entry.name.replace(/^.*\//, '')} ${Math.round(entry.startTime)}–${Math.round(entry.responseEnd)}`);
-        const { longTasks, ...rest } = window.timings;
-        const before = longTasks.filter(([start]) => start < shown);
+        const before = window.longTasks.filter(([start]) => start < frame);
         return {
-          ...rest,
+          sheetIn: window.sheetIn,
+          bodyAtSheet: window.bodyAtSheet,
           response: Math.round(nav.responseEnd),
           interactive: Math.round(nav.domInteractive),
           parsed: Math.round(nav.domContentLoadedEventStart),
           loaded: Math.round(nav.loadEventStart),
           resources,
-          longTasksBeforeShown: { count: before.length, ms: before.reduce((sum, [, ms]) => sum + ms, 0), longest: before.sort((a, b) => b[1] - a[1]).slice(0, 3) },
+          longTasksBeforeFirstFrame: { count: before.length, ms: before.reduce((sum, [, ms]) => sum + ms, 0), longest: before.sort((a, b) => b[1] - a[1]).slice(0, 3) },
         };
-      }, cloak.shown);
-      const measured = JSON.stringify({ hidden: Math.round(cloak.hidden), shown: Math.round(cloak.shown), sheetThen: cloak.sheetThen, ...timings });
-      t.diagnostic(`hidden for ${Math.round(cloak.shown - cloak.hidden)} ms, ${cloak.sheetThen ? 'shown in the theme' : 'shown in the default system: the sheet was not in after REVEAL_AFTER'}`);
+      }, first.at);
+      const measured = JSON.stringify({ firstFrame: first, ...timings });
       t.diagnostic(`${engine} first load, ms from navigation: ${measured}`);
-      // Where the first page is shown in the theme in time with room to spare, it is asserted (IN_TIME); elsewhere both
-      // paths are accepted, and the numbers are printed (above).
-      if (IN_TIME.has(engine)) assert.ok(cloak.sheetThen, `the first page is shown in the theme, its sheet computed within ${REVEAL_AFTER} ms (${measured})`);
-      if (!cloak.sheetThen) {
-        // A sheet the page could not wait for: shown after REVEAL_AFTER, in the default system, which it keeps; the sheet
-        // is computed all the same and kept, and the next page is drawn in the theme.
-        assert.ok(cloak.shown - cloak.hidden >= REVEAL_AFTER - 50, `shown without the sheet only once the page had been hidden for ${REVEAL_AFTER} ms (${JSON.stringify(cloak)})`);
-        assert.deepEqual(await page.evaluate((late) => [document.documentElement.dataset.docsLook, document.documentElement.hasAttribute(late)], LATE_ATTR), [DEFAULT, true]);
-        assert.equal(await page.evaluate((style) => Boolean(document.getElementById(style)), LOOK_SHEET_ID), false, 'the late sheet is not put in on that page');
-        // The next page: the sheet kept by then is read from IndexedDB before the page is shown — or, where IndexedDB
-        // answers after the reveal limit again, that page is late too, and the theme is applied from it.
-        await until(page, 'the late sheet kept', sheetKept, { ...SHEET_STORE, hash: 'fresh1' });
-        await page.reload();
-        await shownInTheme(page, t);
+      if (IN_TIME.has(engine)) {
+        assert.deepEqual({ sheet: first.sheet, look: first.look }, { sheet: true, look: CUSTOM_LOOK }, `the first frame drawn is drawn in the theme (${measured})`);
+        assert.equal(timings.bodyAtSheet, false, `the sheet is in before the parser reads the body (${measured})`);
       }
+      assert.equal(await page.evaluate((late) => document.documentElement.getAttribute(late), LATE_ATTR), null, 'no look given up on');
       await drawn(page);
-      assert.ok(requests.some((url) => /sheet-worker/.test(url)), 'computed in the worker');
+      assert.ok(requests.some((url) => /sheet-worker/.test(url)), 'computed by the worker’s script');
+      assert.equal(await page.evaluate((id) => document.getElementById(id)?.localName ?? null, SHEET_SCRIPT_ID), 'script', 'a script of the head');
       const colors = await primary(page);
       assert.ok(colors.declared, 'the theme’s sheet declares the brand role');
       assert.deepEqual({ example: colors.example, scoped: colors.scoped }, { example: colors.root, scoped: null });
+      // Kept: the next page reads it, and computes nothing.
+      assert.ok(await page.evaluate(sheetKept, { key: SHEET_KEY, hash: 'fresh1' }), 'the sheet kept for the next page');
+      const before = requests.length;
+      await page.reload();
+      const again = await firstFrameOf(page);
+      assert.deepEqual({ sheet: again.sheet, look: again.look }, { sheet: true, look: CUSTOM_LOOK }, `the next page’s first frame is drawn in the theme (${JSON.stringify(again)})`);
+      assert.deepEqual(requests.slice(before).filter((url) => /sheet-worker/.test(url)), [], 'the kept sheet is read, not computed again');
       await tabs.close();
       assert.deepEqual(problems, [], 'no console errors, page errors or refusals of the policy');
     });

@@ -164,6 +164,8 @@ const TOUCH_SLOP = 8;
 const FLING_VELOCITY = 0.5;
 /** Groups nested deeper than this are reported (NVD-48). */
 const DEEPEST = 3;
+/** The keys a browser scrolls a vertical list by: `keepWhole` yields to the reader at them. */
+const SCROLLING_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 /**
  * NVD-40: what a collapsible modal drawer's dialog moves between its column and its full width besides its place — its
  * width, container color, elevation and corners (the styles' `dialog.drawer.widening`), by the names the engines give
@@ -2084,11 +2086,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
   private measured: Record<string, string> = {};
   /** Where a collapsible modal drawer's column is, for its dialog to widen from. */
   private place: Record<string, string> = {};
-  /**
-   * NVD-40: the column was not laid out when its dialog was to be placed over it — the drawer was drawn open in a surface
-   * not shown yet (a dialog, a sheet) — and is watched until it has a size (`columnSized`).
-   */
-  private columnUnsized = false;
+  /** NVD-40: the column, watched while its dialog is drawn over it (`columnSized`). */
   private readonly columnSizes = new ResizeWatch(() => this.columnSized());
 
   /** NVD-26: variants a design system adds, and a value the active system does not have (src/primitives/axes.ts). */
@@ -2234,6 +2232,14 @@ export class TanreiNavigationDrawer extends TanreiElement {
    */
   private lookUnsized = false;
   private readonly itemsSizes = new ResizeWatch(() => this.itemsSized());
+  /**
+   * NVD-19, NVD-57: the groups that unfold while the row focus was given to as the drawer opened is kept wholly in view
+   * (`keepWhole`), and that keeping: each change of their size shows the row whole again.
+   */
+  private readonly unfolding = new ResizeWatch(() => this.keptWhole?.());
+  private keptWhole: (() => void) | null = null;
+  /** The listeners for the reader's own scroll inputs on the items while the row is kept whole (`keepWhole`). */
+  private readerInputs: AbortController | null = null;
 
   /** @internal NVD-62: the drawer's first frame is not drawn yet: its groups read it (a group opened for the selection stays open until then, NVD-58). */
   get arriving(): boolean {
@@ -3250,8 +3256,8 @@ export class TanreiNavigationDrawer extends TanreiElement {
     // NVD-57: so does one whose first appearance waits for its items to have a size.
     const scroller = this.scroller;
     if (this.lookUnsized && scroller) this.itemsSizes.watch(scroller);
-    // NVD-40: so does a column whose dialog waits for it to have a size.
-    if (this.columnUnsized) this.columnSizes.watch(this, { box: 'border-box' });
+    // NVD-40: so does a column whose dialog is drawn over it, or waits for it to have a size.
+    if (this.presented && this.modal && this.collapses && !this.held) this.columnSizes.watch(this, { box: 'border-box' });
     // What the drawer opens after its first frame takes its motion (NVD-58).
     // NVD-62: until then it is drawn as it is given, without motion (the styles' `data-arriving`).
     // The first frame is the read phase's (src/primitives/read-phase.ts), after its layout and before its paint: the
@@ -3395,6 +3401,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
         // it was when it closes.
         if (this.shown) this.withdraw(false, false);
         this.presented = false;
+        this.columnSizes.stop();
         this.reopener = wasOpen ? (this.reopener ?? opener) : null;
       }
     }
@@ -3447,6 +3454,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
     // to be measured.
     this.itemsSizes.stop();
     this.columnSizes.stop();
+    this.stopKeepingWhole();
     cancelPhaseRead(this.resizeRead);
     cancelPhaseRead(this.sizesRead);
     cancelPhaseRead(this.mainActionRead);
@@ -4056,6 +4064,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
       if (this.hasFocus()) {
         // NVD-57, NVD-61: the focus the drawer gives shows its cell whole, whatever the browser does with a focus() call.
         this.showWhole(shower);
+        if (this.shown) this.keepWhole(shower);
         return;
       }
     }
@@ -4088,12 +4097,77 @@ export class TanreiNavigationDrawer extends TanreiElement {
     if (this.dialog) modalLayer.owesFocus(this.dialog, () => this.insideTarget());
     // What leaves its rest now (the dialog's states, what focus left) begins in the next frame too.
     statesFromNextFrame([this, also]);
-    void Promise.all(undrawn).then(() => this.payFocus(run, also, true));
+    // Until the showing gives its own focus, the cells' renders that tell the drawer they are drawn (`synced`) do not
+    // pay it as owed: that payment is for items that arrive later, and gives up where focus is not on the panel — which
+    // `showModal()` leaves on the page in WebKit when another surface opened before this one in the same task.
+    this.firstFocus = run;
+    void Promise.all(undrawn).then(() => {
+      if (this.firstFocus === run) this.firstFocus = null;
+      this.payFocus(run, also, true);
+    });
   }
 
-  /** The first renders of the elements inside the drawer that have not rendered yet (NVD-19: their cells are not drawn). */
+  /** The showing whose own focus waits for the renders still to come inside the drawer (`focusAsShown`). */
+  private firstFocus: object | null = null;
+
+  /**
+   * The renders still to come of the elements inside the drawer: their first, or one they were asked for and have not
+   * made yet (NVD-19: their cells are not drawn as they will be). A collapsible drawer that widens from its column tells
+   * its cells they are expanded in the update that opens it: until they have drawn that, a group's items are not drawn
+   * and take no focus, and the rows stand where the column put them.
+   */
   private undrawn(): Promise<boolean>[] {
-    return [...this.querySelectorAll('*')].flatMap((element) => ((element as Partial<TanreiElement>).hasUpdated === false ? [(element as TanreiElement).updateComplete] : []));
+    return [...this.querySelectorAll('*')].flatMap((element) => {
+      const { hasUpdated, isUpdatePending } = element as Partial<TanreiElement>;
+      return hasUpdated === false || isUpdatePending ? [(element as TanreiElement).updateComplete] : [];
+    });
+  }
+
+  /**
+   * NVD-19, NVD-57: the row that shows the selection, given focus as the drawer is shown, stays wholly inside the space
+   * its items scroll in while the open groups unfold — a collapsible drawer that widens from its column reveals their
+   * items over its change of form, and the rows after them move down as they do. Each change of a group's size shows
+   * the row whole again, by the least distance, for as long as it has focus and the drawer is shown; once every group
+   * has settled the watch ends. Where nothing unfolds, nothing moves.
+   *
+   * The reader comes first: as soon as they scroll the items themselves — a wheel, a touch that moves, a key that
+   * scrolls — the watch ends, and the items stay where they took them. Their own inputs are what is listened to, not
+   * the scroll event, which the watch's own corrections fire too.
+   */
+  private keepWhole(cell: DrawerCell) {
+    this.stopKeepingWhole();
+    const groups = this.groups.filter((group) => group.open);
+    if (!groups.length) return;
+    const keep = () => {
+      if (this.keptWhole === keep && this.shown && this.focusedCell() === cell) this.showWhole(cell);
+    };
+    this.keptWhole = keep;
+    for (const group of groups) this.unfolding.watch(group, { box: 'border-box' });
+    const scroller = this.scroller;
+    if (scroller) {
+      const inputs = (this.readerInputs = new AbortController());
+      const yieldToReader = () => {
+        if (this.keptWhole === keep) this.stopKeepingWhole();
+      };
+      const options: AddEventListenerOptions = { signal: inputs.signal, passive: true };
+      // A wheel with Control held zooms the page (a pinch on a trackpad arrives so too): it scrolls nothing.
+      scroller.addEventListener('wheel', (event) => event.ctrlKey || yieldToReader(), options);
+      scroller.addEventListener('touchmove', yieldToReader, options);
+      scroller.addEventListener('keydown', (event) => SCROLLING_KEYS.has(event.key) && yieldToReader(), options);
+    }
+    void Promise.all(groups.map((group) => group.settled())).then(() => {
+      if (this.keptWhole !== keep) return;
+      keep();
+      this.stopKeepingWhole();
+    });
+  }
+
+  /** Ends `keepWhole`'s watch and stops listening for the reader's scroll inputs. */
+  private stopKeepingWhole() {
+    this.keptWhole = null;
+    this.unfolding.stop();
+    this.readerInputs?.abort();
+    this.readerInputs = null;
   }
 
   /**
@@ -4128,7 +4202,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
   /** NVD-19: items arrived (`synced`), or the document is parsed, while focus is owed: given once they have drawn. */
   private readonly payOwedFocus = () => {
     const run = this.focusOwed;
-    if (run) void Promise.all(this.undrawn()).then(() => this.payFocus(run, null, false));
+    if (run && run !== this.firstFocus) void Promise.all(this.undrawn()).then(() => this.payFocus(run, null, false));
   };
 
   /**
@@ -4366,6 +4440,7 @@ export class TanreiNavigationDrawer extends TanreiElement {
     this.carriedOffset = this.scroller?.scrollTop ?? null;
     const focused = restore === undefined && this.hasFocus() ? (deepActive() as HTMLElement | null) : null;
     this.presented = false;
+    this.columnSizes.stop();
     void this.updateComplete.then(() => {
       if (this.shown) return;
       this.carryOffset();
@@ -4961,16 +5036,13 @@ export class TanreiNavigationDrawer extends TanreiElement {
    * column's start (the host's `--_nvd-from`, which the width its rows are laid out at reads there). A column that is
    * not laid out — drawn in a dialog or a sheet that is not shown yet — has no box to stand over: it is measured once it
    * has a size (`columnSized`), before that frame is painted, and not read as a box of nothing at the window's corner.
-   * Returns whether it was measured.
+   * While the dialog is drawn the column is watched, and measured again whenever its size changes — a column as tall as
+   * the window grows and shrinks with it — so that the dialog keeps standing over it. Returns whether it was measured.
    */
   private placeColumn(): boolean {
+    this.columnSizes.watch(this, { box: 'border-box' });
     const box = this.getBoundingClientRect();
-    if (!box.width && !box.height) {
-      this.columnUnsized = true;
-      this.columnSizes.watch(this, { box: 'border-box' });
-      return false;
-    }
-    this.stopColumnWatch();
+    if (!box.width && !box.height) return false;
     const rtl = getComputedStyle(this).direction === 'rtl';
     const start = rtl ? document.documentElement.clientWidth - box.right : box.left;
     this.place = { '--_top': `${box.top}px`, '--_start': `${start}px`, '--_height': `${box.height}px`, '--_column-drawn': `${box.width}px` };
@@ -4978,17 +5050,20 @@ export class TanreiNavigationDrawer extends TanreiElement {
     return true;
   }
 
-  /** NVD-40: the column that was not laid out when its dialog was placed over it has a size: the dialog stands over it now. */
+  /**
+   * NVD-40: the column changed size while its dialog is drawn — or, not laid out when the dialog was placed over it, has
+   * a size now: the dialog stands over it as it is now.
+   */
   private columnSized() {
-    if (!this.columnUnsized) return;
-    if (!this.presented || !this.modal || !this.collapses || this.held) this.stopColumnWatch();
-    else if (this.placeColumn()) this.requestUpdate();
+    if (!this.presented || !this.modal || !this.collapses || this.held) {
+      this.columnSizes.stop();
+      return;
+    }
+    const before = this.place;
+    // Watched from the measure that placed it, the column is first reported as it was measured: nothing to draw again.
+    if (this.placeColumn() && Object.entries(this.place).some(([name, value]) => before[name] !== value)) this.requestUpdate();
   }
 
-  private stopColumnWatch() {
-    this.columnUnsized = false;
-    this.columnSizes.stop();
-  }
 
   protected override updated(changed: PropertyValues<this>) {
     // NVD-98: a drag the drawer no longer has a handle for (its presentation changed, it closed) ends as released.

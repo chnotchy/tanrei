@@ -823,6 +823,45 @@ test.describe('before it is defined', () => {
       expect(await page.evaluate(() => document.querySelectorAll('tanrei-keyboard-shortcut:not(:defined)').length)).toBe(0);
     });
   }
+
+  // A shortcut that holds no keys of its own is the cloak's: its box, on the baseline of the text beside it where the
+  // element's label stands once defined. The held baseline is a line of the label's text role, as the element draws
+  // its label, so an engine rounds its half-leading as it rounds the drawn label's: held on a line of no height, a
+  // small cap stood 0.98 px higher than drawn (Cupertino's label line of 17.98 px for a face of 13 px, in Chromium),
+  // and the line of text that held it grew when the shortcut was defined. Each line height below leaves a fractional
+  // leading in the default face. The cap's edges are a top and a deeper bottom (Cupertino's), under which the legend's
+  // line may reach: held as paddings around the line, they made each held cap a pixel taller than drawn.
+  for (const lineHeight of ['1.383', '1.5', '1.3333']) {
+    test(`KBS-15: under the cloak, a shortcut that holds no keys stands on the baseline of the text beside it where it is drawn once defined, as high as it is drawn, and the line it stands in keeps its height (a label line of ${lineHeight}, under edges of two depths)`, async ({ page }) => {
+      // Each shortcut holds one key, so its held box is that cap's, as high as the cap is drawn.
+      const line = (n: number, attributes: string) =>
+        `<p class="line" id="line-${n}">Press <tanrei-keyboard-shortcut id="cap-${n}" ${attributes} keys="k" label="K"></tanrei-keyboard-shortcut> or <tanrei-keyboard-shortcut id="slash-${n}" ${attributes} keys="/" label="Slash"></tanrei-keyboard-shortcut> to search.</p>`;
+      await page.setContent(`<!doctype html><html lang="en" data-tanrei-theme="light"><head><meta charset="utf-8"><title>before definition</title>
+        <style>${dist('tokens.css')}</style><style>${dist('shape.css')}</style><style>${dist('cloak.css')}</style>
+        <style>:root { --tanrei-comp-keyboard-shortcut-outline-width: 1px; --tanrei-comp-keyboard-shortcut-outline-bottom-width: 2px; --tanrei-comp-keyboard-shortcut-label-typescale-small-font-size: 13px; --tanrei-comp-keyboard-shortcut-label-typescale-small-line-height: ${lineHeight}; --tanrei-comp-keyboard-shortcut-label-typescale-medium-font-size: 15px; --tanrei-comp-keyboard-shortcut-label-typescale-medium-line-height: ${lineHeight}; }
+        body { margin: 16px; font: var(--tanrei-sys-typescale-body-font-weight) var(--tanrei-sys-typescale-body-font-size)/var(--tanrei-sys-typescale-body-line-height) var(--tanrei-sys-typescale-body-font-family); } p.line { margin: 8px 0; }</style></head>
+        <body data-tanrei-keyboard-convention="apple">${line(0, 'size="small"')}${line(1, '')}</body></html>`);
+      expect(await page.evaluate(() => !!customElements.get('tanrei-keyboard-shortcut'))).toBe(false);
+      const measure = () =>
+        page.evaluate(() =>
+          Object.fromEntries(
+            [...document.querySelectorAll('p.line, tanrei-keyboard-shortcut')].map((el) => {
+              const r = el.getBoundingClientRect();
+              return [el.id, { top: r.top, height: r.height }];
+            }),
+          ),
+        );
+      const before = await measure();
+      await page.addScriptTag({ type: 'module', content: dist('tanrei.bundle.js') });
+      await page.waitForFunction(() => !!customElements.get('tanrei-keyboard-shortcut'));
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const after = await measure();
+      for (const [id, held] of Object.entries(before)) {
+        expect(Math.abs(after[id].top - held.top), `${id}: its top, held ${held.top}, drawn ${after[id].top}`).toBeLessThan(0.1);
+        expect(Math.abs(after[id].height - held.height), `${id}: its height, held ${held.height}, drawn ${after[id].height}`).toBeLessThan(0.1);
+      }
+    });
+  }
 });
 
 test.describe('accessibility', () => {

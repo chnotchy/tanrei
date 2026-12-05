@@ -29,6 +29,11 @@ interface Step {
   props?: Record<string, unknown>;
   /** The text of the element marked `data-probe-text`, in the element or its holder. */
   text?: string;
+  /**
+   * The style attributes of elements in the element, by selector: what changes their size with no change of the DOM
+   * that a mutation observer hears (a text size set on one of them, a token written on it).
+   */
+  styles?: Record<string, string>;
   dir?: 'ltr' | 'rtl';
   zoom?: number;
   window?: { width: number; height: number };
@@ -64,6 +69,8 @@ interface Subject {
 
 const LONG = 'Your photos were moved to the shared album, and everyone in the family can now see and comment on them.';
 const SHORT = 'Moved.';
+/** The label size of a medium Button (the default size): written on one action, it changes that action's size alone. */
+const LABEL = '--tanrei-comp-button-label-typescale-medium-font-size';
 const WORDS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty';
 /** Changes every subject in a box goes through: narrower and wider, its text, the direction and a zoom. */
 const boxSteps = (wide: number, narrow: number, text: (long: boolean) => Step): Step[] => [
@@ -90,8 +97,6 @@ const SUBJECTS: Subject[] = [
   {
     name: 'snackbar, with its button controls (SNK-16, SNK-23, SNK-25)',
     tag: 'tanrei-snackbar',
-    known:
-      'it lays itself out in its resize watch report and watches its bar and its host, whose height the layout changes: a change of width that moves its action or its expand Button leaves them undelivered',
     props: { message: LONG, title: 'Album updated', action: 'Undo', closable: true, closeLabel: 'Close', expandLabel: 'Show more' },
     width: 600,
     height: 400,
@@ -101,8 +106,6 @@ const SUBJECTS: Subject[] = [
     name: 'snackbar, shown by a snackbar-host, with its button controls (SNK-13, SNK-16, SNK-23, SNK-25)',
     tag: 'tanrei-snackbar-host',
     spec: 'snackbar',
-    known:
-      'it lays itself out in its resize watch report and watches its bar and its host, whose height the layout changes: the window widened from 320 to 1280 takes its expand Button away and leaves them undelivered',
     props: {},
     show: { message: LONG, title: 'Album updated', action: 'Undo', closable: true, closeLabel: 'Close', expandLabel: 'Show more', duration: 'indefinite' },
     shown: 'tanrei-snackbar',
@@ -203,8 +206,6 @@ const SUBJECTS: Subject[] = [
   },
   {
     name: 'popover, with a button anchor and button actions (POP-7, POP-30)',
-    known:
-      'it lays its actions out in its resize watch report: its container is both what the layout reads (its width, which the row of actions widens) and what it changes (its height), so the browser reports a loop when a width change turns the actions from a row to a column; and its place beside the anchor follows a change of direction a frame later',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor', width: 'anchor', closable: true, closeLabel: 'Close' },
     html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,
@@ -226,6 +227,47 @@ const SUBJECTS: Subject[] = [
       { zoom: 1 },
       { window: { width: 900, height: 500 } },
       { window: { width: 1280, height: 720 } },
+    ],
+  },
+  {
+    // Its actions a column (fill: the longer label does not fit half the row), the container as wide as the actions in
+    // one row: the content and an action wider in the same frame — the container's width and the actions' own.
+    name: 'popover, as wide as its content, whose content and one button action change size in the same frame (POP-7, POP-15, POP-30)',
+    tag: 'tanrei-popover',
+    props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
+    html: `<p data-probe-text>Moved to the shared album.</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming data-probe-action>Manage</tanrei-button>`,
+    before: '<tanrei-button id="probe-anchor" variant="outlined">Storage</tanrei-button>',
+    width: 480,
+    height: 120,
+    steps: [
+      { styles: { '[data-probe-text]': 'font-size: 15px', '[data-probe-action]': `${LABEL}: 22px` } },
+      { styles: { '[data-probe-text]': '', '[data-probe-action]': '' } },
+      { styles: { '[data-probe-text]': 'font-size: 16px', '[data-probe-action]': `${LABEL}: 24px` } },
+      { styles: { '[data-probe-text]': 'font-size: 15px', '[data-probe-action]': `${LABEL}: 18px` } },
+      { styles: { '[data-probe-text]': '', '[data-probe-action]': '' } },
+      { styles: { '[data-probe-text]': 'font-size: 15px', '[data-probe-action]': 'min-inline-size: 140px' } },
+      { styles: { '[data-probe-text]': '', '[data-probe-action]': '' } },
+      { styles: { '[data-probe-text]': 'font-size: 16px', '[data-probe-action]': 'min-inline-size: 180px' } },
+      { styles: { '[data-probe-text]': 'letter-spacing: 1px', '[data-probe-action]': 'letter-spacing: 2px' } },
+      { styles: { '[data-probe-text]': '', '[data-probe-action]': '' } },
+    ],
+  },
+  {
+    // Its actions a column: one action's own width changes, and nothing else — the container follows it (POP-7) in the
+    // frame of the change. (A change that turns the actions is decided in the next frame: IMPLEMENTATION.md, popover.)
+    name: 'popover, as wide as its content, one of whose button actions changes size alone (POP-7, POP-15)',
+    tag: 'tanrei-popover',
+    props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
+    html: `<p data-probe-text>Moved.</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming data-probe-action>Manage</tanrei-button>`,
+    before: '<tanrei-button id="probe-anchor" variant="outlined">Storage</tanrei-button>',
+    width: 480,
+    height: 120,
+    steps: [
+      { styles: { '[data-probe-action]': `${LABEL}: 22px` } },
+      { styles: { '[data-probe-action]': '' } },
+      { styles: { '[data-probe-action]': `${LABEL}: 28px` } },
+      { styles: { '[data-probe-action]': `${LABEL}: 18px` } },
+      { styles: { '[data-probe-action]': '' } },
     ],
   },
   {
@@ -399,6 +441,7 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
       const text = probe.element.querySelector('[data-probe-text]') ?? probe.holder.querySelector('[data-probe-text]');
       if (text) text.textContent = step.text;
     }
+    for (const [selector, style] of Object.entries(step.styles ?? {})) probe.element.querySelector(selector)?.setAttribute('style', style);
     if (step.dir) probe.holder.dir = step.dir;
     if (step.zoom !== undefined) probe.holder.style.zoom = String(step.zoom);
   }

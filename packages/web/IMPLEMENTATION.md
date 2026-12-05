@@ -1775,12 +1775,13 @@ see them, and the arrow's filter is on the placed box (`shadeOn()`). A closed or
 closed one is taken out of the top layer once `exit()` resolves. **Warm tooltips**: the time is kept per window, beside
 the one showing tooltip; it is a wait, kept under reduced motion.
 
-**Triggers.** The gap between the anchor and the tooltip is measured by the document's `pointermove` listener, not
-drawn, so a press there reaches what is under it; the same listener sees the pointer leave when the browser sends no
-`pointerleave`. A touch long-press is the platform's `contextmenu` with `pointerType: 'touch'`, whose menu and callout it
-prevents; iOS Safari fires no `contextmenu` on a long-press, so there it does not open by touch. Escape is consumed
-(`preventDefault` and `stopImmediatePropagation` in the window's capture phase), so an enclosing dialog stays open. The
-delay attributes are milliseconds used as written: the motion dial scales the tokens, not these; `show-delay=""` is not 0.
+**Triggers.** The gap between the anchor and the tooltip is measured from the document's pointer moves
+(`DocumentPointerMoves`), not drawn, so a press there reaches what is under it; they see the pointer leave when the
+browser sends no `pointerleave`. A touch long-press is the platform's `contextmenu` with `pointerType: 'touch'`, whose
+menu and callout it prevents; iOS Safari fires no `contextmenu` on a long-press, so there it does not open by touch.
+Escape is consumed (`preventDefault` and `stopImmediatePropagation` in the window's capture phase), so an enclosing
+dialog stays open. The delay attributes are milliseconds used as written: the motion dial scales the tokens, not these;
+`show-delay=""` is not 0.
 
 **Semantics.** The text is `aria-description` on the anchor's focusable element — the first slotted element that is,
 holds or draws one (a Tanrei component takes it on its host and forwards it) — whether or not the tooltip is open.
@@ -1806,7 +1807,7 @@ writes back (`top`, `left`, its limits, the arrow's place) is divided by it. The
 date-time picker, search's docked view, FAB menu items and slider value indicator do the same, and a row of actions
 (`ActionPlacement`) is measured in its own pixels; `src/zoom.test.ts` checks each.
 
-**Size.** The container is as wide as its widest part, its actions counted as one row even while they are a column.
+**Size.** The container is as wide as its widest part, its actions counted by layout as one row, even when stacked.
 
 **Focus.** The container shows its focus indicator only when opened from the keyboard (a press leaves it quiet, whatever
 the browser decides for a focus a script moved). The top layer does not change the tab order, so the popover keeps it at
@@ -1821,7 +1822,7 @@ acted inside — is the popover's own: `registerOverlay()` (`src/primitives/dism
 picker or a search view opened from inside is not closed with it yet.
 
 **Hover and focus.** The waits are read from the `.timing` probe's `transition-delay` and `transition-duration` as each
-starts. While open by hover or focus, a window `pointermove` listener follows the pointer; the host hears
+starts. While open by hover or focus, the document's pointer moves are followed; the host hears
 `pointerenter`/`pointerleave` from its top-layer surface, and the **gap** between the anchor and the placed box
 (`data-side`) is measured, not drawn. A `click` on the opener while it is open by hover or focus adopts it: no event,
 focus moves in.
@@ -2611,12 +2612,12 @@ height rounded to the layout unit (1/64 px) but a length cut down to it, so a te
 two lines as a length are 43.984 (cupertino's 17 px × 1.2941), and what lay below moved; the text input rounds back to
 whole lines (`calc-size()` where available). Where script must decide in the report, watch what the decision reads, never
 what it changes, on a box above everything it changes (the chat composer watches a zero-height child `.width` of its
-capsule, not the capsule), and observe each part once (an element observed again is reported again as a new box). Where
-neither is possible, the report only asks the read phase, whose observer watches the root, so its writes are reported in
-the same frame — the frame after the change then draws the old state, a visible jump: say which part in the code. Ask the
-read phase when the element first observes too. `src/resize-loop.test.ts` changes every measuring component's width in a
-box of fixed size and expects each change drawn whole in its own frame; the snackbar and the popover, which still lay out
-in the report what changes the boxes they watch, are marked there as known to fail.
+capsule, not the capsule), observe each part once (an element observed again is reported again as a new box), and let
+go of what a render removes (it is reported once more, at a shallow depth). Where neither is possible, the report only
+asks the read phase, whose observer watches the root, so its writes are reported in the same frame — the frame after the
+change then draws the old state, a visible jump: say which part in the code. Ask the read phase when the element first
+observes too. `src/resize-loop.test.ts` changes every measuring component's width in a box of fixed size and expects each
+change drawn whole in its own frame.
 
 **The primitives** (`src/primitives/`, `src/styles/shape.ts`, `src/styles/icons.ts`, `src/styles/motion.ts`) each carry
 their own selectors and the component's own `--tanrei-comp-<name>-*` tokens, and know nothing of which component uses

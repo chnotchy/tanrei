@@ -12,6 +12,7 @@ import { decodePng } from '../../../test/png.js';
 import { PLACEMENTS, type TanreiTooltipPlacement, type TooltipArrow, placeTooltip } from './tooltip-placement.js';
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectGoneWhileSkipped } from '../../../test/skipped-exit.js';
+import { countListeners, listenersCounted } from '../../../test/window-listeners.js';
 
 const spec = loadSpec('tooltip');
 type P = Page;
@@ -114,6 +115,33 @@ test.describe('opening and closing', () => {
     await page.clock.runFor(1);
     expect(await isOpen(page, 'a')).toBe(false);
     expect(await log(page)).toEqual(['a:true', 'a:false']);
+  });
+
+  // What follows the pointer is heard through one listener on the document, kept from the tooltip's connection, never
+  // one added as the pointer comes and taken off as it goes: Playwright's WebKit on Linux restyles and lays out the
+  // whole document after a `pointermove` listener is added to it or taken off (test/window-listeners.ts). The first
+  // opening is left out of the count: what a page hears from its first surface on (MOT-3's acts) is added once.
+  test('TIP-1: from one hover to the next — the pointer resting on the anchor, onto the tooltip, and off both — no pointermove or pointerover listener is added to the window or the document or taken off, and the tooltip still closes after the hide delay', async ({ page }) => {
+    await mount(page, [f('a', {})]);
+    await pauseClock(page);
+    const hover = async () => {
+      await anchor(page, 'a').hover();
+      await page.clock.runFor(400);
+      expect(await isOpen(page, 'a')).toBe(true);
+      const s = await bounds(surface(page, 'a'));
+      await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2, { steps: 4 });
+      await page.clock.runFor(500);
+      expect(await isOpen(page, 'a')).toBe(true);
+      await page.mouse.move(2, 190);
+      await page.clock.runFor(300);
+      expect(await isOpen(page, 'a')).toBe(false);
+    };
+    await hover();
+    // Past the warm time (TIP-28), so that the second hover waits for the show delay as the first did.
+    await page.clock.runFor(await resolveToken(page, T('motion-warm-duration'), 'duration'));
+    await countListeners(page, 'pointer(move|over)');
+    await hover();
+    expect([await log(page), await listenersCounted(page)]).toEqual([['a:true', 'a:false', 'a:true', 'a:false'], []]);
   });
 
   test('TIP-2: keyboard focus opens it at once and losing focus closes it; focus by pointer does not open it', async ({ page, browserName }) => {

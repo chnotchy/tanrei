@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { checkCompatCode, checkRetiredTerms, checkWorkMarkers } from '../src/scans.js';
+import { checkCompatCode, checkRenamesRetired, checkRetiredTerms, checkWorkMarkers } from '../src/scans.js';
 import { leavesNothingBehind, tempDir } from '../src/test-tmp.js';
 
 leavesNothingBehind(after); // whatever tempDir() made is removed, and the file fails if something stays
@@ -49,6 +49,22 @@ test('a retired name that is the end of a longer, living name spares that name (
   const terms = JSON.stringify({ terms: [{ term: 'icon-button', notPrecededBy: 'absorbs-', since: '2026-09-27', reason: 'Icon button is a form of Button', replacedBy: 'Button with an icon and no label', allow: [] }] });
   const root = sandbox({ 'docs/governance/retired-terms.json': terms, 'specs/a.json': '{ "note": "list-absorbs-icon-button" }\n', 'specs/b.json': '{ "component": "icon-button" }\n' });
   assert.deepEqual(checkRetiredTerms(root), ['specs/b.json:1: "icon-button" was retired on 2026-09-27 (Icon button is a form of Button) — now: Button with an icon and no label']);
+});
+
+test('every token the Figma renames record is a retired name, but a name given to another token or only given a step is living', () => {
+  const renames = JSON.stringify({
+    $comment: 'x',
+    'tanrei/comp': { 'widget/gap/roomy': 'widget/gap/large', 'widget/gap/tight': 'widget/gap/small', 'widget/inset': 'widget/inset/medium' },
+    'tanrei/sys': { 'halo/thickness': 'halo/width' },
+    textStyles: { 'tanrei/typescale/note-big': 'tanrei/typescale/note', 'tanrei/typescale/note': 'tanrei/typescale/aside' },
+  });
+  const terms = JSON.stringify({ terms: [{ term: 'comp.widget.gap.roomy', since: '2026-11-19', reason: 'r', replacedBy: 'comp.widget.gap.large', allow: [] }, { term: 'typescale.note-big', since: '2026-09-22', reason: 'r', replacedBy: 'typescale.note', allow: [] }] });
+  const root = sandbox({ 'design/figma/renames.json': renames, 'docs/governance/retired-terms.json': terms });
+  assert.deepEqual(checkRenamesRetired(root), [
+    'design/figma/renames.json: tanrei/comp "widget/gap/tight" was renamed to "widget/gap/small", but docs/governance/retired-terms.json has no term for comp.widget.gap.tight',
+    'design/figma/renames.json: tanrei/sys "halo/thickness" was renamed to "halo/width", but docs/governance/retired-terms.json has no term for sys.halo.thickness',
+  ]);
+  assert.deepEqual(checkRenamesRetired(), []);
 });
 
 test('code kept for an old name or shape is refused in the packages and the specs; the platforms\' and Unicode\'s words are not', () => {

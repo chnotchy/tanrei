@@ -355,6 +355,22 @@ test.describe('the control height', () => {
       }
     }
   });
+
+  test('LST-53, LST-51: the fixtures drawn at a control height of 32 — every option of a medium list 32 tall, every option of a small list at least 32 (the small step, 24, held at the minimum target) and a two-line row 52, each item’s content whole inside it', async ({ page }) => {
+    await mountFixtures(page, spec, { icons: true, fixtures: [byId('single-selected-control-height-32'), byId('size-small-control-height-32')] });
+    // The spec's verify: at a control height of 32 a one-line option is 32 tall at either size, and the small list's
+    // option that holds a two-line row is that row's height: the one-line row and its second line.
+    const heights = { 'single-selected-control-height-32': [32, 32, 32], 'size-small-control-height-32': [32, 52, 32] } as const;
+    for (const [id, expected] of Object.entries(heights)) {
+      for (const [n, height] of expected.entries()) {
+        const box = await bounds(row(page, id, n));
+        expect(box.height, `${id} item ${n}`).toBeCloseTo(height, 1);
+        const content = await bounds(item(page, id, n).locator('.content').first());
+        expect(content.y, `${id} item ${n}: its content inside the item`).toBeGreaterThanOrEqual(box.y - 0.5);
+        expect(content.y + content.height, `${id} item ${n}`).toBeLessThanOrEqual(box.y + box.height + 0.5);
+      }
+    }
+  });
 });
 
 test.describe('press, feedback, corners and focus style', () => {

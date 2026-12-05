@@ -4,10 +4,10 @@
 // type, one key of the origin's storage, one set of attributes on `<html>`, one event.
 //
 // Every look is drawn the same way: on the whole page, by one stylesheet over the default system's on the root — what
-// differs from it, Theme Studio's page sheet — at the end of the head (`LOOK_SHEET_ID`). The default system has none;
-// a gallery example's is a file the build computes (lib/look-sheets.mjs), linked; the reader's own theme's is computed
-// in this browser and kept in IndexedDB (lib/custom-theme.ts), written in a `<style>`. Nothing is drawn under a scope
-// of a system's own but the figures that compare systems or are pinned to one, which say so.
+// differs from it, Theme Studio's page sheet — in the head, after the default system's (`LOOK_SHEET_ID`). The default
+// system has none; a gallery example's is a file the build computes (lib/look-sheets.mjs), linked; the reader's own
+// theme's is computed in this browser and kept in its storage (lib/custom-theme.ts), written in a `<style>`. Nothing is
+// drawn under a scope of a system's own but the figures that compare systems or are pinned to one, which say so.
 //
 //   `<html>`            data-theme             the scheme drawn, light or dark (the framework's styles and
 //                                              styles/tanrei-theme.css, which turns it into `color-scheme`)
@@ -16,26 +16,21 @@
 //                       data-tanrei-contrast   medium or high; absent for standard (the tokens are resolved at :root)
 //                       data-docs-look         the look: a shipped system's id, or `custom`, the reader's own theme
 //                       data-docs-custom       present while this browser keeps a theme of the reader's own
-//                       data-docs-appearance-pending  while the look's stylesheet is not in yet and nothing else holds the
-//                                              first paint for it: nothing of the page is drawn (styles/tanrei-theme.css)
-//                       data-docs-custom-missing  while the look is the reader's theme and IndexedDB, asked by the
-//                                              head's script, held no stylesheet for it: the key it is computed under
-//                       data-docs-look-late    on a page whose look's stylesheet was not in after `REVEAL_AFTER`, or could
-//                                              not be had: the page is drawn in the default system, and the sheet is
-//                                              kept for the next (the reader's theme's in IndexedDB, a file in the cache)
+//                       data-docs-look-late    on a page whose look's stylesheet could not be had before it was drawn: the
+//                                              page is drawn in the default system, and the reader's theme's sheet is
+//                                              computed and kept for the next page
 //                       data-docs-appearance-shared   present while the page shows an appearance from its address
 //   storage             `tanrei-docs-appearance`: `{ mode, contrast, look }` as JSON. Nothing else is read: a choice
 //                       kept under an older key is not carried over.
 //                       `tanrei-docs-custom-theme`: the reader's own theme, `{ hash, layer }` — the layer file Theme
 //                       Studio gave the docs (its Share menu; lib/custom-theme.ts writes it) and a hash of its text. The
 //                       look `custom` is one only while it is there.
-//                       `tanrei-docs-custom-sheet`: the key of the last stylesheet of it given to IndexedDB to keep.
-//   IndexedDB           `tanrei-docs`, store `sheets`: the stylesheet of the reader's theme — what differs from the
-//                       default system's on the root (Theme Studio's page sheet) — under the build's key and the
-//                       layer's hash; computed in a worker where it is not there (lib/custom-theme.ts).
+//                       `tanrei-docs-custom-sheet`: the stylesheet of the reader's theme — what differs from the
+//                       default system's on the root (Theme Studio's page sheet) — and its key, the build's and the
+//                       layer's hash, as `{ key, css }`: the last one computed (lib/custom-theme.ts), a few kilobytes.
 //   the page            `docs-appearance` (a CustomEvent on `document`, its detail the appearance shown) whenever it
 //                       changes — here, in another tab of the site (the `storage` event), with the device's scheme
-//                       while the mode is the device's, or because the look's stylesheet came too late for the page
+//                       while the mode is the device's, or because the look's stylesheet could not be had for the page
 //                       (`LATE_ATTR`, which the head's script sets and announces the same way). What is shown is read
 //                       from `<html>`: the header's controls say what is drawn, never what was asked for.
 //   the address         `?look=<id>&mode=<mode>&contrast=<contrast>`: a link to a page as someone else sees it. It is
@@ -45,13 +40,15 @@
 // The head's script (`appearanceBootstrap`, written by components/frame/ThemeProvider.astro in place of the framework's
 // own theme script) applies the stored or shared appearance before the first paint. It is made of the same functions
 // as the module below — each written as a function of its arguments alone, so that its text is the script — and never
-// a second copy of them. Under a gallery example it links the example's stylesheet: where the engine blocks rendering
-// on a stylesheet a script asks it to (`blocking="render"`), the first paint waits for it; elsewhere the page is hidden
-// until it has loaded. Under the reader's own theme it hides the page until the theme's stylesheet is in: read from
-// IndexedDB at once, else computed by lib/custom-theme.ts, which the module right after the head's script asks for
-// (components/frame/ThemeProvider.astro) — where the head's script found no sheet kept, at once, before the document is
-// parsed, and in the worker the head's script starts then (`EARLY_WORKER`). After `REVEAL_AFTER` it shows a hidden page
-// whatever happens — without the sheet, in the default system, which that page keeps.
+// a second copy of them. It puts the look's stylesheet where the parser reads it (`document.write`), so that every
+// engine holds the page's first paint for it, as it does for every stylesheet and script the head names: a gallery
+// example's `<link>`; the reader's own theme's `<style>`, from storage at once, else computed there and then by the
+// worker's script (lib/sheet-worker.mjs), which the head's script gives the parser as a classic script of the head —
+// the parser runs it, and the microtasks after it, before it reads the body. A stylesheet a script appends to the head
+// does not hold the first paint in Firefox or WebKit, and a page hidden until it came, with a time limit, was drawn in
+// the default system on a long page or a slow machine: the parser's work on the body came first.
+
+import { PAGE_SHEETS_EVENT } from '@tanrei/studio/page-sheets-event';
 
 export type Mode = 'system' | 'light' | 'dark';
 export type Contrast = 'standard' | 'medium' | 'high';
@@ -87,38 +84,21 @@ export const CUSTOM_LOOK = 'custom';
 /** Where the reader's own theme is kept: `{ hash, layer }`. */
 export const CUSTOM_KEY = 'tanrei-docs-custom-theme';
 export const CUSTOM_ATTR = 'data-docs-custom';
-export const PENDING_ATTR = 'data-docs-appearance-pending';
-/** On a page whose look's stylesheet was not in after `REVEAL_AFTER`, or could not be had: that look. The page is drawn in the default system, and the sheet is kept for the next. */
+/**
+ * On a page whose look's stylesheet could not be had before the page was drawn (its file did not load, or the reader's
+ * theme could not be computed): that look. The page is drawn in the default system, and the sheet is not put in by
+ * itself — it would move everything drawn; the reader's theme's is computed and kept for the next page.
+ */
 export const LATE_ATTR = 'data-docs-look-late';
-/**
- * Set by the head's script when IndexedDB holds no stylesheet for the reader's theme: the key it is to be computed
- * under. lib/custom-theme.ts computes it without asking IndexedDB a second time, and takes the mark away.
- */
-export const MISSING_ATTR = 'data-docs-custom-missing';
-/**
- * The property of `window` that holds the worker that computes the theme's stylesheet, where the head's script started
- * it (it found no sheet kept), until lib/custom-theme.ts takes it. Started from the head, while the document is still
- * being parsed, Firefox fetches the worker's script at once; started by a module, once the parser is busy with the
- * page's body, it fetched it only once the document was parsed (1.4 to 2.2 s after navigation on a Mac).
- */
-export const EARLY_WORKER = 'tanreiDocsSheetWorker';
-/** The look's stylesheet at the end of the head: a gallery example's `<link>`, or the reader's theme's `<style>`; none under the default system. */
+/** The look's stylesheet in the head: a gallery example's `<link>`, or the reader's theme's `<style>`; none under the default system. */
 export const LOOK_SHEET_ID = 'docs-look-sheet';
-/** Where the theme's stylesheet is kept (IndexedDB). */
-export const SHEET_STORE = { db: 'tanrei-docs', store: 'sheets' } as const;
+/** The worker's script, where the head's script gave it to the parser to compute the reader's theme's stylesheet. */
+export const SHEET_SCRIPT_ID = 'docs-look-sheet-script';
 /**
- * The key of the last stylesheet given to IndexedDB to keep (the origin's localStorage), which the head's script reads
- * at once: where it names another key, IndexedDB holds no sheet for the theme, and the head's script does not ask it
- * (which answers in tens of milliseconds, and up to half a second in WebKit while the page loads) before the sheet is computed. Where it names this key,
- * IndexedDB is asked; a sheet it does not hold after all (its write failed or is not done) is computed then.
+ * Where the reader's theme's stylesheet is kept (the origin's localStorage), read by the head's script at once: the
+ * last one computed, `{ key, css }`. Storage that cannot hold it has it computed again on the next page.
  */
-export const SHEET_HELD_KEY = 'tanrei-docs-custom-sheet';
-/**
- * The longest the page stays hidden for the look's stylesheet, in milliseconds. A sheet not in by then is not put in
- * on that page — it would move everything drawn: the page is drawn in the default system, its look says so, and the
- * sheet, once had, is kept for the next page (`LATE_ATTR`).
- */
-export const REVEAL_AFTER = 3000;
+export const SHEET_KEY = 'tanrei-docs-custom-sheet';
 /** Sent on `document` once the look's stylesheet is in, another took its place, or it was taken away: the root's tokens changed. */
 export const LOOK_SHEET_EVENT = 'docs-look-sheet';
 
@@ -144,42 +124,28 @@ export function normalize(value: unknown, looks: readonly string[], defaultLook:
   return { mode, contrast, look };
 }
 
-/** The reader's own theme as storage keeps it (parsed JSON, or nothing): its hash, or null where there is none, or none that can be read. */
-export function customOf(value: unknown): { hash: string } | null {
+/** The reader's own theme as storage keeps it (parsed JSON, or nothing): its hash and its layer, or null where there is none, or none that can be read. */
+export function customOf(value: unknown): { hash: string; layer: object } | null {
   const given = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
   const layer = given.layer && typeof given.layer === 'object' ? given.layer : null;
   if (typeof given.hash !== 'string' || !/^[0-9a-z]{1,32}$/.test(given.hash) || !layer) return null;
-  return { hash: given.hash };
+  return { hash: given.hash, layer };
 }
 
-/** The stylesheet IndexedDB keeps under `key`, given to `done` — or null where it keeps none, or fails. */
-export function readSheet(db: string, store: string, key: string, done: (css: string | null) => void): void {
-  try {
-    const open = indexedDB.open(db, 1);
-    open.onupgradeneeded = () => {
-      open.result.createObjectStore(store);
-    };
-    open.onsuccess = () => {
-      const base = open.result;
-      try {
-        const get = base.transaction(store, 'readonly').objectStore(store).get(key);
-        get.onsuccess = () => {
-          base.close();
-          done(typeof get.result === 'string' ? get.result : null);
-        };
-        get.onerror = () => {
-          base.close();
-          done(null);
-        };
-      } catch (e) {
-        base.close();
-        done(null);
-      }
-    };
-    open.onerror = () => done(null);
-  } catch (e) {
-    done(null);
-  }
+/** The stylesheet storage keeps (parsed JSON, or nothing), where it is the one of `key`; else null. */
+export function keptSheetOf(value: unknown, key: string): string | null {
+  const given = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  return given.key === key && typeof given.css === 'string' ? given.css : null;
+}
+
+/**
+ * An element of the head as markup for the parser (`document.write`): `name` with `attributes`, each value written as
+ * an attribute's, and an empty attribute where the value is ''.
+ */
+export function markupOf(name: string, attributes: Record<string, string>): string {
+  var out = '<' + name;
+  for (var attribute in attributes) out += ' ' + attribute + (attributes[attribute] === '' ? '' : '="' + attributes[attribute].replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"');
+  return out + (name === 'script' ? '></script>' : '>');
 }
 
 /** The reader's theme's stylesheet put in place: one `<style>` at the end of the head, named by its key, in the place of any look's sheet before it. */
@@ -231,37 +197,31 @@ export function attributesOf(appearance: Appearance, deviceDark: boolean, names:
 }
 
 /**
- * A gallery example's stylesheet linked at the end of the head as the look's sheet (`id`). `done` is called once: with
- * true at once where that link is the look's sheet already, else once it has loaded — the look's sheet before it taken
- * away then, so that the page is never drawn in neither — and with false where it could not be loaded (the link is
- * taken away). With `render`, the engine is asked to block rendering on it where it can (`blocking="render"`); the
- * answer is whether it does: where it does, the first paint waits for the sheet.
+ * A gallery example's stylesheet linked at the end of the head as the look's sheet (`id`), on a page drawn already (a
+ * look the reader chooses). `done` is called once: with true at once where that link is the look's sheet already, else
+ * once it has loaded — the look's sheet before it taken away then, so that the page is never drawn in neither — and
+ * with false where it could not be loaded (the link is taken away).
  */
-export function linkSheet(href: string, id: string, render: boolean, done: (loaded: boolean) => void): boolean {
-  var before = document.getElementById(id);
+export function linkSheet(href: string, id: string, done: (loaded: boolean) => void): void {
+  const before = document.getElementById(id);
   if (before && before.localName === 'link' && before.getAttribute('href') === href) {
     done(true);
-    return false;
+    return;
   }
-  var link = document.createElement('link') as HTMLLinkElement & { blocking?: DOMTokenList };
+  const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = href;
   // Every look's link is marked, the one still loading too: a look chosen meanwhile takes them all away.
   link.setAttribute('data-docs-look-sheet', '');
-  var blocks = false;
-  if (render && link.blocking && typeof link.blocking.supports === 'function' && link.blocking.supports('render')) {
-    link.blocking.add('render');
-    blocks = true;
-  }
-  link.addEventListener('load', function () {
-    // A link taken away meanwhile (another look was chosen, or the page could not wait for it) is no look's sheet.
+  link.addEventListener('load', () => {
+    // A link taken away meanwhile (another look was chosen) is no look's sheet.
     if (!link.isConnected) return;
-    var held = document.getElementById(id);
+    const held = document.getElementById(id);
     if (held && held !== link) held.remove();
     link.id = id;
     done(true);
   });
-  link.addEventListener('error', function () {
+  link.addEventListener('error', () => {
     if (!link.isConnected) return;
     link.remove();
     done(false);
@@ -269,13 +229,12 @@ export function linkSheet(href: string, id: string, render: boolean, done: (load
   // Named the look's sheet at once where it is the only one; beside another, once it has taken that one's place.
   if (!before) link.id = id;
   document.head.appendChild(link);
-  return blocks;
 }
 
 /** What the head's script and the module are told: the looks and the names. */
 export interface BootConfig {
   key: string;
-  /** The event sent on `document` when the head's script changes the appearance shown (a look that came too late). */
+  /** The event sent on `document` when the head's script changes the appearance shown (a look that could not be had). */
   event: string;
   /**
    * Every look that is a shipped system, the default first, with the address of the stylesheet that draws it over the
@@ -285,14 +244,14 @@ export interface BootConfig {
   defaultLook: string;
   names: { theme: string; tanreiTheme: string; mode: string; contrast: string; look: string };
   shared: string;
-  /** The look's stylesheet: its element's id, the root's marks while it is awaited and where it came too late, and how long the page waits for it. */
-  sheet: { id: string; pending: string; late: string; wait: number };
+  /** The look's stylesheet: its element's id, and the root's mark where it could not be had. */
+  sheet: { id: string; late: string };
   /**
    * The reader's own theme: where it is kept, its mark on the root, where its stylesheet is kept, the build that
-   * computes it, and the worker that does (its script's address, null where the build does not name it; and where the
-   * head's script leaves the worker it starts).
+   * computes it, and the worker's script that does (its address, null where the build does not name it; its element's
+   * id in the head; and the event it sends that element there, @tanrei/studio's `PAGE_SHEETS_EVENT`).
    */
-  custom: { key: string; look: string; available: string; missing: string; db: string; store: string; build: string; held: string; worker: string | null; early: string };
+  custom: { key: string; look: string; available: string; build: string; sheet: string; worker: string | null; script: string; event: string };
 }
 
 /**
@@ -308,8 +267,8 @@ export const bootConfig = (looks: string[], build = '', worker: string | null = 
   defaultLook: looks[0] ?? '',
   names: { theme: THEME_ATTR, tanreiTheme: TANREI_THEME_ATTR, mode: MODE_ATTR, contrast: CONTRAST_ATTR, look: LOOK_ATTR },
   shared: SHARED_ATTR,
-  sheet: { id: LOOK_SHEET_ID, pending: PENDING_ATTR, late: LATE_ATTR, wait: REVEAL_AFTER },
-  custom: { key: CUSTOM_KEY, look: CUSTOM_LOOK, available: CUSTOM_ATTR, missing: MISSING_ATTR, db: SHEET_STORE.db, store: SHEET_STORE.store, build, held: SHEET_HELD_KEY, worker, early: EARLY_WORKER },
+  sheet: { id: LOOK_SHEET_ID, late: LATE_ATTR },
+  custom: { key: CUSTOM_KEY, look: CUSTOM_LOOK, available: CUSTOM_ATTR, build, sheet: SHEET_KEY, worker, script: SHEET_SCRIPT_ID, event: PAGE_SHEETS_EVENT },
 });
 
 /** Where a theme's stylesheet is kept: under the build's key and the layer's hash. */
@@ -318,17 +277,20 @@ export const sheetKey = (build: string, hash: string) => `${build}:${hash}`;
 /**
  * The script of every page's head: before the first paint it shows the appearance the address shares, over the
  * stored one, else the stored one, else the default, and puts the look's stylesheet in. Storage that is blocked or
- * throws is a reader who has chosen nothing. Under a gallery example it links the example's sheet, which the first
- * paint waits for where the engine blocks rendering on it, and the page is hidden until it has loaded where it does
- * not. Under the reader's own theme the page is hidden until the theme's stylesheet is in, and two frames more: what
- * was measured under the default system's tokens is measured again before it is drawn. Where IndexedDB holds no sheet
- * for it, the script starts the worker that computes one (`EARLY_WORKER`, where the build names its script) and runs
- * at once the module after it, which takes the worker. A hidden page is shown after `REVEAL_AFTER` whatever happens: a
- * sheet not in by then is not used on that page (a gallery example's is fetched for the next one, `prefetch`), and the
- * change of look is announced as any other is (`docs-appearance`): the header then says what is drawn.
+ * throws is a reader who has chosen nothing.
+ *
+ * The look's stylesheet is written into the document where the script stands (`document.write`), for the parser to
+ * read as it reads the rest of the head: a stylesheet the parser puts in the head holds the first paint until it has
+ * loaded, and a script it puts there holds the parser until it has run, in every engine. Under a gallery example, its
+ * sheet's `<link>`. Under the reader's own theme, its sheet from storage, at once; where storage holds none for this
+ * build and theme, the worker's script, as a classic script: run by the parser, it gives its element the page sheet
+ * (`PAGE_SHEETS_EVENT`), which computes the theme's sheet in the microtasks that follow it — before the parser reads
+ * the body — and storage keeps it for the next page. A sheet that cannot be had (its file does not load, the theme
+ * cannot be computed, or the build names no worker's script, as under `astro dev`) leaves the page in the default
+ * system, and the change of look is announced as any other is (`docs-appearance`): the header then says what is drawn.
  */
 export function appearanceBootstrap(config: BootConfig): string {
-  return `(function(c){var me=document.currentScript,normalize=${normalize},sharedFrom=${sharedFrom},attributesOf=${attributesOf},customOf=${customOf},readSheet=${readSheet},placeSheet=${placeSheet},linkSheet=${linkSheet};var looks=Object.keys(c.looks),stored=null,custom=null;try{stored=JSON.parse(localStorage.getItem(c.key)||'null')}catch(e){}try{custom=customOf(JSON.parse(localStorage.getItem(c.custom.key)||'null'))}catch(e){}var asked=sharedFrom(location.search),given=stored&&typeof stored==='object'?stored:{},merged={};for(var k in given)merged[k]=given[k];if(asked)for(var a in asked)merged[a]=asked[a];var shown=normalize(merged,looks,c.defaultLook,!!custom),root=document.documentElement,attrs=attributesOf(shown,matchMedia('(prefers-color-scheme: dark)').matches,c.names);for(var n in attrs){if(attrs[n]===null)root.removeAttribute(n);else root.setAttribute(n,attrs[n])}if(asked)root.setAttribute(c.shared,'');if(custom)root.setAttribute(c.custom.available,'');var late=function(){root.setAttribute(c.names.look,c.defaultLook);root.setAttribute(c.sheet.late,shown.look);document.dispatchEvent(new CustomEvent(c.event,{detail:{appearance:{mode:shown.mode,contrast:shown.contrast,look:c.defaultLook},shared:!!asked}}))},href=c.looks[shown.look];if(href){var settled=false,blocks=linkSheet(href,c.sheet.id,true,function(loaded){settled=true;if(!loaded)late();root.removeAttribute(c.sheet.pending)});if(!blocks&&!settled){root.setAttribute(c.sheet.pending,'');setTimeout(function(){if(settled)return;var link=document.getElementById(c.sheet.id);if(link)link.remove();var next=document.createElement('link');next.rel='prefetch';next.href=href;document.head.appendChild(next);late();root.removeAttribute(c.sheet.pending)},c.sheet.wait)}}if(custom&&shown.look===c.custom.look){root.setAttribute(c.sheet.pending,'');var key=c.custom.build+':'+custom.hash;setTimeout(function(){if(!root.hasAttribute(c.sheet.pending))return;if(!document.getElementById(c.sheet.id))late();root.removeAttribute(c.sheet.pending)},c.sheet.wait);var held=null;try{held=localStorage.getItem(c.custom.held)}catch(e){}var answer=function(css){if(root.getAttribute(c.names.look)!==c.custom.look)return;if(css===null){root.setAttribute(c.custom.missing,key);if(c.custom.worker&&typeof Worker==='function')try{window[c.custom.early]=new Worker(c.custom.worker,{type:'module'})}catch(e){}if(me&&me.parentNode&&typeof MutationObserver==='function'){var start=function(){var next=me.nextElementSibling;while(next&&next.localName!=='script')next=next.nextElementSibling;if(!next)return false;if(next.type==='module'&&next.src){var early=document.createElement('script');early.type='module';early.src=next.src;document.head.appendChild(early)}return true};if(!start()){var parsed=new MutationObserver(function(){if(start())parsed.disconnect()});parsed.observe(me.parentNode,{childList:true})}}return}placeSheet(css,key,c.sheet.id);requestAnimationFrame(function(){requestAnimationFrame(function(){root.removeAttribute(c.sheet.pending)})})};if(held===key)readSheet(c.custom.db,c.custom.store,key,answer);else answer(null)}})(${JSON.stringify(config)})`;
+  return `(function(c){var normalize=${normalize},sharedFrom=${sharedFrom},attributesOf=${attributesOf},customOf=${customOf},keptSheetOf=${keptSheetOf},placeSheet=${placeSheet},markupOf=${markupOf};var looks=Object.keys(c.looks),stored=null,custom=null;try{stored=JSON.parse(localStorage.getItem(c.key)||'null')}catch(e){}try{custom=customOf(JSON.parse(localStorage.getItem(c.custom.key)||'null'))}catch(e){}var asked=sharedFrom(location.search),given=stored&&typeof stored==='object'?stored:{},merged={};for(var k in given)merged[k]=given[k];if(asked)for(var a in asked)merged[a]=asked[a];var shown=normalize(merged,looks,c.defaultLook,!!custom),root=document.documentElement,attrs=attributesOf(shown,matchMedia('(prefers-color-scheme: dark)').matches,c.names);for(var n in attrs){if(attrs[n]===null)root.removeAttribute(n);else root.setAttribute(n,attrs[n])}if(asked)root.setAttribute(c.shared,'');if(custom)root.setAttribute(c.custom.available,'');var late=function(){if(root.getAttribute(c.names.look)!==shown.look)return;root.setAttribute(c.names.look,c.defaultLook);root.setAttribute(c.sheet.late,shown.look);document.dispatchEvent(new CustomEvent(c.event,{detail:{appearance:{mode:shown.mode,contrast:shown.contrast,look:c.defaultLook},shared:!!asked}}))},href=c.looks[shown.look];if(href){document.write(markupOf('link',{rel:'stylesheet',href:href,id:c.sheet.id,'data-docs-look-sheet':''}));var link=document.getElementById(c.sheet.id);if(link)link.addEventListener('error',function(){if(!link.isConnected)return;link.remove();late()})}if(custom&&shown.look===c.custom.look){var key=c.custom.build+':'+custom.hash,css=null;try{css=keptSheetOf(JSON.parse(localStorage.getItem(c.custom.sheet)||'null'),key)}catch(e){}if(css!==null)placeSheet(css,key,c.sheet.id);else if(!c.custom.worker)late();else{document.write(markupOf('script',{src:c.custom.worker,id:c.custom.script}));var script=document.getElementById(c.custom.script),had=false,failed=function(why){console.warn('[docs] The stylesheet of the theme this browser keeps could not be computed ('+why+'): the page is drawn in the default system.');late()};if(!script)late();else{script.addEventListener(c.custom.event,function(event){had=true;event.detail.pageSheet(custom.layer).then(function(made){if(root.getAttribute(c.names.look)!==c.custom.look)return;placeSheet(made,key,c.sheet.id);try{localStorage.setItem(c.custom.sheet,JSON.stringify({key:key,css:made}))}catch(e){}},function(error){failed(error&&error.message||String(error))})});script.addEventListener('load',function(){if(!had)failed('its script gave no page sheet')});script.addEventListener('error',function(){failed('its script did not load')})}}}})(${JSON.stringify(config)})`;
 }
 
 /**
@@ -440,8 +402,8 @@ const announce = (shared: boolean) => document.dispatchEvent(new CustomEvent<App
 /**
  * The look's stylesheet in place, the one way for every look: a gallery example's linked — the one before it kept
  * until it has loaded, so that the page is never drawn in neither — the reader's own theme's put in by
- * lib/custom-theme.ts, and none for the default system, whose tokens are the root's. `late` is the look that came too
- * late for this page, which it goes on drawing in the default system (`look`), or null.
+ * lib/custom-theme.ts, and none for the default system, whose tokens are the root's. `late` is the look that could not
+ * be had for this page, which it goes on drawing in the default system (`look`), or null.
  */
 function showLook(look: string, late: string | null): void {
   const root = document.documentElement;
@@ -449,7 +411,6 @@ function showLook(look: string, late: string | null): void {
   root.toggleAttribute(CUSTOM_ATTR, custom !== null);
   if (late) root.setAttribute(LATE_ATTR, late);
   else root.removeAttribute(LATE_ATTR);
-  root.removeAttribute(PENDING_ATTR);
   const href = sheetsOnPage()[look];
   // A link still loading for another look is no longer asked for.
   for (const link of document.querySelectorAll('link[data-docs-look-sheet]')) if (link.id !== LOOK_SHEET_ID && link.getAttribute('href') !== href) link.remove();
@@ -460,7 +421,7 @@ function showLook(look: string, late: string | null): void {
   }
   if (href) {
     if (current?.localName === 'link' && current.getAttribute('href') === href) return;
-    linkSheet(href, LOOK_SHEET_ID, false, (loaded) => {
+    linkSheet(href, LOOK_SHEET_ID, (loaded) => {
       if (loaded) return announceSheet();
       console.warn(`[docs] The stylesheet of ${look} could not be loaded: the page is drawn in the default system.`);
       if (root.getAttribute(LOOK_ATTR) !== look) return;
@@ -552,8 +513,8 @@ if (typeof document !== 'undefined' && typeof matchMedia === 'function') {
     }
     show(readStored(looksOnPage()), false, false);
   });
-  // The reader's theme, where the head's script found it the look: its stylesheet, if IndexedDB did not hold it (and,
-  // where the page could not wait for it, kept for the next page). The head's module (ThemeProvider.astro) has asked for
-  // it already, before any module that defines an element runs: this asks for the same, and waits for that.
+  // The reader's theme, where the head's script found it the look: its stylesheet is in already, from storage or
+  // computed before the body was read. Where it could not be had there (`LATE_ATTR`), it is computed in the worker and
+  // kept for the next page.
   if (document.documentElement.getAttribute(LOOK_ATTR) === CUSTOM_LOOK || document.documentElement.getAttribute(LATE_ATTR) === CUSTOM_LOOK) void drawCustom();
 }

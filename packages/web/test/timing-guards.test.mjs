@@ -526,7 +526,7 @@ export const RULES = {
       'src/components/tab-view/tab-view.test.ts': 6,
       'src/components/table-of-contents/table-of-contents.test.ts': 5,
       'src/components/table/table.test.ts': 21,
-      'src/components/tabs/tabs.test.ts': 7,
+      'src/components/tabs/tabs.test.ts': 6,
       'src/components/tag-group/tag-group.test.ts': 10,
       'src/components/tag/tag.test.ts': 11,
       'src/components/text-field/text-field.test.ts': 1,
@@ -680,7 +680,9 @@ const PLANTED = {
 const files = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === 'generated' || entry.name === 'fixtures' ? [] : files(file);
+    // test-results/ holds what a run that may still be going writes and removes (the harsh self tests keep their own
+    // under test/harsh/self): reading it races that run, and it holds no source.
+    if (entry.isDirectory()) return ['generated', 'fixtures', 'test-results'].includes(entry.name) ? [] : files(file);
     return /\.ts$/.test(entry.name) ? [file] : [];
   });
 

@@ -318,12 +318,10 @@ function expected(component: Component, action: Action, before: Seen, after: See
         return { heard: [heard], open: held && component !== 'popover' ? true : undefined, focus: opened(component, true, before) };
       }
       const heard = component === 'popover' ? ['toggle:false:press'] : held ? [] : [close('press')];
-      // Not checked for a menu or a docked picker closed by a press on its anchor in WebKit: the press takes focus from
-      // inside it to the page (a click gives a button no focus there) before the product closes it, which then finds
-      // focus outside it and leaves it on the page, where MNU-1 has it go back to the anchor and DTM-4 to the element
-      // that had it as the picker opened.
-      const focus = (component === 'menu' || component === 'date-time-picker') && model.engine === 'webkit' ? null : returned(component, model, before);
-      return { heard: [heard], open: held && component !== 'popover' ? false : undefined, focus };
+      // In WebKit on macOS the press takes focus from inside the surface to the page, or to the non-modal <dialog> that
+      // holds the anchor (a click gives a button no focus there), before the product closes it: that is no focus leaving
+      // (POP-21, MNU-5, DTM-5), and focus lost from it goes back all the same (POP-22, MNU-1, DTM-4).
+      return { heard: [heard], open: held && component !== 'popover' ? false : undefined, focus: returned(component, model, before) };
     }
     case 'script-open': {
       const drawn = after.anchorDrawn && (component === 'menu' || component === 'date-time-picker' || after.inSight !== 'none');
@@ -339,12 +337,10 @@ function expected(component: Component, action: Action, before: Seen, after: See
       return { heard: [[]], focus: 'kept' };
     case 'press-outside': {
       if (!shown) return { heard: [[]], focus: null };
-      // POP-22: a press that lands on nothing focusable gives focus back to the opener; SEL-27: a select keeps it.
-      // Not checked for the menu: it gives focus back to its anchor as it closes, and the press then takes it to the page
-      // (the body), where MNU-1 has it go back to the anchor — the popover and the select hold it there after the press
-      // (POP-22, SEL-27); the menu does not yet.
-      // The same for the docked picker, where DTM-4 has it go back to the element that had it as the picker opened.
-      const focus = component === 'combobox' || component === 'menu' || component === 'date-time-picker' ? null : component === 'select' ? (before.focus === '#s' ? '#s' : null) : returned(component, model, before);
+      // POP-22, MNU-1, DTM-4: a press that lands on nothing focusable gives focus back to the opener, the anchor, or the
+      // element that had it as the picker opened; SEL-27: a select keeps it. CMB-30: a combobox's field is a text field,
+      // which such a press takes focus from to the page, as from any field (CMB-29 then resolves its text).
+      const focus = component === 'combobox' ? 'body' : component === 'select' ? (before.focus === '#s' ? '#s' : null) : returned(component, model, before);
       return { heard: [[close('outside')]], focus };
     }
     case 'focus-elsewhere': {
@@ -550,12 +546,6 @@ for (const run of sequences()) {
   const { config } = run;
   test(`${run.title}: ${SUBJECTS[config.component].ids}: after every step of a seeded run of openings and closings by pointer, keyboard and script, window sizes, the anchor hidden and shown, focus moved, the direction switched and the page scrolled, the surface is on top, beside its anchor and inside the window, focus is where the spec puts it, it closes only for a reason the spec names, and a closed surface leaves nothing in the top layer`, async ({ page, browserName }) => {
     const margin = await mount(page, config);
-    // Left out: in WebKit a press on an anchor inside a non-modal <dialog> gives focus to the dialog, and the open
-    // popover, menu and docked picker take that for focus leaving them — they emit close with the reason focus-out, and
-    // the press then opens them again (the popover by its toggle, the menu and the picker by the product's own toggle),
-    // where a press on the anchor is never a press outside and one press never closes and opens again (POP-21, MNU-5,
-    // DTM-5). A press on the opener of an open surface is not drawn there until they hold that focus as their anchor's.
-    const pressWhileOpen = !(browserName === 'webkit' && config.container === 'dialog' && HELD_BY_PRODUCT(config.component));
     await settle(page);
     const done: Action[] = [];
     const model: Model = { focusBeforeOpen: 'body', engine: browserName, container: config.container };
@@ -566,7 +556,7 @@ for (const run of sequences()) {
     const count = run.steps ? run.steps.length : STEPS;
     for (let step = 0; step < count; step++) {
       const before = await observe(page, config.component);
-      const action: Action = run.steps ? run.steps[step]! : nextAction(run.rng, config.component, config.container, { open: before.open, hidden, scrolledOut }, { pressWhileOpen });
+      const action: Action = run.steps ? run.steps[step]! : nextAction(run.rng, config.component, config.container, { open: before.open, hidden, scrolledOut });
       done.push(action);
       const fail = (what: string) => {
         const replay = JSON.stringify({ page: config, steps: done });

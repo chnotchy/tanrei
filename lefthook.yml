@@ -19,8 +19,9 @@ pre-commit:
       glob: "**/*.png"
       run: TANREI_CHECK_STAGED=1 node packages/tools/src/cli.js baselines
     parity:
-      # What is being committed, not the working tree (TANREI_CHECK_STAGED reads the git index).
-      run: TANREI_CHECK_STAGED=1 node packages/tools/src/cli.js parity
+      # What is being committed, not the working tree (TANREI_CHECK_STAGED reads the git index). A fixture new on the
+      # branch may lack its baseline here (TANREI_LOCAL_HOOK): it is recorded on CI after the push, and CI requires it.
+      run: TANREI_CHECK_STAGED=1 TANREI_LOCAL_HOOK=1 node packages/tools/src/cli.js parity
 commit-msg:
   commands:
     conventional:
@@ -28,4 +29,4 @@ commit-msg:
 pre-push:
   commands:
     drift:
-      run: node packages/tools/src/cli.js drift
+      run: TANREI_LOCAL_HOOK=1 node packages/tools/src/cli.js drift

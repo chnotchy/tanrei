@@ -101,15 +101,17 @@ export function checkWorkMarkers(root = REPO_ROOT) {
   return problems;
 }
 
+// `notFollowedBy` (a regular expression) spares a longer name that a retired one is a prefix of: `-` is a word break,
+// so retiring `tanrei-fab` would otherwise also flag `tanrei-fab-menu`. `notPrecededBy` does the same for a name that
+// ends with the retired one (such as `list-absorbs-icon-button`).
+const termPattern = (t) => new RegExp(`${t.notPrecededBy ? `(?<!${t.notPrecededBy})` : ''}\\b${t.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b${t.notFollowedBy ? `(?!${t.notFollowedBy})` : ''}`, t.caseSensitive === false ? 'i' : '');
+
 /** A name the project stopped using must not survive in hand-written files (a NOTICE, a README, a comment). */
 export function checkRetiredTerms(root = REPO_ROOT) {
   if (!fs.existsSync(path.join(root, RETIRED))) return [];
   const { terms } = JSON.parse(fs.readFileSync(path.join(root, RETIRED), 'utf8'));
   const problems = [];
-  // `notFollowedBy` (a regular expression) spares a longer name that a retired one is a prefix of: `-` is a word break,
-  // so retiring `tanrei-fab` would otherwise also flag `tanrei-fab-menu`. `notPrecededBy` does the same for a name that
-  // ends with the retired one (such as `list-absorbs-icon-button`).
-  const compiled = terms.map((t) => ({ ...t, pattern: new RegExp(`${t.notPrecededBy ? `(?<!${t.notPrecededBy})` : ''}\\b${t.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b${t.notFollowedBy ? `(?!${t.notFollowedBy})` : ''}`, t.caseSensitive === false ? 'i' : '') }));
+  const compiled = terms.map((t) => ({ ...t, pattern: termPattern(t) }));
   const src = sources(root, terms.map((t) => t.term));
   for (const rel of src.files) {
     if (rel === RETIRED) continue;
@@ -120,6 +122,33 @@ export function checkRetiredTerms(root = REPO_ROOT) {
       if (!t.pattern.test(text)) continue;
       const line = text.split('\n').findIndex((l) => t.pattern.test(l)) + 1;
       problems.push(`${rel}:${line}: "${t.term}" was retired on ${t.since} (${t.reason}) — now: ${t.replacedBy}`);
+    }
+  }
+  return problems;
+}
+
+const RENAMES = 'design/figma/renames.json';
+/** A Figma name of a collection of the renames file → the token name the sources write. */
+const TOKEN_PREFIX = { 'tanrei/sys': 'sys.', 'tanrei/comp': 'comp.', 'tanrei/comp.color': 'comp.' };
+const tokenName = (collection, figma) => (collection === 'textStyles' ? figma.replace(/^tanrei\//, '') : `${TOKEN_PREFIX[collection] ?? ''}${figma}`).replaceAll('/', '.');
+
+/**
+ * Every token the vocabulary renamed (the Figma renames file records each, for the sync) is a retired name too, so a
+ * term of the retired list must catch its old name. Two old names are living: one that a later rename gave to another
+ * token, and one that a rename only added a step to (`gap` → `gap/medium`), which still names the family of steps.
+ */
+export function checkRenamesRetired(root = REPO_ROOT) {
+  if (!fs.existsSync(path.join(root, RENAMES)) || !fs.existsSync(path.join(root, RETIRED))) return [];
+  const renames = JSON.parse(fs.readFileSync(path.join(root, RENAMES), 'utf8'));
+  const patterns = JSON.parse(fs.readFileSync(path.join(root, RETIRED), 'utf8')).terms.map(termPattern);
+  const problems = [];
+  for (const [collection, map] of Object.entries(renames)) {
+    if (collection.startsWith('$')) continue;
+    const living = new Set(Object.values(map));
+    for (const [old, now] of Object.entries(map)) {
+      if (living.has(old) || now.startsWith(`${old}/`)) continue;
+      const name = tokenName(collection, old);
+      if (!patterns.some((p) => p.test(name))) problems.push(`${RENAMES}: ${collection} "${old}" was renamed to "${now}", but ${RETIRED} has no term for ${name}`);
     }
   }
   return problems;

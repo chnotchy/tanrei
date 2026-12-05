@@ -41,6 +41,10 @@ import {
   holdPageScroll,
   hostAria,
   hourOf12,
+  keepOverlayFocusAfterPress,
+  focusLostFrom,
+  focusedByAnchorPress,
+  watchPress,
   hourText,
   isoOf,
   keyboardCover,
@@ -606,6 +610,13 @@ export class TanreiDateTimePicker extends TanreiElement {
     },
   });
   private closeRequested = false;
+  /** DTM-5: the reason of the close it last asked for, until the picker closes or opens. */
+  private closeReason: TanreiDateTimePickerCloseReason | null = null;
+  /**
+   * DTM-4: focus left the picker for nowhere (the page) last time it left it while open — a press on something that takes
+   * no focus, or a blur. Only focus that was in the picker is given back from the page: focus that never was stays.
+   */
+  private focusLost = false;
   /** The choice the picker opened with, in the mode's form (DTM-6). */
   private openedWith: Record<End, string> = { value: '', start: '', end: '' };
   /** DTM-4: where focus was when it opened. */
@@ -672,6 +683,8 @@ export class TanreiDateTimePicker extends TanreiElement {
   constructor() {
     super();
     this.addEventListener('focusout', this.onFocusOut);
+    // DTM-5: a press on the anchor or the opener is seen from now on (focusedByAnchorPress).
+    watchPress();
   }
 
   override connectedCallback() {
@@ -1020,6 +1033,7 @@ export class TanreiDateTimePicker extends TanreiElement {
   private requestClose(reason: TanreiDateTimePickerCloseReason) {
     if (!this.open || this.closeRequested) return;
     this.closeRequested = true;
+    this.closeReason = reason;
     this.dispatchEvent(new CustomEvent<TanreiDateTimePickerCloseDetail>('close', { detail: { reason } }));
   }
 
@@ -2081,8 +2095,13 @@ export class TanreiDateTimePicker extends TanreiElement {
   }
 
   /** Whether `node` is the anchor or the opener, or inside one. */
+  /** The anchor and the opener of a docked picker. */
+  private anchors(): (HTMLElement | null)[] {
+    return [this.anchorElement, this.openerElement];
+  }
+
   private atAnchor(node: Node | null): boolean {
-    return [this.anchorElement, this.openerElement].some((element) => !!element && !!node && (element === node || element.contains(node) || !!element.shadowRoot?.contains(node)));
+    return this.anchors().some((element) => !!element && !!node && (element === node || element.contains(node) || !!element.shadowRoot?.contains(node)));
   }
 
   private get surface(): HTMLElement | null {
@@ -2166,10 +2185,17 @@ export class TanreiDateTimePicker extends TanreiElement {
     if (!focusable) event.preventDefault();
   };
 
-  /** DTM-5: focus moving out of a docked picker — anywhere but its anchor and opener — asks to close. */
+  /**
+   * DTM-5: focus moving out of a docked picker — anywhere but its anchor and opener, whose own press decides, and the
+   * element that holds them where the browser gives that one the press's focus (WebKit gives a pressed button none:
+   * focusedByAnchorPress) — asks to close.
+   */
   private readonly onFocusOut = (event: FocusEvent) => {
-    if (!this.open || this.inline || !this.cfg || this.modal) return;
+    if (!this.open || this.inline) return;
     const to = event.relatedTarget as Node | null;
+    // DTM-4: lost from it, for withdraw() to give back.
+    this.focusLost = !to || focusedByAnchorPress(to, this.anchors());
+    if (!this.cfg || this.modal || this.focusLost) return;
     if (!to || to === this || this.contains(to) || this.renderRoot.contains(to) || this.atAnchor(to)) return;
     if (to instanceof Element && (to.getRootNode() as ShadowRoot).host && this.renderRoot.contains((to.getRootNode() as ShadowRoot).host)) return;
     this.requestClose('focus-out');
@@ -2430,6 +2456,7 @@ export class TanreiDateTimePicker extends TanreiElement {
   private present() {
     const surface = this.surface;
     if (!surface || this.shown || !this.isConnected) return;
+    this.focusLost = false;
     if (this.inline) {
       // Drawn in place where the page wrote it, it is no overlay somebody opened, and takes no focus (DTM-3 speaks of a
       // picker that opens): the dialog is marked open, not shown — `show()` runs the dialog's focusing steps, which
@@ -2480,9 +2507,12 @@ export class TanreiDateTimePicker extends TanreiElement {
   private show(surface: HTMLElement, cover: number | null) {
     // DTM-4: where focus is — or, opened above a surface of the same turn that has not given focus in yet (a dialog, a
     // sheet, another picker: focus is in it, where its `showModal()` gave it), where that surface gives it: focus returns
-    // there when the picker closes. The ring is the focus's that is there now (DTM-3).
+    // there when the picker closes. The ring is the focus's that is there now (DTM-3). Focus that a press on the anchor
+    // or the opener gave the element that holds it (WebKit gives a pressed button none: focusedByAnchorPress) is the
+    // anchor's or the opener's, as it is in the engines that focus a pressed button.
     const active = deepActive();
-    this.returnTo = modalLayer.opener();
+    const had = modalLayer.opener();
+    this.returnTo = focusedByAnchorPress(had, this.anchors()) ? null : had;
     this.openedRing = !!active && active !== document.body && active.matches(':focus-visible');
     this.shown = true;
     surface.inert = false;
@@ -2581,19 +2611,23 @@ export class TanreiDateTimePicker extends TanreiElement {
     return this.renderRoot.querySelector<HTMLElement>(`.selector[data-unit='${this.shownUnit}']`);
   }
 
-  /** DTM-4: focus back where it was when the picker opened (the opener, then the anchor, when that is gone). */
-  private returnFocus() {
+  /**
+   * DTM-4: focus back where it was when the picker opened (the opener, then the anchor, when that is gone): the element
+   * that took it, or null where none could.
+   */
+  private returnFocus(): HTMLElement | null {
     const candidates = [this.returnTo, this.openerElement, this.anchorElement];
     for (const element of candidates) {
       if (element instanceof HTMLElement && element.isConnected && !element.closest('[inert]') && element !== document.body) {
         element.focus();
         const now = deepActive();
-        if (now === element || (!!now && (element.shadowRoot?.contains(now) || element.contains(now)))) return;
+        if (now === element || (!!now && (element.shadowRoot?.contains(now) || element.contains(now)))) return element;
       }
     }
     // Nowhere to go back to: focus does not stay in a closed picker.
     const active = deepActive() as HTMLElement | null;
     if (active && this.inside(active)) active.blur();
+    return null;
   }
 
   /** Whether `node` is in the picker, its shadow root, or the shadow root of an element it draws. */
@@ -2606,15 +2640,25 @@ export class TanreiDateTimePicker extends TanreiElement {
     return false;
   }
 
-  /** DTM-4, DTM-35: out of the top layer (fading), the page given back, focus back where it was if it was inside. */
-  private withdraw(restoreFocus = true) {
+  /**
+   * DTM-4, DTM-35: out of the top layer (fading), the page given back, focus back where it was if it was inside or lost
+   * from it to the page. `reason` is the close the picker asked for, where it asked for one (DTM-5).
+   */
+  private withdraw(restoreFocus = true, reason: TanreiDateTimePickerCloseReason | null = null) {
     const surface = this.surface;
     // DTM-51: closed while it waits for its anchor, it has shown nothing: it waits no longer.
     if (this.waiting) this.stopFollowing();
     if (!this.shown) return;
     this.shown = false;
+    // DTM-4, POP-22: focus lost from it — taken from inside it to the page by a press that landed on nothing that takes
+    // focus: a press on the anchor in WebKit on macOS, where a click focuses no button, and which there gives focus to
+    // the element that holds the anchor where one takes it (a non-modal dialog) — goes back as focus inside it does.
+    // Focus on the page that never was in it stays there.
     const active = deepActive();
     const inside = !!active && this.inside(active);
+    const lost = this.focusLost && focusLostFrom(active, this.anchors());
+    this.focusLost = false;
+    const docked = !(surface instanceof HTMLDialogElement);
     this.stopFollowing();
     this.listen(false);
     window.removeEventListener('resize', this.onWindow);
@@ -2642,7 +2686,13 @@ export class TanreiDateTimePicker extends TanreiElement {
       if (!running.length || !surface.checkVisibility({ contentVisibilityAuto: true })) finish();
       else void Promise.allSettled(running.map((animation) => animation.finished)).then(finish);
     }
-    if (restoreFocus && inside) this.returnFocus();
+    if (restoreFocus && (inside || lost)) {
+      const back = this.returnFocus();
+      // DTM-4, POP-22: a press outside closes a docked picker as it goes down, before it moves focus; landing on nothing
+      // that takes focus, it then takes focus from where it went back to the page, which takes it again once the press
+      // is over. A modal picker's scrim closes it on the click, once the press is over.
+      if (reason === 'outside' && docked && back) keepOverlayFocusAfterPress(back);
+    }
     this.returnTo = null;
     // DTM-35: what closing began inside it — the colors of the day or the control that focus left — begins in the
     // first frame drawn after this task, as its exit does (statesFromNextFrame). WebKit dated it from the frame drawn
@@ -2726,10 +2776,12 @@ export class TanreiDateTimePicker extends TanreiElement {
 
   protected override updated(changed: PropertyValues<this>) {
     if (changed.has('open') || changed.has('presentation') || changed.has('inline')) {
+      const reason = this.closeReason;
       this.closeRequested = false;
+      this.closeReason = null;
       if (changed.has('presentation') && this.shown) this.withdraw(false);
       if (this.open) this.present();
-      else this.withdraw();
+      else this.withdraw(true, reason);
     }
     this.syncOpener();
     this.linkPanels();

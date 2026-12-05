@@ -151,9 +151,10 @@ export default defineConfig({
     // and writes into a file named by its contents (src/lib/look-sheets.mjs). What a figure's stage holds takes the room
     // it is drawn in before its elements are defined: the web package's cloak, scoped to the stages (src/lib/stage-cloak.mjs).
     plugins: [tanreiStudio(), elementModulesPlugin(), sheetKeyPlugin(repoRoot), sheetWorkerPlugin(), lookSheetsPlugin(config.namespace), stageCloakPlugin()],
-    // The stylesheet of the reader's own theme is computed in a worker (@tanrei/studio/page-sheet), a module bundled
-    // apart, which runs Theme Studio's core: the Studio's plugin bundles it too.
-    worker: { format: 'es', plugins: () => [tanreiStudio()] },
+    // The stylesheet of the reader's own theme is computed in a worker (@tanrei/studio/page-sheet), bundled apart,
+    // which runs Theme Studio's core: the Studio's plugin bundles it too. It is bundled as a classic script, one file:
+    // the head's script also gives it to the parser, to compute a sheet no page has kept before the page is drawn.
+    worker: { format: 'iife', plugins: () => [tanreiStudio()] },
     // Pages import tokens, specs and the status matrix straight from the repository root.
     server: { fs: { allow: [repoRoot] } },
     // A font file stays a file, however small: inlined, it would be in the stylesheet every page loads, and a face is

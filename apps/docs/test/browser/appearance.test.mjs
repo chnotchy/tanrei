@@ -22,12 +22,11 @@ import { register } from 'node:module';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
-import { sheetKept, slowIndexedDB, until } from './kept-sheet.mjs';
 import { bounded, engines, launch, settlePage } from './launch.mjs';
 
 register('../vite-shim.mjs', import.meta.url);
 const { strings } = await import('../../src/lib/i18n.ts');
-const { APPEARANCE_KEY, CUSTOM_KEY, CUSTOM_LOOK, LATE_ATTR, LOOK_SHEET_ID, PENDING_ATTR, REVEAL_AFTER, SHEET_STORE } = await import('../../src/lib/appearance.ts');
+const { APPEARANCE_KEY, CUSTOM_KEY, CUSTOM_LOOK, LATE_ATTR, LOOK_SHEET_ID } = await import('../../src/lib/appearance.ts');
 
 const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
@@ -52,24 +51,13 @@ after(async () => {
   await host?.close();
 });
 
-const PAGE = '/components/button/';
 /**
- * The page of a test whose subject is a gallery example's look on a page as it loads (a shared link, the next page),
- * not what the button's page holds. Firefox does not block rendering on the look's link (`blocking="render"`), so the
- * page stays hidden until the link's `load`, and is drawn in the default system, late by design, where that has not
- * come within `REVEAL_AFTER`. What keeps it from coming is not the sheet's delivery but the page's own work: Firefox
- * handles the sheet's response on the page's main thread, which it gives first to parsing the document and running its
- * modules. The button's page is about 1 MB of markup; this one about a tenth of that. Measured in Firefox, the look's
- * sheet linked by the head's script (`?look=cupertino`), each page in a new context: on a Mac, the sheet's response was
- * complete about 50 ms after navigation and its `load` came about 470 ms after, just after the parse ended (the
- * button's page; the same with the sheet already in the context's cache), and about 120 ms after it was linked when the
- * document's own bytes were held back, so that the parser waited. In CI's container image with six tenths of a CPU
- * (a runner's job runs three files at once, each with its browser, on four), the button's page was late in 5 runs of 6, its reveal timer finding no sheet and its
- * response not yet in the page's resource timing although the host had sent it within a second; with the sheet in the
- * cache, in 3 of 6; this page in none of 6. A page that must show components (a stage, the playground) under a look
- * stays the button's, and is asserted as drawn, late or not.
+ * The page of every test: a component's, the heaviest kind (the button's is about 1 MB of markup). A look's stylesheet a
+ * script appended to the head was handled in Firefox only once the parse of such a page was done, and the page, hidden
+ * for it with a time limit, was drawn in the default system on a slow machine; the head's script now writes the link
+ * where the parser reads it, which every engine holds the first paint for.
  */
-const LOOK_PAGE = '/foundations/accessibility/';
+const PAGE = '/components/button/';
 const WIDE = { width: 1440, height: 900 };
 const COMPACT = { width: 390, height: 800 };
 const en = strings('en');
@@ -245,7 +233,7 @@ for (const engine of ENGINES) {
           window.firstSeen = { theme: document.documentElement.dataset.theme, look: document.documentElement.dataset.docsLook, contrast: document.documentElement.getAttribute('data-tanrei-contrast') };
         });
       });
-      await next.goto(`${origin}${LOOK_PAGE}`);
+      await next.goto(`${origin}${PAGE}`);
       await settled(next);
       assert.deepEqual(await next.evaluate(() => window.firstSeen), { theme: 'dark', look: GALLERY_LOOK, contrast: 'high' });
       const again = await openPanel(next);
@@ -268,33 +256,15 @@ for (const engine of ENGINES) {
         }
         const page = await context.newPage();
         await page.goto(`${origin}${PAGE}${look === CUSTOM_LOOK ? '' : `?look=${look}`}`);
-        if (look === CUSTOM_LOOK) {
-          // The first page computes the theme's sheet (it may take the late path, test/browser/custom-theme.test.mjs)
-          // and gives it to IndexedDB; the next one reads it there. The page is reloaded once IndexedDB holds it: the
-          // mark in localStorage names the sheet as soon as it is given, before the write is done, and a page reloaded
-          // before then computes the sheet again — past the reveal limit on a loaded machine.
-          await bounded(`${engine}: the theme's stylesheet kept`, page.waitForFunction((id) => document.getElementById(id)?.localName === 'style' || document.documentElement.hasAttribute('data-docs-look-late'), LOOK_SHEET_ID, { timeout: 60_000 }));
-          await until(page, `${engine}: the theme's stylesheet in IndexedDB`, sheetKept, { ...SHEET_STORE, hash: 'look1acme' });
-          await page.reload();
-        }
-        // What the reader sees is the page once it is shown. A page hidden for its look's stylesheet still names the
-        // look it waits for, and gives it up when the sheet is not in after the reveal limit (`REVEAL_AFTER`): it is
-        // then drawn in the default system and says so (`LATE_ATTR`), and the sheet is not put in on that page — it
-        // would move everything drawn — but kept for the next one. Where the first paint is not held for a gallery
-        // example's link (Firefox, WebKit), or the reader's theme's sheet is read from IndexedDB, a loaded machine can
-        // pass that limit with the sheet already kept (Firefox's IndexedDB read in CI): no wait of the test's keeps the
-        // page's own limit from passing. A late page is drawn so by design, and is asserted as drawn, whole, in the
-        // default system.
-        await bounded(`${engine}: the page shown`, page.waitForFunction((pending) => !document.documentElement.hasAttribute(pending), PENDING_ATTR, { timeout: 60_000 }));
+        // The look's stylesheet is in before the page is drawn, whatever the machine: a gallery example's linked where the
+        // parser reads it, the reader's theme's computed there by the worker's script on this, its first page
+        // (test/browser/custom-theme.test.mjs). No look is given up on (`LATE_ATTR`).
         await settled(page);
-        const late = await page.evaluate((attr) => document.documentElement.getAttribute(attr), LATE_ATTR);
-        assert.ok(late === null || (late === look && look !== DEFAULT), `late only for the look asked for, never for the default system (late: ${late})`);
-        const shown = late ? DEFAULT : look;
-        if (late) t.diagnostic(`${engine}: ${look}'s stylesheet not in after ${REVEAL_AFTER} ms; the page is drawn in ${DEFAULT}, as a late page is`);
+        assert.equal(await page.evaluate((attr) => document.documentElement.getAttribute(attr), LATE_ATTR), null, 'the look’s stylesheet had');
+        const shown = look;
         assert.equal((await root(page)).look, shown);
         const sheet = await lookSheet(page);
-        if (late) assert.equal(sheet, null, 'the late sheet is not put in on that page');
-        else if (look === DEFAULT) assert.equal(sheet, null);
+        if (look === DEFAULT) assert.equal(sheet, null);
         else if (look === CUSTOM_LOOK) assert.equal(sheet?.as, 'style', 'the reader’s theme’s sheet, in a style of its own');
         else assert.match(sheet?.href ?? '', new RegExp(`/look-${look}\\.[0-9a-f]{8}\\.css$`), 'the gallery example’s sheet, linked');
         const { parts, given, font } = await drawnParts(page);
@@ -337,17 +307,18 @@ for (const engine of ENGINES) {
         localStorage.setItem(custom, JSON.stringify({ hash: 'late1acme', layer }));
         localStorage.setItem(appearance, JSON.stringify({ look: 'custom' }));
       }, { appearance: APPEARANCE_KEY, custom: CUSTOM_KEY, layer: LAYER });
-      // The theme's sheet computed and kept in IndexedDB by a first page.
-      const first = await context.newPage();
-      await first.goto(`${origin}${PAGE}`);
-      await until(first, `${engine}: the theme's stylesheet in IndexedDB`, sheetKept, { ...SHEET_STORE, hash: 'late1acme' });
-      await first.close();
-      // The next page reads it there, and IndexedDB answers after the reveal limit: the page is late, whatever the machine.
+      // No sheet kept yet, and the worker's script cannot be had while the page loads (a network that drops it): the
+      // head's script cannot compute the theme's sheet before the page is drawn.
       const page = await context.newPage();
-      await page.addInitScript(slowIndexedDB, REVEAL_AFTER + 500);
+      const dropped = [];
+      await page.route(/\/sheet-worker-[^/]*\.js$/, (route) => {
+        dropped.push(route.request().url());
+        return route.abort();
+      });
       await page.goto(`${origin}${PAGE}`);
-      await bounded(`${engine}: the page shown`, page.waitForFunction((pending) => !document.documentElement.hasAttribute(pending), PENDING_ATTR, { timeout: 60_000 }));
       await settled(page);
+      assert.ok(dropped.length > 0, 'the premise: the worker’s script asked for, and dropped');
+      await page.unroute(/\/sheet-worker-[^/]*\.js$/);
       assert.deepEqual(await page.evaluate((late) => [document.documentElement.dataset.docsLook, document.documentElement.getAttribute(late)], LATE_ATTR), [DEFAULT, CUSTOM_LOOK], 'the premise: a late page, drawn in the default system');
       assert.equal(await lookSheet(page), null, 'the late sheet is not put in on that page');
       assert.equal((await root(page)).stored.look, CUSTOM_LOOK, 'the reader’s choice is kept');
@@ -391,26 +362,24 @@ for (const engine of ENGINES) {
 
     test('the next page is drawn in a gallery example from its first frame: the look’s stylesheet is in before anything is drawn', LIMIT, async () => {
       // The page before: the reader chooses the look in the panel, and that page puts its stylesheet in. The next page is
-      // one whose own work leaves the reveal limit to the sheet (`LOOK_PAGE`): on the button's page, Firefox on a loaded
-      // machine handles the sheet only after the limit, even from the cache, and the page is a late one, drawn in the
-      // default system by design (tested above).
+      // the button's, about 1 MB of markup: a stylesheet a script appended was handled in Firefox only after its parse.
       const { context, page: before } = await open();
       const panel = await openPanel(before);
       await panel.getByRole('option', { name: GALLERY_LOOK, exact: true }).click();
       await bounded(`${engine}: the look’s stylesheet in on the page before`, before.waitForFunction((id) => Boolean(document.getElementById(id)?.sheet), LOOK_SHEET_ID, { timeout: 60_000 }));
       assert.equal((await root(before)).stored.look, GALLERY_LOOK, 'the premise: the look kept');
       const next = await context.newPage();
-      // Each frame until the first one that draws the page (its body there, the page not hidden): what the root's
-      // tokens say then, and whether the look's sheet is in.
-      await next.addInitScript(({ id, pending }) => {
+      // Each frame until the first one that draws the page (its body there): what the root's tokens say then, and
+      // whether the look's sheet is in.
+      await next.addInitScript((id) => {
         const look = () => {
           const root = document.documentElement;
-          if (!document.body || root.hasAttribute(pending)) return requestAnimationFrame(look);
+          if (!document.body) return requestAnimationFrame(look);
           window.firstFrame = { sheet: Boolean(document.getElementById(id)?.sheet), filled: getComputedStyle(root).getPropertyValue('--tanrei-comp-button-filled-container-color').trim() };
         };
         requestAnimationFrame(look);
-      }, { id: LOOK_SHEET_ID, pending: PENDING_ATTR });
-      await next.goto(`${origin}${LOOK_PAGE}`);
+      }, LOOK_SHEET_ID);
+      await next.goto(`${origin}${PAGE}`);
       await settled(next);
       const first = await next.evaluate(() => window.firstFrame);
       const now = await next.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tanrei-comp-button-filled-container-color').trim());
@@ -446,9 +415,8 @@ for (const engine of ENGINES) {
     });
 
     test('a shared link shows its appearance on its page, keeps nothing until the reader keeps it, and is what “Copy link” copies', LIMIT, async () => {
-      // An appearance the reader kept before (`kept`); the shared link is the first page loaded, one whose own work leaves
-      // the reveal limit to the look's sheet (`LOOK_PAGE`).
-      const { context, page } = await open({ storageState: kept({ mode: 'light', contrast: 'standard', look: 'm3-like' }) }, `${LOOK_PAGE}?look=${GALLERY_LOOK}&mode=dark&contrast=medium`);
+      // An appearance the reader kept before (`kept`); the shared link is the first page loaded.
+      const { context, page } = await open({ storageState: kept({ mode: 'light', contrast: 'standard', look: 'm3-like' }) }, `${PAGE}?look=${GALLERY_LOOK}&mode=dark&contrast=medium`);
       const shown = await root(page);
       assert.deepEqual(shown, { theme: 'dark', tanreiTheme: 'dark', mode: 'dark', contrast: 'medium', look: GALLERY_LOOK, shared: true, stored: { mode: 'light', contrast: 'standard', look: 'm3-like' } });
       assert.match((await lookSheet(page))?.href ?? '', /\/look-cupertino\./, 'drawn in the look it shares');
@@ -468,7 +436,7 @@ for (const engine of ENGINES) {
       const panel = await openPanel(page);
       await panel.getByRole('button', { name: en.frame.copyLink, exact: true }).click();
       await page.waitForFunction(() => window.copied.length === 1);
-      assert.equal(await page.evaluate(() => window.copied[0]), `${origin}${LOOK_PAGE}?look=${GALLERY_LOOK}&mode=dark&contrast=medium`);
+      assert.equal(await page.evaluate(() => window.copied[0]), `${origin}${PAGE}?look=${GALLERY_LOOK}&mode=dark&contrast=medium`);
       await page.locator('tanrei-snackbar', { hasText: en.frame.linkCopied }).waitFor();
       await context.close();
     });

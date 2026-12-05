@@ -22,6 +22,7 @@ import { expectGoneWhileSkipped } from '../../../test/skipped-exit.js';
 import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
 import { controlledElements, controlledInTree } from '../../../test/controlled-list.js';
 import { STACKED_DIALOG, STACKED_LAYER, addStackedSurfaces, expectStackedInOrder } from '../../../test/stacked-surfaces.js';
+import { rewrite } from '../../../test/frame-asked.js';
 
 const spec = loadSpec('date-time-picker');
 type P = Page;
@@ -520,6 +521,80 @@ test.describe('presentation, focus and closing', () => {
       await open(page, id);
       await page.keyboard.press('Escape');
       await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe(id === 'm' ? 'open-m' : 'a-d');
+    }
+  });
+
+  test('DTM-4, DTM-5: focus lost with a docked picker goes back to where it was when the picker opened — after a press outside that lands on nothing that takes focus, once the press is over, and after a press on the anchor that takes no focus (WebKit on macOS) or a close by the product with focus on the page; a press outside that lands on a field leaves focus there', async ({ page }) => {
+    await mount(page, [docked('d', { value: '2026-09-17' })]);
+    await page.evaluate(() => {
+      const blank = Object.assign(document.createElement('div'), { id: 'blank' });
+      // Both in the window's top end corner, clear of the surface, which stands below its anchor.
+      blank.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-start: 8px; inline-size: 40px; block-size: 40px;';
+      const field = Object.assign(document.createElement('input'), { id: 'else' });
+      field.style.cssText = 'position: fixed; inset-inline-end: 56px; inset-block-start: 8px; inline-size: 60px;';
+      field.setAttribute('aria-label', 'Elsewhere');
+      document.body.append(blank, field);
+    });
+    const at = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.localName);
+    // A press outside on nothing that takes focus: the picker closes as it goes down, and focus is back on the anchor
+    // after it.
+    await open(page, 'd');
+    const blank = (await page.locator('#blank').boundingBox())!;
+    const point = { x: blank.x + blank.width / 2, y: blank.y + blank.height / 2 };
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, point)).toBe('blank');
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(() => isOpen(page, 'd')).toBe(false);
+    await expect.poll(at).toBe('a-d');
+    // A press on the anchor closes it (the product's toggle): focus is on the anchor whether the press gave it focus
+    // (Chromium, Firefox) or took it to the page first (WebKit on macOS).
+    await open(page, 'd');
+    await opener(page, 'd').click();
+    await expect.poll(() => isOpen(page, 'd')).toBe(false);
+    await expect.poll(at).toBe('a-d');
+    // Closed by the product while focus has been lost to the page: back to the anchor.
+    await open(page, 'd');
+    await page.evaluate(() => {
+      let active = document.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      (active as HTMLElement).blur();
+    });
+    expect(await at()).toBe('body');
+    await page.locator('tanrei-date-time-picker').evaluate((el: any) => (el.open = false));
+    await expect.poll(() => isOpen(page, 'd')).toBe(false);
+    expect(await at()).toBe('a-d');
+    // A press outside on a field: focus stays where the press put it.
+    await open(page, 'd');
+    await page.locator('#else').click();
+    await expect.poll(() => isOpen(page, 'd')).toBe(false);
+    await expect.poll(at).toBe('else');
+    expect(await log(page)).toEqual(['close:outside', 'close:outside']);
+  });
+
+  test('DTM-4, DTM-5: a press on the anchor of an open docked picker, where the anchor stands in a non-modal dialog, closes it once, by the product’s toggle, and focus goes back to the anchor — the focus WebKit gives the dialog for that press (it gives a pressed button none) is not focus leaving the picker', async ({ page }) => {
+    await mount(page, [docked('d', { value: '2026-09-17' })]);
+    // The anchor in a non-modal dialog, which takes focus, drawn where the anchor was.
+    await rewrite(opener(page, 'd'), (el) => {
+      const dialog = document.createElement('dialog');
+      dialog.id = 'holder';
+      dialog.setAttribute('open', '');
+      dialog.style.cssText = 'position: static; margin: 0; padding: 0; border: 0;';
+      el.replaceWith(dialog);
+      dialog.append(el);
+    });
+    const at = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.localName);
+    // Opened from the anchor by a key, then by a press: each time a press on the anchor closes it, and only that.
+    await open(page, 'd');
+    for (let round = 0; round < 2; round++) {
+      if (round > 0) {
+        await opener(page, 'd').click();
+        await expect.poll(() => isOpen(page, 'd')).toBe(true);
+        await settle(page, 'd');
+      }
+      await opener(page, 'd').click();
+      await expect.poll(() => isOpen(page, 'd')).toBe(false);
+      await expect.poll(at).toBe('a-d');
+      await settle(page, 'd');
+      expect([await isOpen(page, 'd'), await log(page)]).toEqual([false, []]);
     }
   });
 

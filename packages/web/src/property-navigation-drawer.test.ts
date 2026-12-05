@@ -308,8 +308,6 @@ interface Model {
    * (or became so): nothing has given it back. The spec says nothing of a drawer whose container is hidden.
    */
   focusLost: boolean;
-  /** The window's height changed while the drawer was open over the content as its column widened (see `problems`). */
-  columnResized: boolean;
 }
 
 const over = (kind: Kind, open: boolean) => open && kind !== 'standard';
@@ -371,13 +369,6 @@ function expected(action: Action, before: Seen, after: Seen, model: Model): Expe
     // standard drawer, which moves focus in as it opens (NVD-28), while NVD-106 moves none where the product shows it by
     // standardHidden. The web moves none; either is taken.
     if (responsive && kind === 'standard') return { focus: { anyOf: ['kept', 'shower'] } };
-    // Left out: a collapsible modal drawer that widens from its column while its group is open draws the group's rows
-    // only once it is expanded, and the opening takes focus in the column's layout — to the drawer itself where the
-    // selection is in the group (its row not drawn yet), and to a row the group's rows then push out of the items'
-    // space where it comes after them (NVD-19, NVD-57: focus to the selected destination, which is then in view). Focus
-    // is still checked to be inside it. Shortest sequence: a collapsible modal drawer, its group open, 600 × 480; open
-    // it by script with value a0 (focus on the drawer, not a0) or d16 (d16 focused at 544–580, the items' space 48–480).
-    if (kind === 'column' && !held && before.groupOpen) return { focus: 'inside' };
     return { focus: 'shower', inView: true };
   };
   switch (action.kind) {
@@ -516,12 +507,8 @@ function problems(after: Seen, before: Seen, want: Expected, expectOpen: boolean
       // NVD-40: the dialog of a collapsible modal drawer stands over its column.
       if (kind === 'column' && after.surface) {
         const start = after.dir === 'rtl' ? after.surface.right - after.host.right : after.surface.left - after.host.left;
-        // Left out: the column's height changed while the drawer was open (the window's height, for a column as tall as
-        // the window), and its dialog (not a held drawer's panel) keeps the height it opened at — taller than the window or short of the column's
-        // foot (NVD-40). Shortest sequence: a collapsible modal drawer at 600 × 480, opened by script, the window
-        // resized to 600 × 560: the dialog 480 high over a column 560 high. Its top and start edge are still checked.
-        const height = model.columnResized ? 0 : Math.abs(after.surface.height - after.host.height);
-        if (Math.abs(after.surface.top - after.host.top) > 1 || Math.abs(start) > 1 || height > 1) found.push(`open, and not lined up with its column (${at})`);
+        const height = after.surface.height - after.host.height;
+        if (Math.abs(after.surface.top - after.host.top) > 1 || Math.abs(start) > 1 || Math.abs(height) > 1) found.push(`open, and not lined up with its column (${at})`);
       }
     } else {
       if (after.modal > 0) found.push(`not over the content, yet ${after.modal} dialog(s) of its own are modal`);
@@ -779,7 +766,7 @@ for (const run of sequences()) {
     const breakpoints = await mount(page, config);
     await settle(page);
     const first = await observe(page);
-    const model: Model = { config, engine: browserName, breakpoints, width: config.width, focusBeforeOpen: ['body'], hidden: false, focusLost: false, columnResized: false };
+    const model: Model = { config, engine: browserName, breakpoints, width: config.width, focusBeforeOpen: ['body'], hidden: false, focusLost: false };
     const state = { expanded: first.expanded, standardHidden: first.standardHidden, value: first.value };
     const done: Action[] = [];
     let heardSoFar = (await log(page)).length;
@@ -842,8 +829,6 @@ for (const run of sequences()) {
       // Over the content now, open, without an opening: the width took it there (NVD-54).
       if (before.open && expectOpen && !over(kindBefore, true) && over(kindNow, true)) model.focusBeforeOpen = null;
       if (model.hidden && over(kindNow, expectOpen)) model.focusLost = true;
-      if (!over(kindNow, expectOpen)) model.columnResized = false;
-      else if (action.kind === 'resize' && action.height !== before.vh && config.presentation !== 'held') model.columnResized = true;
       let found: string[] = [];
       await expect
         .poll(

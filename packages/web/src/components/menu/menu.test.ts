@@ -235,6 +235,125 @@ test.describe('overlay', () => {
     expect(await focused(page)).toBe('elsewhere');
   });
 
+  test('MNU-1, MNU-5: focus lost with the menu goes back to the anchor — after a press outside that lands on nothing that takes focus, once the press is over, and after a press on the anchor that takes no focus (WebKit on macOS) or a close by the product with focus on the page; a press outside that lands on a field leaves focus there', async ({ page }) => {
+    await mountFixtures(page, spec, { fixtures: [overlay('edit', EDIT)] });
+    await page.evaluate(() => {
+      const blank = Object.assign(document.createElement('div'), { id: 'blank' });
+      // Both in the window's top end corner, clear of the surface, which stands below its anchor.
+      blank.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-start: 8px; inline-size: 40px; block-size: 40px;';
+      const field = Object.assign(document.createElement('input'), { id: 'else' });
+      field.style.cssText = 'position: fixed; inset-inline-end: 56px; inset-block-start: 8px; inline-size: 60px;';
+      field.setAttribute('aria-label', 'Elsewhere');
+      document.body.append(blank, field);
+    });
+    await wire(page);
+    const reopen = async () => {
+      await anchor(page, 'edit').click();
+      await expect.poll(() => isOpen(page, 'edit')).toBe(true);
+      expect(await focused(page)).toBe('Cut');
+    };
+    // A press outside on nothing that takes focus: the menu closes as it goes down, and the anchor keeps focus after it.
+    await reopen();
+    const blank = await bounds(page.locator('#blank'));
+    const point = { x: blank.x + blank.width / 2, y: blank.y + blank.height / 2 };
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, point)).toBe('blank');
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(() => isOpen(page, 'edit')).toBe(false);
+    await expect.poll(() => focused(page)).toBe('a-edit');
+    // A press on the anchor closes it (the product's toggle): focus is on the anchor whether the press gave it focus
+    // (Chromium, Firefox) or took it to the page first (WebKit on macOS).
+    await reopen();
+    await anchor(page, 'edit').click();
+    await expect.poll(() => isOpen(page, 'edit')).toBe(false);
+    await expect.poll(() => focused(page)).toBe('a-edit');
+    // Closed by the product while focus has been lost to the page: back to the anchor.
+    await reopen();
+    await page.evaluate(() => {
+      let active = document.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      (active as HTMLElement).blur();
+    });
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await menu(page, 'edit').evaluate((el: any) => (el.open = false));
+    await expect.poll(() => isOpen(page, 'edit')).toBe(false);
+    expect(await focused(page)).toBe('a-edit');
+    // A press outside on a field: focus stays where the press put it.
+    await reopen();
+    await page.locator('#else').click();
+    await expect.poll(() => isOpen(page, 'edit')).toBe(false);
+    await expect.poll(() => focused(page)).toBe('else');
+    expect(await log(page)).toEqual(['close:outside', 'close:outside']);
+  });
+
+  test('MNU-1, MNU-5: a press on the anchor of an open menu, where the anchor stands in a non-modal dialog, closes it once, by the product’s toggle, and focus goes back to the anchor — the focus WebKit gives the dialog for that press (it gives a pressed button none) is not focus leaving the menu', async ({ page }) => {
+    await mountFixtures(page, spec, { fixtures: [overlay('edit', EDIT)] });
+    // The anchor in a non-modal dialog, which takes focus, drawn where the anchor was.
+    await rewrite(anchor(page, 'edit'), (el) => {
+      const dialog = document.createElement('dialog');
+      dialog.id = 'holder';
+      dialog.setAttribute('open', '');
+      dialog.style.cssText = 'position: static; margin: 0; padding: 0; border: 0;';
+      el.replaceWith(dialog);
+      dialog.append(el);
+    });
+    await wire(page);
+    // Opened by the product, then by a press on the anchor: each time a press on the anchor closes it, and only that.
+    await menu(page, 'edit').evaluate((el: HTMLElement & { open: boolean }) => (el.open = true));
+    await expect.poll(() => isOpen(page, 'edit')).toBe(true);
+    expect(await focused(page)).toBe('Cut');
+    for (let round = 0; round < 2; round++) {
+      if (round > 0) {
+        await anchor(page, 'edit').click();
+        await expect.poll(() => isOpen(page, 'edit')).toBe(true);
+        expect(await focused(page)).toBe('Cut');
+      }
+      await anchor(page, 'edit').click();
+      await expect.poll(() => isOpen(page, 'edit')).toBe(false);
+      await expect.poll(() => focused(page)).toBe('a-edit');
+      await allSettled(page);
+      expect([await isOpen(page, 'edit'), await log(page)]).toEqual([false, []]);
+    }
+  });
+
+  test('MNU-1: a menu that never had focus — presented without moving it, as a split button’s menu open from hover (SPB-22) — leaves focus on the page when it closes, by the product or by a press outside', async ({ page }) => {
+    await mountFixtures(page, spec, { fixtures: [overlay('edit', EDIT)] });
+    await wire(page);
+    const onPage = () => page.evaluate(() => document.activeElement === document.body);
+    // Past every task a close or a press sets going (the press's own look at focus runs in one, after it is lifted).
+    const settled = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 0)))));
+    const present = async () => {
+      await menu(page, 'edit').evaluate((el: any) => {
+        el.focusless = true;
+        el.open = true;
+      });
+      await expect.poll(() => isOpen(page, 'edit')).toBe(true);
+      expect(await onPage()).toBe(true);
+    };
+    expect(await onPage()).toBe(true);
+    // Closed by the product.
+    await present();
+    await menu(page, 'edit').evaluate((el: any) => (el.open = false));
+    await expect.poll(() => isOpen(page, 'edit')).toBe(false);
+    await settled();
+    expect(await onPage()).toBe(true);
+    // Closed by a press outside that lands on nothing that takes focus.
+    await page.evaluate(() => {
+      const blank = Object.assign(document.createElement('div'), { id: 'blank' });
+      // In the window's top end corner, clear of the surface, which stands below its anchor.
+      blank.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-start: 8px; inline-size: 40px; block-size: 40px;';
+      document.body.append(blank);
+    });
+    await present();
+    const blank = await bounds(page.locator('#blank'));
+    const point = { x: blank.x + blank.width / 2, y: blank.y + blank.height / 2 };
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, point)).toBe('blank');
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(() => isOpen(page, 'edit')).toBe(false);
+    await settled();
+    expect(await onPage()).toBe(true);
+    expect(await log(page)).toEqual(['close:outside']);
+  });
+
   // Every row is in a group, and the first row is disabled: the first enabled row is in the second group.
   const GROUPS_ONLY = overlay('groups-only', [group({}, [it('Undo', { disabled: true })]), group({ value: 'date' }, [radio('Name', 'name'), radio('Date', 'date')]), group({}, [it('Delete')])]);
 

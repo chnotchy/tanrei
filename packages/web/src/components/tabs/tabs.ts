@@ -2621,19 +2621,48 @@ export class TanreiTabs extends TanreiElement {
     row.dataset.transition = transition;
   }
 
-  /** TAB-5: every row in the page, for the one listener that hears a press beside them. */
+  /** TAB-5, TAB-12: every row in the page, for the listeners that hear a press beside them and the Tab key. */
   private static readonly rows = new Set<TanreiTabs>();
 
-  /** TAB-5: `row` enters or leaves the document; the window is listened to while there is a row. */
+  /** TAB-5, TAB-12: `row` enters or leaves the document; the window is listened to while there is a row. */
   private static listenBeside(row: TanreiTabs, on: boolean) {
     const rows = TanreiTabs.rows;
     const before = rows.size;
     if (on) rows.add(row);
     else rows.delete(row);
     if (typeof window === 'undefined' || !before === !rows.size) return;
-    if (rows.size) window.addEventListener('click', TanreiTabs.onPressBeside);
-    else window.removeEventListener('click', TanreiTabs.onPressBeside);
+    const listen = rows.size ? window.addEventListener.bind(window) : window.removeEventListener.bind(window);
+    listen('click', TanreiTabs.onPressBeside as EventListener);
+    listen('keydown', TanreiTabs.onTabKey as EventListener, { capture: true });
+    for (const type of ['focusin', 'keyup', 'blur']) listen(type, TanreiTabs.backInOrder, { capture: true });
+    if (!rows.size) TanreiTabs.backInOrder();
   }
+
+  /** TAB-12: the strips taken out of the Tab order for the Tab key pressed now (see `onTabKey`). */
+  private static readonly outOfOrder = new Set<HTMLElement>();
+
+  /**
+   * TAB-12: the row is one Tab stop, the selected tab. Firefox makes a scroll container that has no tabindex a Tab stop
+   * of its own, before the tabs it holds; a tabindex on the strip would keep it out, but would make it a focusable
+   * element with no role among the tab list's children, which a tab list may not hold. So a strip that scrolls carries
+   * `tabindex="-1"` only while a Tab key moves focus — from the key's keydown to the focus it moves, its keyup, or the
+   * window losing focus — and the keys scroll it through the tabs: each tab focused is brought into view (TAB-15).
+   */
+  private static readonly onTabKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+    for (const row of TanreiTabs.rows) {
+      const scroller = row.scroller;
+      if (!scroller?.classList.contains('scrolls') || scroller.hasAttribute('tabindex')) continue;
+      scroller.setAttribute('tabindex', '-1');
+      TanreiTabs.outOfOrder.add(scroller);
+    }
+  };
+
+  /** TAB-12: the Tab key's move is over: the strips are as they are drawn again, with no tabindex. */
+  private static readonly backInOrder = () => {
+    for (const scroller of TanreiTabs.outOfOrder) scroller.removeAttribute('tabindex');
+    TanreiTabs.outOfOrder.clear();
+  };
 
   /**
    * TAB-5: a press that no tab took, and that nothing has answered by the time it reaches the window. Where it lies just

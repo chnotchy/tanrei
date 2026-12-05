@@ -17,7 +17,7 @@ import { boxAtRest } from '../test/at-rest.js';
 import { motionEnded } from '../test/motions.js';
 import { transitionsRun, watchTransitions } from '../test/transitions.js';
 import { STILL_POINTER } from './styles/motion.js';
-import { countWheelListeners, wheelListenersCounted } from '../test/wheel-listeners.js';
+import { countWheelListeners, listenersCounted } from '../test/window-listeners.js';
 import { askForFrame } from '../test/frame-asked.js';
 
 interface Case {
@@ -299,7 +299,7 @@ test('MOT-3: an element that draws nothing under a pointer carries no rule that 
 
 // The hold's acts are heard on the window from the page's first hold, for the page's life (`hearActs()`,
 // src/primitives/motion.ts), not from each opening to the act that ends it: a `wheel` listener added to the window or
-// taken off it has WebKit restyle the whole document at its next read (test/wheel-listeners.ts) — the read of every
+// taken off it has WebKit restyle the whole document at its next read (test/window-listeners.ts) — the read of every
 // opening, and the pressed feedback of the press that let it go. After that first hold, each overlay here opens (by a
 // press or a script) under a pointer the person has not moved, is held, and is let go by each kind of act; none of it
 // adds or takes off a wheel listener on the window or the document.
@@ -403,5 +403,5 @@ test('MOT-3: holding a still pointer as a popover, a menu, a select or a dialog 
   await page.keyboard.press('Escape');
   await expect.poll(() => drawnOpen(page, 'd')).toBe(false);
 
-  expect(await wheelListenersCounted(page)).toEqual([]);
+  expect(await listenersCounted(page)).toEqual([]);
 });

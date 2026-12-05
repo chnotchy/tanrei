@@ -25,6 +25,7 @@ import { controlledElements, controlledInTree } from '../../../test/controlled-l
 import { STACKED_DIALOG, STACKED_LAYER, addStackedSurfaces, expectStackedInOrder } from '../../../test/stacked-surfaces.js';
 import { contrastChecked } from '../../../test/contrast-checked.js';
 import { restyle } from '../../../test/restyle.js';
+import { countListeners, listenersCounted } from '../../../test/window-listeners.js';
 
 const spec = loadSpec('popover');
 /** The fixtures drawn in place on their stages; the `compact-` ones are the real overlay, each alone in its window (POP-39). */
@@ -1712,6 +1713,30 @@ test.describe('dismissal', () => {
     expect(await isShown(page)).toBe(true);
   });
 
+  test('POP-21, POP-22: a press on the opener of an open popover, where the opener stands in a non-modal dialog, asks to close through toggle alone, and focus goes back to the opener — the focus WebKit gives the dialog for that press (it gives a pressed button none) is not focus leaving, so one press never closes and opens it again', async ({ page }) => {
+    await mount(
+      page,
+      `<dialog id="holder" open style="position: static; margin: 0; padding: 80px 200px; border: 0;"><button id="a" type="button">Storage</button></dialog><${TAG} id="p" anchor="a" headline="Rename"><input id="one" aria-label="One" /></${TAG}>`,
+    );
+    // Opened by the product, then by a press on the opener: each time a press on the opener closes it, and only that.
+    await open(page);
+    for (let round = 0; round < 2; round++) {
+      if (round > 0) {
+        await page.locator('#a').click();
+        await expect.poll(() => isShown(page)).toBe(true);
+        await settle(page);
+        await motionEnded(surface(page).locator('> .motion'));
+        expect(await requests(page)).toEqual(['p:press']);
+      }
+      await page.locator('#a').click();
+      await expect.poll(() => isOpen(page)).toBe(false);
+      await expect.poll(() => active(page)).toBe('#a');
+      await settle(page);
+      expect([await log(page), await isOpen(page)]).toEqual([['p:press'], false]);
+      await clearLog(page);
+    }
+  });
+
   test('POP-21: a declined close is over with the act that asked for it — focus moved outside again, or after a declined Escape, asks again however late the page runs its timers; one act still asks once', async ({ page }) => {
     await mount(
       page,
@@ -2787,6 +2812,28 @@ test.describe('triggers', () => {
     expect(await log(page)).toEqual([]);
     await page.clock.runFor(1);
     expect([await log(page), await active(page)]).toEqual([['p:leave'], '#after']);
+  });
+
+  // What follows the pointer is heard through one listener on the document, kept from the popover's connection, never
+  // one added as the pointer comes and taken off as it goes: Playwright's WebKit on Linux restyles and lays out the
+  // whole document after a `pointermove` listener is added to it or taken off (test/window-listeners.ts). The first
+  // opening is left out of the count: what a page hears from its first surface on (MOT-3's acts) is added once.
+  test('POP-48: from one hover to the next — the pointer onto the anchor, across onto the popover it opened, and away — no pointermove or pointerover listener is added to the window or the document or taken off, and leaving still asks to close (toggle, leave)', async ({ page }) => {
+    await mount(page, `${anchorAt(200, 100)}${popover('label="Storage" trigger="hover" show-delay="0" hide-delay="0" offset="8"')}`);
+    const hover = async () => {
+      await page.mouse.move(210, 120);
+      await expect.poll(() => isShown(page)).toBe(true);
+      await settle(page);
+      const s = await rect(surface(page));
+      await page.mouse.move(210, s.y + 10, { steps: 4 });
+      await settle(page);
+      await away(page);
+      await expect.poll(() => isOpen(page)).toBe(false);
+    };
+    await hover();
+    await countListeners(page, 'pointer(move|over)');
+    await hover();
+    expect([await log(page), await listenersCounted(page)]).toEqual([['p:leave', 'p:leave'], []]);
   });
 
   test('POP-49: with hover and press, a press on the opener of a popover open by hover keeps it open as if the press had opened it — nothing asked, focus moves in, leaving no longer closes it, and the next press asks to close (toggle, press)', async ({ page }) => {

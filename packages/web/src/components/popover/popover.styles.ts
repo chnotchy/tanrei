@@ -7,6 +7,7 @@ import {
   closeHeights,
   compactProbeStyles,
   cornerRadius,
+  directionProbeStyles,
   dividerVisibilityHost,
   focusRing,
   focusRingBox,
@@ -78,8 +79,9 @@ export const styles = css`
     position: relative;
     display: flex;
     flex-direction: column;
-    /* --_actions-row: the width of the actions in one row at their own widths, as the script measured it (POP-7). */
-    min-inline-size: min(max(${t('container-min-width')}, var(--_actions-row, 0px)), ${t('container-max-width')}, ${unsafeCSS(MAX_INLINE)});
+    /* The actions in one row at their own widths are a part too (POP-7), counted by the layout itself: the actions' box
+       is a row even when they are a column (.actions.stacked). */
+    min-inline-size: min(${t('container-min-width')}, ${t('container-max-width')}, ${unsafeCSS(MAX_INLINE)});
     max-inline-size: min(${t('container-max-width')}, ${unsafeCSS(MAX_INLINE)});
     max-block-size: min(${t('container-max-height')}, ${unsafeCSS(MAX_BLOCK)});
     background: ${t('container-color')};
@@ -94,6 +96,16 @@ export const styles = css`
     inline-size: var(--_anchored-anchor-inline, auto);
     min-inline-size: min(${t('container-min-width')}, ${unsafeCSS(MAX_INLINE)});
     max-inline-size: ${unsafeCSS(MAX_INLINE)};
+  }
+  /* POP-7, POP-15: the container's width, which the script watches (popover.ts, TanreiPopover.sizes): the last of its
+     children, as wide as it and of no height, so that turning the actions to a column or back — which changes the
+     container's height — changes nothing of it. Nothing is drawn. */
+  .container > .width {
+    display: block;
+    flex: none;
+    block-size: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
   /* POP-19: the container takes focus when the popover opens; its indicator shows only for the keyboard. */
   ${focusRing((focus) => `.container${focus}`)}
@@ -291,8 +303,20 @@ export const styles = css`
     box-sizing: border-box;
     padding: ${t('actions-margin-block-start')} ${t('container-padding-inline')} ${t('container-padding-block')};
   }
+  /* POP-7, POP-15: a column is drawn as a row that wraps, each action on a line of its own and as wide as the box: the
+     box is then as wide, to the container's width, as the actions in one row at their own widths, whichever way they
+     stand — so the container is at least that wide by layout alone, and turning them to a column or back changes its
+     width no more than its height. Its gap is the row gap between the lines. */
+  .actions.stacked {
+    flex-flow: row wrap;
+  }
+  .actions.stacked ::slotted(*) {
+    flex: 1 1 100%;
+  }
   /* POP-15, end (a system choice): at their own widths, the row aligned to the end edge; a column as wide as its widest
-     action, aligned to the end. */
+     action (--_widest, its own width as the script measured it), aligned to the end. That width is written with a
+     percentage in it, which the container's width does not count (a cyclic percentage counts as auto): the box still
+     counts as the actions in one row (POP-7). */
   ${whenChosen(
     `${PREFIX}-actions-arrangement`,
     '.container',
@@ -306,15 +330,20 @@ export const styles = css`
     flex: none;
   }
   ${container} .actions.stacked {
-    inline-size: max-content;
-    max-inline-size: 100%;
+    inline-size: min(calc(var(--_widest) + 2 * ${t('container-padding-inline')}), 100%);
     margin-inline-start: auto;
+  }
+  ${container} .actions.stacked ::slotted(*) {
+    flex: 1 1 100%;
   }`,
   )}
 
   /* POP-10: the arrow — a triangle on the container's edge that faces the anchor, in the container's color, its tip
      where the placement says. The elevation is drawn round the container and the arrow as one shape. */
   ${arrowStyles({ surface: '.surface', box: '.container', width: T('arrow-width'), height: T('arrow-height'), fill: T('container-color'), elevation: T('container-elevation') })}
+
+  /* POP-2: a box whose width changes with the direction, which the placement watches (src/primitives/direction.ts). */
+  ${directionProbeStyles}
 
   /* POP-39: the resolved compact.window-width, which the script matches the window against. */
   ${compactProbeStyles('.probe', `${PREFIX}-compact-window-width`)}

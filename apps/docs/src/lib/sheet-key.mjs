@@ -17,7 +17,7 @@ export const SHEET_KEY_MODULE = 'virtual:tanrei-docs/sheet-key';
 const RESOLVED = `\0${SHEET_KEY_MODULE}`;
 
 /** What a theme's stylesheet is computed from, relative to the repository's root: a folder is every file in it. */
-export const SHEET_SOURCES = ['tanrei.config.json', 'tokens', 'packages/token-engine/src', 'packages/tokens-build/src', 'packages/studio/vite-plugin.js', 'packages/studio/src/model.js', 'packages/studio/src/sheet.js', 'packages/studio/src/sheet-sources.js', 'packages/studio/src/sheet-data.ts', 'packages/studio/src/sheet-answer.js', 'packages/studio/src/sheet-worker.ts'];
+export const SHEET_SOURCES = ['tanrei.config.json', 'tokens', 'packages/token-engine/src', 'packages/tokens-build/src', 'packages/studio/vite-plugin.js', 'packages/studio/src/model.js', 'packages/studio/src/sheet.js', 'packages/studio/src/sheet-sources.js', 'packages/studio/src/sheet-data.ts', 'packages/studio/src/sheet-answer.js', 'packages/studio/src/sheet-worker.ts', 'packages/studio/src/page-sheets-event.ts'];
 
 /**
  * The packages of the registry the worker bundles, resolved from the Studio's package as its bundler resolves them: a

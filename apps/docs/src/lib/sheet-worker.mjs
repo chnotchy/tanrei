@@ -1,14 +1,15 @@
 // The address of the script of the worker that computes a reader's own theme's stylesheet (@tanrei/studio/page-sheet's
-// worker), as the site's build names it, for the head's script (components/frame/ThemeProvider.astro): where IndexedDB
-// holds no sheet for the theme, the head's script starts the worker itself, while the document is still being parsed
-// (lib/appearance.ts `EARLY_WORKER`), instead of leaving it to lib/custom-theme.ts.
+// worker), as the site's build names it, for the head's script (components/frame/ThemeProvider.astro): where storage
+// holds no sheet for the theme, the head's script gives the parser the worker's file as a classic script of the head,
+// which computes the sheet before the body is read (lib/appearance.ts). The worker is bundled as a classic script for
+// that (astro.config.mjs, `worker.format`).
 //
 // It reaches the page as the virtual module `virtual:tanrei-docs/sheet-worker` (its default export: the address, or
 // null). The worker is bundled with the site's scripts, by the client's build, and its file name holds a hash of its
 // contents; the pages are rendered once every build has been written, so the client's build leaves the name where the
 // rendering reads it. The two are separate bundles of one process: they share only the process's global object. Under
-// `astro dev` there is no client build, and no address: the worker is started by lib/custom-theme.ts, as it is there for
-// a theme chosen once the page is loaded.
+// `astro dev` there is no client build, and no address: the first page under a theme no page has kept is drawn in the
+// default system, and lib/custom-theme.ts computes its sheet for the next.
 
 /** The virtual module's name. */
 export const SHEET_WORKER_MODULE = 'virtual:tanrei-docs/sheet-worker';
