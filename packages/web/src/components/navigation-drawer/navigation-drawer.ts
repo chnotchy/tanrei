@@ -4131,8 +4131,10 @@ export class TanreiNavigationDrawer extends TanreiElement {
    * has settled the watch ends. Where nothing unfolds, nothing moves.
    *
    * The reader comes first: as soon as they scroll the items themselves — a wheel, a touch that moves, a key that
-   * scrolls — the watch ends, and the items stay where they took them. Their own inputs are what is listened to, not
-   * the scroll event, which the watch's own corrections fire too.
+   * scrolls, a press on their scrollbar — the watch ends, and the items stay where they took them. Their own inputs are
+   * what is listened to, not the scroll event, which the watch's own corrections fire too. A press on the scrollbar
+   * gives focus to the dialog in Chromium and WebKit, which would end the watch on its own; the press is heard all the
+   * same, so that the watch does not depend on where an engine puts focus.
    */
   private keepWhole(cell: DrawerCell) {
     this.stopKeepingWhole();
@@ -4154,6 +4156,9 @@ export class TanreiNavigationDrawer extends TanreiElement {
       scroller.addEventListener('wheel', (event) => event.ctrlKey || yieldToReader(), options);
       scroller.addEventListener('touchmove', yieldToReader, options);
       scroller.addEventListener('keydown', (event) => SCROLLING_KEYS.has(event.key) && yieldToReader(), options);
+      // A press on the items themselves, not on a row: their scrollbar, taken to drag it, or their own padding. A press
+      // on a row starts at the row and is left to the row.
+      scroller.addEventListener('pointerdown', (event) => event.composedPath()[0] === scroller && yieldToReader(), options);
     }
     void Promise.all(groups.map((group) => group.settled())).then(() => {
       if (this.keptWhole !== keep) return;
