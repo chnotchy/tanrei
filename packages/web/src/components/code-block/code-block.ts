@@ -505,10 +505,17 @@ export class TanreiCodeBlock extends TanreiElement {
     }
   }
 
-  /** COD-31: `comp.code-block.syntax.max-length`, as the cascade gives it to this block; no limit where it is not a number. */
+  /**
+   * COD-31: `comp.code-block.syntax.max-length`, as the cascade gives it to this block — the number it computes to,
+   * read through the probe's `flex-grow` and `flex-shrink`; no limit where it is not a number (the two then keep their
+   * different initial values).
+   */
   private get maxLength(): number {
-    const value = Number.parseFloat(getComputedStyle(this).getPropertyValue('--tanrei-comp-code-block-syntax-max-length'));
-    return Number.isFinite(value) ? value : Number.POSITIVE_INFINITY;
+    const probe = this.renderRoot.querySelector('.probe');
+    if (!probe) return Number.POSITIVE_INFINITY;
+    const style = getComputedStyle(probe);
+    const [grow, shrink] = [Number.parseFloat(style.flexGrow), Number.parseFloat(style.flexShrink)];
+    return Number.isFinite(grow) && grow === shrink ? grow : Number.POSITIVE_INFINITY;
   }
 
   /** The code of every line this element colored, plain again (the text is the same: COD-19). */
@@ -1005,8 +1012,11 @@ export class TanreiCodeBlock extends TanreiElement {
   }
 
   protected override render() {
+    // COD-31: the probe the highlighting limit is read through (maxLength), there whether or not the block draws, so
+    // that code given to an empty block is measured against the limit in the task it arrives in.
+    const probe = html`<span class="probe" aria-hidden="true"></span>`;
     // COD-25: nothing is drawn and nothing is exposed.
-    if (this.empty) return nothing;
+    if (this.empty) return probe;
     // COD-8, COD-10: the header holds the title, the language label and the copy button — the button alone where there
     // are no words and more than one line — so the button never stands over the code; `language` itself is not drawn.
     // Code of one line with no words has no header: the button stands at the end of the line's row. One line is the
@@ -1058,6 +1068,7 @@ export class TanreiCodeBlock extends TanreiElement {
         </div>
         <span class="focus" data-tanrei-shape></span>
       </div>
+      ${probe}
     `;
   }
 }

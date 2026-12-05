@@ -196,6 +196,15 @@ export const styles = css`
      sees the text under it (focusRingBox). */
   ${focusRingBox('.focus')}
 
+  /* COD-31: the most characters the block highlights, a number, read by script through two real properties that draw
+     nothing here — the custom property's own computed value is the text a system wrote, its var() substituted, so a
+     calc() stays text. A value that is no number leaves each at its own initial value (0 and 1), so the two then differ. */
+  .probe {
+    display: none;
+    flex-grow: ${T('syntax-max-length')};
+    flex-shrink: ${T('syntax-max-length')};
+  }
+
   /* COD-23: forced colors remove every fill, so every look gains the edge, in the platform's text color. */
   @media (forced-colors: active) {
     .container::after {

@@ -1406,6 +1406,52 @@ test.describe('syntax', () => {
     expect(await host(page, 'syntax-outlined').evaluate((el) => el.querySelectorAll('[data-syntax]').length)).toBeGreaterThan(10);
   });
 
+  test('COD-31: the limit is the number the token computes to, however a system or a product writes it — an expression (a calc() on the root, a var() on the block) limits exactly as the plain number does, and a value that is not a number limits nothing', async ({ page }) => {
+    const seen = warnings(page);
+    await mount(page, only('auto-javascript'));
+    await colors(page, 'auto-javascript');
+    const block = host(page, 'auto-javascript');
+    const write = (text: string) => block.evaluate((el, value) => ((el as unknown as { code: string }).code = value), text);
+    const reports = () => seen.filter((w) => w.includes('COD-31'));
+    // JavaScript of exactly `length` characters: `const v = 111…1;`.
+    const code = (length: number) => `const v = ${'1'.repeat(length - 11)};`;
+    // Each round has its own limit, so that each says something new (a report is said once per block and message).
+    const limitsAt = async (limit: number, what: string) => {
+      const [over, at] = [code(limit + 1), code(limit)];
+      expect([over.length, at.length]).toEqual([limit + 1, limit]);
+      const before = reports().length;
+      await write(over);
+      await expect.poll(() => reports().length, what).toBe(before + 1);
+      expect(reports().at(-1), what).toContain(`(${limit})`);
+      await expect(block.locator('[data-syntax]'), what).toHaveCount(0);
+      expect(await codeText(page, 'auto-javascript'), what).toBe(over);
+      await write(at);
+      await colors(page, 'auto-javascript');
+      expect(await codeText(page, 'auto-javascript'), what).toBe(at);
+    };
+    // The plain number, as the core system writes it.
+    await block.evaluate((el) => el.style.setProperty('--tanrei-comp-code-block-syntax-max-length', '20'));
+    await limitsAt(20, '20 on the block');
+    await block.evaluate((el) => el.style.removeProperty('--tanrei-comp-code-block-syntax-max-length'));
+    // A system that writes the token as an expression: the custom property's computed value is the text, not 30.
+    await rootTokens(page, { '--tanrei-comp-code-block-syntax-max-length': 'calc(10 * 3)' });
+    await limitsAt(30, 'calc(10 * 3) on the root');
+    // A product that names another of its properties on the block.
+    await block.evaluate((el) => {
+      el.style.setProperty('--limit', 'calc(5 * 8)');
+      el.style.setProperty('--tanrei-comp-code-block-syntax-max-length', 'var(--limit)');
+    });
+    await limitsAt(40, 'var(--limit) on the block');
+    // A value that is not a number limits nothing: the code is highlighted, and nothing is said.
+    const before = reports().length;
+    await block.evaluate((el) => el.style.setProperty('--tanrei-comp-code-block-syntax-max-length', 'none'));
+    await write(code(50));
+    await expect.poll(() => drawnRuns(block)).toContainEqual(['constant', '1'.repeat(39)]);
+    expect(await codeText(page, 'auto-javascript')).toBe(code(50));
+    expect(reports()).toHaveLength(before);
+    await rootTokens(page, { '--tanrei-comp-code-block-syntax-max-length': '' });
+  });
+
   test('COD-32: a highlighter that cannot be loaded, fails while it reads the code, or answers with runs that do not join to the code leaves the code plain and everything else working — the header, the copy button, the lines, the marks, scrolling — and says so once; a failure in one block does not change another', async ({ page }) => {
     const seen = warnings(page);
     const block = (id: string, language: string, code = 'const a = 1;\nlet b = 2;') =>
