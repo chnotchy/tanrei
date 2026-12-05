@@ -79,8 +79,9 @@ export const styles = css`
     position: relative;
     display: flex;
     flex-direction: column;
-    /* --_actions-row: the width of the actions in one row at their own widths, as the script measured it (POP-7). */
-    min-inline-size: min(max(${t('container-min-width')}, var(--_actions-row, 0px)), ${t('container-max-width')}, ${unsafeCSS(MAX_INLINE)});
+    /* The actions in one row at their own widths are a part too (POP-7), counted by the layout itself: the actions' box
+       is a row even when they are a column (.actions.stacked). */
+    min-inline-size: min(${t('container-min-width')}, ${t('container-max-width')}, ${unsafeCSS(MAX_INLINE)});
     max-inline-size: min(${t('container-max-width')}, ${unsafeCSS(MAX_INLINE)});
     max-block-size: min(${t('container-max-height')}, ${unsafeCSS(MAX_BLOCK)});
     background: ${t('container-color')};
@@ -302,8 +303,20 @@ export const styles = css`
     box-sizing: border-box;
     padding: ${t('actions-margin-block-start')} ${t('container-padding-inline')} ${t('container-padding-block')};
   }
+  /* POP-7, POP-15: a column is drawn as a row that wraps, each action on a line of its own and as wide as the box: the
+     box is then as wide, to the container's width, as the actions in one row at their own widths, whichever way they
+     stand — so the container is at least that wide by layout alone, and turning them to a column or back changes its
+     width no more than its height. Its gap is the row gap between the lines. */
+  .actions.stacked {
+    flex-flow: row wrap;
+  }
+  .actions.stacked ::slotted(*) {
+    flex: 1 1 100%;
+  }
   /* POP-15, end (a system choice): at their own widths, the row aligned to the end edge; a column as wide as its widest
-     action, aligned to the end. */
+     action (--_widest, its own width as the script measured it), aligned to the end. That width is written with a
+     percentage in it, which the container's width does not count (a cyclic percentage counts as auto): the box still
+     counts as the actions in one row (POP-7). */
   ${whenChosen(
     `${PREFIX}-actions-arrangement`,
     '.container',
@@ -317,9 +330,11 @@ export const styles = css`
     flex: none;
   }
   ${container} .actions.stacked {
-    inline-size: max-content;
-    max-inline-size: 100%;
+    inline-size: min(calc(var(--_widest) + 2 * ${t('container-padding-inline')}), 100%);
     margin-inline-start: auto;
+  }
+  ${container} .actions.stacked ::slotted(*) {
+    flex: 1 1 100%;
   }`,
   )}
 

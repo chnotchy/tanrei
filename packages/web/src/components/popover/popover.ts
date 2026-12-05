@@ -350,7 +350,7 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   /** A layout of the parts is asked for and not made yet: the turn's later requests are the same one. */
   private laying = false;
   /**
-   * The layout asked for may change the actions' orientation and the container's least width: it was asked by a render,
+   * The layout asked for may change the actions' orientation and a packed column's width: it was asked by a render,
    * a slot, or a report of the container's width (`.width`). A report of the parts alone may not (`#onResize`).
    */
   private mayArrange = false;
@@ -949,11 +949,13 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
 
   /**
    * `mayArrange` false: asked by a report of the parts alone — an action's label, its face — in which an action may be
-   * the shallowest box reported, so turning the actions to a column or back, or changing the container's least width,
-   * would leave that report undelivered. What it measured is then put back as it was drawn, and the parts are laid out
-   * in the next frame's read phase, whose writes the frame delivers (src/primitives/read-phase.ts): the frame of such a
-   * change draws the actions in it as they were placed before, once. A change of the container's width is reported on
-   * `.width`, and laid out in the frame of the change.
+   * the shallowest box reported, so turning the actions to a column or back, or changing the width of a packed column,
+   * would change that action's size and leave its report undelivered. What it measured is then put back as it was drawn,
+   * and the parts are laid out in the next frame's read phase, whose writes the frame delivers
+   * (src/primitives/read-phase.ts): the frame of such a change draws the actions in it as they were placed before, once.
+   * The container's width is never written: it counts the actions in one row by layout alone (`.actions.stacked`,
+   * popover.styles.ts), so a change of an action's own width that keeps the orientation is drawn in the frame of the
+   * change, and what is decided in a report of the container's width (`.width`) changes no width that was reported.
    */
   private arrangeAs(container: HTMLElement, close: string, closeSize: ButtonSize, variant: string, arrangement: (typeof ARRANGEMENTS)[number], mayArrange = true) {
     // POP-13: the close button's size, as its token names it; kept for the next render, which writes the same.
@@ -963,27 +965,25 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     this.placement$.give(variant);
     if (container.dataset.arrangement !== arrangement) container.dataset.arrangement = arrangement;
     const actions = this.find('.actions');
-    // With actions only: whether they fit a row is measured at the width the limits leave.
+    // With actions only: whether they fit a row is measured at the container's width — which is the same whether they
+    // are a row or a column (POP-7), so the width the decision is made for does not depend on what was decided before.
     if (actions && this.hasActions && actions.getClientRects().length) {
-      // POP-7: the container is at least as wide as its actions in one row at their own widths — whether they are a
-      // row or a column, so that the width the decision is made for does not depend on what was decided before.
-      const drawn = container.style.getPropertyValue('--_actions-row');
       const wasStacked = this.placement$.stacked;
-      container.style.removeProperty('--_actions-row');
-      const { changed, natural } = this.placement$.measure(actions, arrangement === 'end' ? 'packed' : 'fill');
-      const style = getComputedStyle(actions);
-      const row = `${natural + (Number.parseFloat(style.paddingInlineStart) || 0) + (Number.parseFloat(style.paddingInlineEnd) || 0)}px`;
-      if (!mayArrange && (changed || row !== drawn)) {
+      const measured = this.placement$.measure(actions, arrangement === 'end' ? 'packed' : 'fill');
+      // POP-15, end: a column is as wide as its widest action.
+      const widest = arrangement === 'end' && measured.stacked ? `${measured.widest}px` : '';
+      const drawn = actions.style.getPropertyValue('--_widest');
+      if (!mayArrange && (measured.changed || widest !== drawn)) {
         this.placement$.stacked = wasStacked;
         actions.classList.toggle('stacked', wasStacked);
-        if (drawn) container.style.setProperty('--_actions-row', drawn);
         readInPhase(this, () => (this.presented ? this.readParts() : undefined));
         return;
       }
       // Turned to a column or back to a row, the actions are assigned again — which WebKit draws the surface anew for.
-      if (changed) this.anchored.keep(() => this.assign());
-      container.style.setProperty('--_actions-row', row);
-    } else if (container.style.getPropertyValue('--_actions-row')) container.style.removeProperty('--_actions-row');
+      if (measured.changed) this.anchored.keep(() => this.assign());
+      if (widest) actions.style.setProperty('--_widest', widest);
+      else if (drawn) actions.style.removeProperty('--_widest');
+    }
   }
 
   /**
