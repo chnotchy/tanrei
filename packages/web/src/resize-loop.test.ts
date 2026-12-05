@@ -20,7 +20,7 @@
 // A subject that still fails is marked `known`, with what it does, and expected to fail until it is fixed.
 // affected: each component — each test names in its title the components it draws.
 import { type Page, expect, test } from '@playwright/test';
-import { loadSpec, mountFixtures } from '../test/harness.js';
+import { loadSpec, mountFixtures, writeRootTokens } from '../test/harness.js';
 
 /** One change, made in a frame callback before that frame's layout (`window` is the window's size, set by the test). */
 interface Step {
@@ -486,10 +486,8 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
       if (text) text.textContent = step.text;
     }
     for (const [selector, style] of Object.entries(step.styles ?? {})) probe.element.querySelector(selector)?.setAttribute('style', style);
-    for (const [name, value] of Object.entries(step.root ?? {})) {
-      if (value) document.documentElement.style.setProperty(name, value);
-      else document.documentElement.style.removeProperty(name);
-    }
+    // The harness's own root write, in the same task as the rest of the step, so they all land in one frame.
+    if (step.root) (window as unknown as { writeRootTokens: (vars: Record<string, string>) => void }).writeRootTokens(step.root);
     if (step.dir) probe.holder.dir = step.dir;
     if (step.zoom !== undefined) probe.holder.style.zoom = String(step.zoom);
   }
@@ -507,6 +505,7 @@ function tearDown(): string[] {
 async function run(page: Page, { steps, name: _name, ...subject }: Subject): Promise<Seen> {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate(setUp, subject);
+  await page.evaluate(`window.writeRootTokens = ${writeRootTokens.toString()}`);
   const { frames: mount } = await page.evaluate(apply, { step: null, reset: false });
   if (subject.shown) {
     const drawn = await page.evaluate((selector) => {
