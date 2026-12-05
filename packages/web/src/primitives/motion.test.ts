@@ -217,6 +217,35 @@ const frames = (page: Page) => page.evaluate(() => new Promise<void>((resolve) =
 const runs = (host: Locator) => host.evaluate((el: HTMLElement & { runs: string[] }) => [...el.runs]);
 
 /**
+ * Markup for the start of a body that reads what the page's frames paint, the same in every engine (where the
+ * `transitionrun` events `runs()` keeps are not: Firefox and WebKit send none for a transition that ends in the task
+ * that began it): from the first frame, in each frame where it is painted — after its layout, from a resize observer
+ * made anew each frame, as test/frames.ts reads — `read` (the source of an in-page function of no argument that returns
+ * a string, or null where there is nothing to read yet), until `count` frames have given a string. `paintedFrames()`
+ * returns them.
+ */
+const readEachFrame = (read: string, count = 6) => `<script>(() => {
+  const seen = (window.__painted = []);
+  const frame = () => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      const value = (${read})();
+      if (value !== null) seen.push(value);
+      if (seen.length < ${count}) requestAnimationFrame(frame);
+    });
+    observer.observe(document.documentElement);
+  };
+  requestAnimationFrame(frame);
+})();</script>`;
+
+/** What `readEachFrame()` read, once it has read `count` frames. */
+const paintedFrames = async (page: Page, count = 6): Promise<string[]> => {
+  const painted = () => page.evaluate(() => [...(window as unknown as { __painted: string[] }).__painted]);
+  await expect.poll(async () => (await painted()).length).toBe(count);
+  return painted();
+};
+
+/**
  * Sets `props` on `host` and, in the same task — once the update that draws them is done, before any frame has moved
  * what it started — holds every motion in `host`'s shadow root at `fraction` of its duration (paused there, so it
  * stays where it is however long the test takes). The motion is held from its start, never caught where the machine
@@ -289,8 +318,11 @@ function expectEntered(seen: Frames, name: string, least = 4) {
 
 test.describe('appearStyles and AppearController', () => {
   test('MOT-4: an overlay in the page\'s markup with open is open in the first frame, and no entrance runs — nor any transition into a state its contents write late (MOT-3)', async ({ page }) => {
-    await open(page, '<div id="stage"><x-appear id="a" open></x-appear></div>');
+    // The surface's fade and scale in each of the first six frames that draw it.
+    const surface = `() => { const motion = document.querySelector('#a')?.shadowRoot?.querySelector('.motion'); return motion ? getComputedStyle(motion).opacity + ' ' + getComputedStyle(motion).scale : null; }`;
+    await open(page, `${readEachFrame(surface)}<div id="stage"><x-appear id="a" open></x-appear></div>`);
     await painted(page);
+    expect(await paintedFrames(page), 'open, whole, from the first frame that draws it').toEqual(Array(6).fill('1 none'));
     const host = page.locator('#a');
     expect(await runs(host)).toEqual([]);
     const motion = host.locator('.motion');
@@ -907,21 +939,31 @@ test.describe('Settle', () => {
       await el.updateComplete;
       const updated = el.hasAttribute('data-tanrei-settling');
       const carrier = getComputedStyle(el.shadowRoot!.querySelector('.carrier')!).transitionDelay;
-      // In each of the next four frames, whether it settles as the frame is drawn (read after the element's own callbacks).
+      // In each of the next four frames, whether it settles as the frame is drawn (read after the element's own callbacks),
+      // and what the frame paints of the two late states, read where it is painted (after its layout).
+      const [mark, delayed] = [el.shadowRoot!.querySelector('.mark')!, el.shadowRoot!.querySelector('.delayed')!];
       const drawn: boolean[] = [];
+      const paintedStates: string[] = [];
       await new Promise<void>((resolve) => {
         const tick = () => {
           drawn.push(el.hasAttribute('data-tanrei-settling'));
-          if (drawn.length < 4) requestAnimationFrame(tick);
-          else resolve();
+          const observer = new ResizeObserver(() => {
+            observer.disconnect();
+            paintedStates.push(`${getComputedStyle(mark).backgroundColor}, ${delayed.hasAttribute('data-on') ? getComputedStyle(delayed).color : 'not written yet'}`);
+            if (drawn.length < 4) requestAnimationFrame(tick);
+            else resolve();
+          });
+          observer.observe(document.documentElement);
         };
         requestAnimationFrame(tick);
       });
-      return { connected, updated, drawn, carrier };
+      return { connected, updated, drawn, carrier, paintedStates };
     });
     expect(seen).toMatchObject({ connected: true, updated: true });
     // The frame its first render is drawn in settles; the next is drawn without it.
     expect(seen.drawn).toEqual([true, false, false, false]);
+    // No transition, read the same in every engine: each frame paints both late states where they rest.
+    expect(seen.paintedStates, 'the mark, then the delayed state, as each frame paints them').toEqual(Array(4).fill('rgb(0, 128, 0), rgb(0, 128, 0)'));
     // The press-hold carrier keeps its delay while the host settles.
     expect(seen.carrier).not.toBe('0s');
     const host = page.locator('x-settle');
@@ -950,6 +992,17 @@ test.describe('Settle', () => {
           const mark = el.shadowRoot!.querySelector('.mark')!;
           (el as HTMLElement & { written: unknown }).written = { settling: el.hasAttribute('data-tanrei-settling'), on: mark.hasAttribute('data-on') };
           mark.removeAttribute('data-on');
+          // What this frame and the next three paint of the mark, read where each is painted (after its layout).
+          const painted: string[] = ((el as HTMLElement & { painted: string[] }).painted = []);
+          const frame = () => {
+            const observer = new ResizeObserver(() => {
+              observer.disconnect();
+              painted.push(getComputedStyle(mark).backgroundColor);
+              if (painted.length < 4) requestAnimationFrame(frame);
+            });
+            observer.observe(document.documentElement);
+          };
+          frame();
         }),
       );
       stage.append(el);
@@ -957,6 +1010,8 @@ test.describe('Settle', () => {
     await expect.poll(() => host.evaluate((el) => (el as HTMLElement & { written?: unknown }).written)).toEqual({ settling: true, on: true });
     await expect(host).not.toHaveAttribute('data-tanrei-settling');
     await frames(page);
+    // No transition, read the same in every engine: from the frame it was written in, the mark is painted at rest.
+    await expect.poll(() => host.evaluate((el) => (el as HTMLElement & { painted: string[] }).painted), 'the mark, as each frame paints it').toEqual(Array(4).fill('rgb(255, 0, 0)'));
     expect(await runs(host)).toEqual([]);
     await expect(host.locator('.mark')).toHaveCSS('background-color', 'rgb(255, 0, 0)');
   });

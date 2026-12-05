@@ -13,7 +13,7 @@ import { coveredText } from '../../../test/covered-text.js';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { type Fixture, innerStrokeAtEdges, loadSpec, missingWords, mountFixtures, popoverWindow, resolveColor, resolveToken, roleFont, rootTokens, setWords, tab, tabTo, warnings } from '../../../test/harness.js';
 import { appearProbe, bezierOf, expectAppearStart, expectExitEnd, expectSlideExitEnd, expectSlidOnly, expectTurnedAlone, resolveEasing, sheetProbe, slidOut, turnHeld } from '../../../test/appear.js';
-import { type Frames, expectAnimated, expectNoFlicker, freezeFirstFrame, sampleFrames } from '../../../test/frames.js';
+import { type Frame, type Frames, type Probe, expectAnimated, expectNoFlicker, freezeFirstFrame, sampleFrames } from '../../../test/frames.js';
 import { expectFromNextFrame, motionEnded } from '../../../test/motions.js';
 import { allSettled } from '../../../test/settled.js';
 import { entrances, loadOpen } from '../../../test/mounted-open.js';
@@ -2676,24 +2676,80 @@ test.describe('compact window', () => {
     }
   });
 
+  /**
+   * POP-42: what a frame draws of each presentation where it is shown — beside its anchor, the surface's fade and scale;
+   * as a sheet, its fade, how far of its height it stands below the bottom edge, and its scrim's fade.
+   */
+  const presentationProbe: Probe = (root) => {
+    const shadow = root.shadowRoot!;
+    const drawn: Record<string, number | string> = {};
+    const surface = shadow.querySelector('.surface');
+    const motion = surface?.querySelector('.motion');
+    if (motion && surface!.matches(':popover-open')) {
+      const style = getComputedStyle(motion);
+      Object.assign(drawn, { opacity: Number(style.opacity), scale: style.scale });
+    }
+    const dialog = shadow.querySelector('dialog.sheet') as HTMLDialogElement | null;
+    if (dialog?.open) {
+      const box = dialog.getBoundingClientRect();
+      // (`|| 0`: a sheet at rest rounds to -0 as often as to 0.)
+      const below = Math.round(((box.bottom - document.documentElement.clientHeight) / box.height) * 100) / 100 || 0;
+      Object.assign(drawn, { sheetOpacity: Number(getComputedStyle(dialog).opacity), below, scrim: Number(getComputedStyle(dialog, '::backdrop').opacity) });
+    }
+    return drawn;
+  };
+  /**
+   * POP-42: no motion of either presentation is held, every frame of a crossing draws whichever presentation it shows
+   * whole — nothing fades, scales or slides, from the first frame that shows it — and it comes to rest in `to`. Read from
+   * what each frame paints and from the elements' own motions, the same in every engine, where the `transitionrun`
+   * events a test counts are not: Firefox and WebKit send none for a transition that ends in the task that began it
+   * (which no frame draws either: `AppearController`'s own test reads that in its task, src/primitives/motion.test.ts).
+   */
+  const expectCrossedWhole = (seen: Frames, to: 'sheet' | 'anchored') => {
+    const shows = { anchored: (frame: Frame) => frame.probe.opacity !== undefined, sheet: (frame: Frame) => frame.probe.sheetOpacity !== undefined };
+    expect(seen.motions.filter((motion) => motion.on.startsWith('div.motion') || motion.on.startsWith('dialog')), `to ${to}: no motion of either presentation`).toEqual([]);
+    expect(shows[to](seen.rest), `at rest, drawn as ${to === 'sheet' ? 'a sheet' : 'beside its anchor'}: ${JSON.stringify(seen.rest.probe)}`).toBe(true);
+    for (const frame of [...seen.frames, seen.rest]) {
+      const { opacity, scale, sheetOpacity, below, scrim } = frame.probe;
+      if (shows.anchored(frame)) expect({ opacity, scale }, `to ${to}, frame ${frame.index}: beside its anchor, whole`).toEqual({ opacity: 1, scale: 'none' });
+      if (shows.sheet(frame)) expect({ sheetOpacity, below, scrim }, `to ${to}, frame ${frame.index}: the sheet, whole, at the bottom edge over its whole scrim`).toEqual({ sheetOpacity: 1, below: 0, scrim: 1 });
+    }
+  };
+
   test('POP-42: crossing compact.window-width while open changes the presentation at once — no motion, no close — keeping the element that has focus; focus on the opener moves into the sheet', async ({ page }) => {
-    await mount(page, page320(), WIDE);
+    // With motion: what a crossing would move if it moved is drawn moving.
+    await mount(page, page320(), { ...WIDE, reducedMotion: false });
     await page.locator('#a').focus();
     await page.keyboard.press('Enter');
     await expect.poll(() => isAnchored(page)).toBe(true);
     await settle(page);
+    await motionEnded(host(page));
     await page.locator('#in').focus();
-    // No motion: no transition starts in the popover's tree at either switch.
+    // No motion, read in what each frame draws, and no transition starts in the popover's tree at either switch.
     await watchTransitions(host(page));
-    await page.setViewportSize(COMPACT);
-    await expect.poll(() => isSheet(page)).toBe(true);
+    const toSheet = await sampleFrames(
+      host(page),
+      async () => {
+        await page.setViewportSize(COMPACT);
+        await expect.poll(() => isSheet(page)).toBe(true);
+      },
+      { probe: presentationProbe, elements: false },
+    );
+    expectCrossedWhole(toSheet, 'sheet');
     await settle(page);
     expect(await transitionsRun(host(page))).toEqual([]);
     await expect(page.locator('#in')).toBeFocused();
     await watchTransitions(host(page));
-    await page.setViewportSize(WIDE);
-    await expect.poll(() => isAnchored(page)).toBe(true);
-    await expect(host(page).locator('dialog.sheet')).toHaveCount(0);
+    const toAnchored = await sampleFrames(
+      host(page),
+      async () => {
+        await page.setViewportSize(WIDE);
+        await expect.poll(() => isAnchored(page)).toBe(true);
+        await expect(host(page).locator('dialog.sheet')).toHaveCount(0);
+      },
+      { probe: presentationProbe, elements: false },
+    );
+    expectCrossedWhole(toAnchored, 'anchored');
     await settle(page);
     expect((await transitionsRun(host(page))).filter((run) => run.on.includes('motion') || run.on.includes('sheet'))).toEqual([]);
     await expect(page.locator('#in')).toBeFocused();
