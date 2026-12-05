@@ -10,6 +10,9 @@ import { test } from 'node:test';
 import { SystemError, collectVocabulary, mergeLayers, resolveNumericTokens, rootLayerProblems } from '@tanrei/token-engine';
 import { DEFAULT_SYSTEM, heldComponents, layerChain, listSystems, outsideComponents } from '../src/bundle.js';
 import { emitCss } from '../src/emit/css.js';
+import { emitDart } from '../src/emit/dart.js';
+import { emitTs } from '../src/emit/ts.js';
+import { buildIR } from '../src/ir.js';
 import { componentChoiceProblems, nativeChain } from '../src/layers.js';
 import { REPO_ROOT } from '../src/model.js';
 import { readSystemChain, resolveChain, validateSystem } from '../src/resolve.js';
@@ -62,12 +65,58 @@ test('a product on the default system includes the FAB menu from m3-like and dra
   for (const each of fabMenu(css)) for (const [, name] of each.matchAll(/var\((--[a-z0-9-]+)\)/g)) assert.ok(declared.has(name), `${each.trim()}: ${name} is declared`);
 });
 
-test('the native outputs keep every component, valued with the system’s own tokens where the component lives outside it', () => {
+test('SwiftUI and Compose still value every component in every system, with the system’s own tokens where it lives outside it', () => {
   const tanrei = layerChain(DEFAULT_SYSTEM, read);
   assert.deepEqual(outsideComponents(tanrei, held()), { 'fab-menu': 'm3-like' });
   assert.deepEqual(nativeChain(tanrei, held()).at(-1).components.include, [{ name: 'fab-menu', from: 'm3-like' }]);
   const m3 = layerChain('m3-like', read);
   assert.equal(nativeChain(m3, held()), m3, 'nothing to add where the component lives');
+});
+
+// React Native and Flutter type every system with one vocabulary in which a component that lives in a layer is an
+// optional member: a system that does not descend from the layer (and does not include the component) has no value
+// for it, as its stylesheet has no declaration of it.
+const generated = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+
+test('React Native: the FAB menu’s values are only in the systems that descend from m3-like, and optional on the system type', () => {
+  assert.doesNotMatch(generated('packages/react-native/src/generated/systems/tanrei.ts'), /\bfabMenu: \{/);
+  assert.doesNotMatch(generated('packages/react-native-gallery/src/generated/systems/cupertino.ts'), /\bfabMenu: \{/);
+  assert.match(generated('packages/react-native-gallery/src/generated/systems/m3-like.ts'), /\n {4}fabMenu: \{/);
+  const vocabulary = generated('packages/react-native/src/generated/vocabulary.ts');
+  assert.match(vocabulary, /\n {2}readonly fabMenu\?: TanreiFabMenuTokens;/);
+  assert.match(vocabulary, /export interface TanreiFabMenuTokens \{/, 'its types stay in the vocabulary, for the systems that have it');
+});
+
+test('Flutter: the FAB menu’s values are only in the systems that descend from m3-like, and nullable on the system type', () => {
+  for (const file of ['tanrei_system.g.dart', 'cupertino_system.g.dart']) assert.doesNotMatch(generated(`packages/flutter/lib/src/generated/${file}`), /fabMenu: TanreiFabMenuTokens\(/, file);
+  assert.match(generated('packages/flutter/lib/src/generated/m3_like_system.g.dart'), /fabMenu: TanreiFabMenuTokens\(/);
+  const vocabulary = generated('packages/flutter/lib/src/generated/tokens.g.dart');
+  const system = vocabulary.slice(vocabulary.indexOf('class TanreiSystem {'));
+  assert.match(system, /\n {4}this\.fabMenu,\n/);
+  assert.doesNotMatch(system, /required this\.fabMenu,/);
+  assert.match(system, /\n {2}final TanreiFabMenuTokens\? fabMenu;/);
+  assert.match(system, /\n {8}fabMenu: fabMenu \?\? this\.fabMenu,/);
+});
+
+test('the emitters: a component that lives in a layer is optional in the vocabulary and has a value only where the system has it', async () => {
+  const tanrei = await (await resolveChain(layerChain(DEFAULT_SYSTEM, read))).model();
+  const withIt = await (await resolveChain(nativeChain(layerChain(DEFAULT_SYSTEM, read), held()))).model();
+  const ir = buildIR(tanrei);
+  const vocabularyIr = buildIR(withIt);
+  assert.equal(ir.componentTokens['fab-menu'], undefined, 'the default system does not have it');
+  const ts = emitTs(ir, { vocabularyIr, layerComponents: held() });
+  assert.doesNotMatch(ts['packages/react-native/src/generated/systems/tanrei.ts'], /\bfabMenu:/);
+  assert.match(ts['packages/react-native/src/generated/vocabulary.ts'], /readonly fabMenu\?: TanreiFabMenuTokens;/);
+  assert.match(ts['packages/react-native/src/generated/vocabulary.ts'], /readonly chip: TanreiChipTokens;/, 'a component of the root stays required');
+  const dart = emitDart(ir, { vocabularyIr, layerComponents: held() });
+  assert.doesNotMatch(dart['packages/flutter/lib/src/generated/tanrei_system.g.dart'], /fabMenu:/);
+  assert.match(dart['packages/flutter/lib/src/generated/tokens.g.dart'], /final TanreiFabMenuTokens\? fabMenu;/);
+  assert.match(dart['packages/flutter/lib/src/generated/tokens.g.dart'], /required this\.chip,/);
+  // A system that has it — a product that includes it — gives it a value.
+  const product = { id: 'acme', name: 'Acme', extends: DEFAULT_SYSTEM, components: { include: [{ name: 'fab-menu', from: 'm3-like' }] } };
+  const included = buildIR(await (await resolveChain(readSystemChain({ layers: [product] }).chain)).model());
+  assert.match(Object.values(emitTs(included, { external: true })).join('\n'), /\n {4}fabMenu: \{/);
+  assert.match(Object.values(emitDart(included, { external: true })).join('\n'), /fabMenu: TanreiFabMenuTokens\(/);
 });
 
 test('a component that lives in a layer: what its declaration and an include must say', () => {

@@ -59,7 +59,8 @@ const defaultSystemModel = () =>
 
 /** Every output `tanrei build` can write. A product picks the ones it ships. */
 export const TARGETS = ['tokens', 'web', 'swiftui', 'compose', 'flutter', 'react-native', 'tailwind', 'shadcn'];
-const NATIVE = new Set(['swiftui', 'compose', 'flutter', 'react-native']);
+/** The targets that value every component in every system (`nativeChain`). */
+const NATIVE_ALL_COMPONENTS = new Set(['swiftui', 'compose']);
 
 export { LAYER_SUFFIX, LayerProblems, chainDigest, localLayerFile, readSystemChain, resolveChain, resolveSystem, systemIdOf, validateSystem };
 
@@ -113,12 +114,14 @@ export async function buildProductSystem({ layerFile, layers, dir, targets = TAR
   GENERATED_HEADER[1] = `Source: ${sourceName} (extends ${(parents.length > 1 ? parents.filter((parent) => parent !== ROOT_SYSTEM) : parents).join(' ← ')}). Regenerate with \`${command}\`.`;
   try {
     const ir = buildIR(model);
-    // The native targets type the system with the whole vocabulary: a component that lives in a layer the product does
-    // not extend is valued with the product's own tokens there (`nativeChain`), as the shipped systems' native outputs are.
+    // React Native and Flutter value the system with exactly the components it has (`ir`): their vocabulary types a
+    // component that lives in a layer as optional. SwiftUI and Compose type the system with the whole vocabulary: a
+    // component that lives in a layer the product does not extend is valued with the product's own tokens there
+    // (`nativeChain`), as the shipped systems' outputs are on those two platforms.
     const held = heldComponents(listSystems(REPO_ROOT), (layer) => loadSystem(REPO_ROOT, layer));
     const standIns = outsideStandIns(listSystems(REPO_ROOT), (layer) => loadSystem(REPO_ROOT, layer));
     const native = nativeChain(chain, held);
-    const nativeIr = native === chain || !targets.some((t) => NATIVE.has(t)) ? ir : buildIR(await (await resolveChain(native, { model: false })).model());
+    const nativeIr = native === chain || !targets.some((t) => NATIVE_ALL_COMPONENTS.has(t)) ? ir : buildIR(await (await resolveChain(native, { model: false })).model());
     const note = warnings.length ? `⚠ ${warnings.length} accessibility/structure warning(s) in system "${id}" — see a11y-report.json in the tokens output.` : null;
     let resolvedDocuments;
     const documents = () => (resolvedDocuments ??= Object.fromEntries(model.schemes.map((scheme) => [scheme, resolvedDocument(model, scheme)])));
@@ -136,8 +139,8 @@ export async function buildProductSystem({ layerFile, layers, dir, targets = TAR
       web: () => ({ [`${id}.css`]: (note ? `/* ${note} */\n` : '') + emitCss(model, { scope: id, defaultModel, ...sheetAvailability(chain, held, standIns) }), ...webRegistry(ir, id), [`${id}.theme-color.json`]: themeColors(documents()) }),
       swiftui: () => flat(emitSwift(nativeIr, { external: true })),
       compose: () => flat(emitKotlin(nativeIr, { externalPackage: kotlinPackage })),
-      flutter: () => flat(emitDart(nativeIr, { external: true })),
-      'react-native': () => flat(emitTs(nativeIr, { external: true })),
+      flutter: () => flat(emitDart(ir, { external: true })),
+      'react-native': () => flat(emitTs(ir, { external: true })),
       tailwind: () => ({ [`${id}.tailwind.css`]: emitTailwindTheme(model) }),
       shadcn: () => ({ [`${id}.shadcn.css`]: emitShadcnTheme(model) }),
     };

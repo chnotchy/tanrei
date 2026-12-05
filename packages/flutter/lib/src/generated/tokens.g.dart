@@ -27492,7 +27492,8 @@ class TanreiTreeViewTokens {
 }
 
 /// One design system: every token a Tanrei widget reads. The theme carries an instance, so shipped
-/// presets and product-generated systems coexist. All parameters are required: a system
+/// presets and product-generated systems coexist. All parameters are required — but the tokens of a
+/// component that lives in a layer, which only a system that has the component gives: a system
 /// generated against an older vocabulary fails to compile.
 @immutable
 class TanreiSystem {
@@ -27538,7 +27539,7 @@ class TanreiSystem {
     required this.dropZone,
     required this.embeddedTextInput,
     required this.emptyState,
-    required this.fabMenu,
+    this.fabMenu,
     required this.fieldGroup,
     required this.field,
     required this.figure,
@@ -27645,7 +27646,8 @@ class TanreiSystem {
   final TanreiDropZoneTokens dropZone;
   final TanreiEmbeddedTextInputTokens embeddedTextInput;
   final TanreiEmptyStateTokens emptyState;
-  final TanreiFabMenuTokens fabMenu;
+  /// Lives in the layer `m3-like`: null in a system that neither descends from it nor includes it.
+  final TanreiFabMenuTokens? fabMenu;
   final TanreiFieldGroupTokens fieldGroup;
   final TanreiFieldTokens field;
   final TanreiFigureTokens figure;

@@ -3,7 +3,8 @@
 //   tokens.g.dart            VOCABULARY — the system-independent types: `TanreiSystem` and its parts,
 //                            `TanreiPaint`, `TanreiColorRole`. Every constructor parameter is required,
 //                            so a product's stale generated system fails to compile instead of silently
-//                            missing a token.
+//                            missing a token — but the tokens of a component that lives in a layer, which are
+//                            nullable on `TanreiSystem`: only the systems that have the component value them.
 //   <system>_system.g.dart   VALUES — one `const TanreiSystem <system>System`. Presets and product systems
 //                            are generated the same way with `emitDartSystem(ir, { vocabularyRoles })`.
 //
@@ -56,6 +57,9 @@ function print(value, depth = 0) {
  * `extra` = `{ key, value, doc }` makes it a HOLDER: the named fields are the core vocabulary, and
  * `extra` — the one parameter with a default, so a system without extensions never mentions it — holds what a
  * layer added.
+ *
+ * A field marked `optional` is nullable and not required: a value only some systems have (the tokens of a component
+ * that lives in a layer). A copy cannot clear it, only replace it.
  */
 function dataClass(name, fields, { doc = [], members = [], extra = null } = {}) {
   const types = extra && `<${extra.key}, ${extra.value}>`;
@@ -64,11 +68,11 @@ function dataClass(name, fields, { doc = [], members = [], extra = null } = {}) 
     '@immutable',
     `class ${name} {`,
     `  const ${name}({`,
-    ...fields.map((f) => `    required this.${f.name},`),
+    ...fields.map((f) => `    ${f.optional ? '' : 'required '}this.${f.name},`),
     ...(extra ? [`    this.extra = const ${types}{},`] : []),
     '  });',
     '',
-    ...fields.flatMap((f) => [...(f.doc ? [`  /// ${f.doc}`] : []), `  final ${f.type} ${f.name};`]),
+    ...fields.flatMap((f) => [...(f.doc ? [`  /// ${f.doc}`] : []), `  final ${f.type}${f.optional ? '?' : ''} ${f.name};`]),
     ...(extra ? ['', ...extra.doc.map((l) => `  /// ${l}`), `  final Map${types} extra;`] : []),
     '',
     ...(extra
@@ -803,7 +807,12 @@ function componentClasses(shape, states) {
   return out;
 }
 
-export function emitDartVocabulary(ir) {
+/**
+ * @param {object} ir the IR the types are written from: one that has every component
+ * @param {{ layerComponents?: Map<string, string> }} [options] component → the layer it lives in, for each component
+ *   that lives in one: its field of `TanreiSystem` is nullable
+ */
+export function emitDartVocabulary(ir, { layerComponents = new Map() } = {}) {
   const shapes = componentShapes(ir);
   const states = interactionStates(shapes);
   const measure = measureFields(ir).filter((m) => !m.added);
@@ -935,12 +944,16 @@ export function emitDartVocabulary(ir) {
         { name: 'behavior', type: 'TanreiBehavior' },
         { name: 'motion', type: 'TanreiMotion' },
         { name: 'elevation', type: 'TanreiElevation' },
-        ...shapes.map((s) => ({ name: id(s.name), type: `Tanrei${pascal([s.name])}Tokens` })),
+        ...shapes.map((s) => {
+          const layer = layerComponents.get(s.name);
+          return { name: id(s.name), type: `Tanrei${pascal([s.name])}Tokens`, ...(layer ? { optional: true, doc: `Lives in the layer \`${layer}\`: null in a system that neither descends from it nor includes it.` } : {}) };
+        }),
       ],
       {
         doc: [
           'One design system: every token a Tanrei widget reads. The theme carries an instance, so shipped',
-          'presets and product-generated systems coexist. All parameters are required: a system',
+          'presets and product-generated systems coexist. All parameters are required — but the tokens of a',
+          'component that lives in a layer, which only a system that has the component gives: a system',
           'generated against an older vocabulary fails to compile.',
         ],
       },
@@ -1295,13 +1308,23 @@ export function emitDartSystem(ir, { vocabularyRoles = ir.coreRoles, vocabularyI
   return `${out.join('\n').trimEnd()}\n`;
 }
 
-/** Both files of the default system, keyed by repo-relative path (the CLI writes each). */
 /**
- * @param {{ vocabulary?: boolean, external?: boolean }} [options] `vocabulary: false` = only the values of this
- *   system. `external` = the file lives in a product's package and imports the published library.
+ * Both files of the default system, keyed by repo-relative path (the CLI writes each).
+ * @param {object} ir the system's own: its values have exactly the components the system has
+ * @param {{ vocabulary?: boolean, external?: boolean, vocabularyIr?: object, layerComponents?: Map<string, string> }} [options]
+ *   `vocabulary: false` = only the values of this system. `external` = the file lives in a product's package and
+ *   imports the published library. `vocabularyIr` is the IR the types are written from when the system does not have
+ *   every component (the default system with each component that lives in a layer included); `layerComponents` names
+ *   those components (component → its layer), whose fields of `TanreiSystem` are nullable.
  */
-export function emitDart(ir, { vocabulary = true, external = false } = {}) {
+export function emitDart(ir, { vocabulary = true, external = false, vocabularyIr = ir, layerComponents = new Map() } = {}) {
   const files = { [`${OUT_DIR}/${dartSystemNames(ir.system).file}`]: emitDartSystem(ir, external ? { vocabularyImport: `package:${CONFIG.packages.pubPackage}/${CONFIG.packages.pubPackage}.dart` } : {}) };
-  if (vocabulary && !external) files[`${OUT_DIR}/${VOCABULARY_FILE}`] = emitDartVocabulary(ir);
+  if (vocabulary && !external) {
+    const missing = Object.keys(ir.componentTokens).filter((name) => !vocabularyIr.componentTokens[name]);
+    if (missing.length) throw new Error(`dart: system "${ir.system}" has components the vocabulary does not type: ${missing.join(', ')}`);
+    const absent = Object.keys(vocabularyIr.componentTokens).filter((name) => !ir.componentTokens[name] && !layerComponents.has(name));
+    if (absent.length) throw new Error(`dart: system "${ir.system}" lacks ${absent.join(', ')}, which live in the root layer and are required`);
+    files[`${OUT_DIR}/${VOCABULARY_FILE}`] = emitDartVocabulary(vocabularyIr, { layerComponents });
+  }
   return files;
 }
