@@ -1,6 +1,7 @@
 // TypeScript / React Native: two kinds of generated file.
 //   vocabulary.ts        system-independent TYPES: `TanreiSystem` and its parts, every member required,
-//                        so a product's stale generated system stops type-checking when vocabulary moves.
+//                        so a product's stale generated system stops type-checking when vocabulary moves —
+//                        but for a component that lives in a layer, which only the systems that have it value.
 //   systems/<id>.ts      one system's VALUES: `export const <id> = { … } as const satisfies TanreiSystem`.
 // Colors are structured `{ r, g, b, a }` and component colors are paints (see ir.js `paintOf`); the
 // platform evaluates paints against the current scheme at runtime and formats a color string at the edge.
@@ -341,14 +342,20 @@ function stepAccessors(ir, value) {
   };
 }
 
-function emitVocabulary(ir, core) {
+/**
+ * @param {object} ir the IR the types are written from: one that has every component
+ * @param {Set<string>} core the core color roles
+ * @param {Map<string, string>} layerComponents component → the layer it lives in, for each component that lives in one
+ */
+function emitVocabulary(ir, core, layerComponents) {
   const measure = ir.measure;
   const coreRoles = ir.roles.filter((r) => core.has(r));
   const springNames = Object.keys(Object.values(ir.spring)[0] ?? {});
   const springFields = Object.entries(Object.values(Object.values(ir.spring)[0] ?? {})[0] ?? {});
   const lines = header([
     'The Tanrei vocabulary as TypeScript types. System-independent: values live in ./systems/<id>.ts.',
-    'Every member is required: a system generated before a vocabulary change no longer type-checks.',
+    'Every member is required (but a component that lives in a layer): a system generated before a vocabulary change',
+    'no longer type-checks.',
     'Lengths are density-independent pixels, durations are milliseconds.',
   ]);
 
@@ -523,8 +530,16 @@ function emitVocabulary(ir, core) {
     );
   }
   lines.push(
+    '/**',
+    ' * The tokens of every component. A component that lives in a layer is optional: only a system that descends from',
+    ' * that layer, or includes the component from it, has it.',
+    ' */',
     'export interface TanreiComponents {',
-    ...Object.keys(ir.componentTokens).map((name) => `  readonly ${prop(c(name))}: Tanrei${pascal([name])}Tokens;`),
+    ...Object.keys(ir.componentTokens).flatMap((name) => {
+      const layer = layerComponents.get(name);
+      const member = `  readonly ${prop(c(name))}${layer ? '?' : ''}: Tanrei${pascal([name])}Tokens;`;
+      return layer ? [`  /** Lives in the layer \`${layer}\`: absent from a system that neither descends from it nor includes it. */`, member] : [member];
+    }),
     '}',
     '',
     '/** One design system: every token a component or primitive reads. Provide it with `<TanreiProvider system={…}>`. */',
@@ -625,16 +640,25 @@ function emitSystem(ir, core) {
 }
 
 /**
- * @param {object} ir
- * @param {{ vocabulary?: boolean }} [options]  pass `vocabulary: false` for every system but the root:
- *   the vocabulary types are emitted once, from the root system.
+ * @param {object} ir the system's own: its values have exactly the components the system has
+ * @param {{ vocabulary?: boolean, external?: boolean, vocabularyIr?: object, layerComponents?: Map<string, string> }} [options]
+ *   pass `vocabulary: false` for every system but the root: the vocabulary types are emitted once, from the root
+ *   system. `vocabularyIr` is the IR the types are written from when the system does not have every component (the
+ *   default system with each component that lives in a layer included); `layerComponents` names those components
+ *   (component → its layer), which are optional members of `TanreiComponents`.
  * @returns {Record<string, string>} repo-relative path → text
  */
-export function emitTs(ir, { vocabulary = true, external = false } = {}) {
+export function emitTs(ir, { vocabulary = true, external = false, vocabularyIr = ir, layerComponents = new Map() } = {}) {
   vocabularyModule = external ? `${CONFIG.packages.npmScope}/react-native` : '../vocabulary';
   runtimeModule = external ? `${CONFIG.packages.npmScope}/react-native` : '../../theme/lookup';
   const core = new Set(ir.coreRoles);
   const files = { [`${OUT_DIR}/systems/${ir.system}.ts`]: emitSystem(ir, core) };
-  if (vocabulary && !external) files[`${OUT_DIR}/vocabulary.ts`] = emitVocabulary(ir, core);
+  if (vocabulary && !external) {
+    const missing = Object.keys(ir.componentTokens).filter((name) => !vocabularyIr.componentTokens[name]);
+    if (missing.length) throw new Error(`ts emitter: system "${ir.system}" has components the vocabulary does not type: ${missing.join(', ')}`);
+    const absent = Object.keys(vocabularyIr.componentTokens).filter((name) => !ir.componentTokens[name] && !layerComponents.has(name));
+    if (absent.length) throw new Error(`ts emitter: system "${ir.system}" lacks ${absent.join(', ')}, which live in the root layer and are required`);
+    files[`${OUT_DIR}/vocabulary.ts`] = emitVocabulary(vocabularyIr, core, layerComponents);
+  }
   return files;
 }

@@ -1,7 +1,8 @@
 // GENERATED FILE — DO NOT EDIT.
 // Source: tokens/ (DTCG 2025.10). Regenerate with `pnpm generate`.
 // The Tanrei vocabulary as TypeScript types. System-independent: values live in ./systems/<id>.ts.
-// Every member is required: a system generated before a vocabulary change no longer type-checks.
+// Every member is required (but a component that lives in a layer): a system generated before a vocabulary change
+// no longer type-checks.
 // Lengths are density-independent pixels, durations are milliseconds.
 
 /** sRGB color: channels 0–255, alpha 0–1. Format it with `formatColor()` at the edge. */
@@ -5884,6 +5885,10 @@ export interface TanreiTreeViewTokens {
   readonly sizes: TanreiTreeViewSizes;
 }
 
+/**
+ * The tokens of every component. A component that lives in a layer is optional: only a system that descends from
+ * that layer, or includes the component from it, has it.
+ */
 export interface TanreiComponents {
   readonly accordion: TanreiAccordionTokens;
   readonly appBar: TanreiAppBarTokens;
@@ -5913,7 +5918,8 @@ export interface TanreiComponents {
   readonly dropZone: TanreiDropZoneTokens;
   readonly embeddedTextInput: TanreiEmbeddedTextInputTokens;
   readonly emptyState: TanreiEmptyStateTokens;
-  readonly fabMenu: TanreiFabMenuTokens;
+  /** Lives in the layer `m3-like`: absent from a system that neither descends from it nor includes it. */
+  readonly fabMenu?: TanreiFabMenuTokens;
   readonly fieldGroup: TanreiFieldGroupTokens;
   readonly field: TanreiFieldTokens;
   readonly figure: TanreiFigureTokens;
