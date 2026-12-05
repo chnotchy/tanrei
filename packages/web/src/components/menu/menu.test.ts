@@ -387,18 +387,19 @@ test.describe('overlay', () => {
       await expect.poll(() => log(at), how).toEqual(['close:outside', 'close:outside']);
       await allSettled(at);
       expect(await isOpen(at, 'edit'), how).toBe(true);
-      // A press on a field outside, which that press focuses (a touch after it is lifted): one act, one request; then
-      // focus the product moves out of the menu, once the press is over, asks again.
+      // A press on a field outside, which that press focuses (a touch after it is lifted, in the task of its click): one
+      // act, one request; then focus the product moves out of the menu right after, once the press is over, asks
+      // again. The page's timers are held, so that none has run in between: the press is over without one.
       await clear();
       await focus(item(at, 'edit', 0));
+      await holdClock(at);
       await at.locator('#field')[how]();
       await expect.poll(() => focused(at), how).toBe('field');
-      // The press is over once the task of its click is: a timer of the page's set now runs after that.
-      await at.evaluate(() => new Promise((done) => setTimeout(done, 0)));
       expect(await log(at), how).toEqual(['close:outside']);
       await focus(item(at, 'edit', 0));
       await focus(at.locator('#other'));
       expect(await log(at), how).toEqual(['close:outside', 'close:focus-out']);
+      await releaseClock(at);
       expect(await isOpen(at, 'edit'), how).toBe(true);
     }
     await touch.close();
