@@ -11782,7 +11782,8 @@ public data class TanreiTreeViewTokens(
 
 /**
  * One design system: every token a component or primitive reads. `TanreiTheme(system = …)` provides it.
- * Instances are generated (one file per system); construct with named arguments only.
+ * Instances are generated (one file per system); construct with named arguments only. Every parameter is required
+ * — but the tokens of a component that lives in a layer, which only a system that has the component gives.
  */
 @Immutable
 public data class TanreiSystem(
@@ -11832,7 +11833,8 @@ public data class TanreiSystem(
     public val dropZone: TanreiDropZoneTokens,
     public val embeddedTextInput: TanreiEmbeddedTextInputTokens,
     public val emptyState: TanreiEmptyStateTokens,
-    public val fabMenu: TanreiFabMenuTokens,
+    /** Lives in the layer `m3-like`: `null` in a system that neither descends from it nor includes it. */
+    public val fabMenu: TanreiFabMenuTokens? = null,
     public val fieldGroup: TanreiFieldGroupTokens,
     public val field: TanreiFieldTokens,
     public val figure: TanreiFigureTokens,
@@ -11926,7 +11928,7 @@ public data class TanreiSystem(
         addAll(dropZone.referencedRoles())
         addAll(embeddedTextInput.referencedRoles())
         addAll(emptyState.referencedRoles())
-        addAll(fabMenu.referencedRoles())
+        fabMenu?.let { addAll(it.referencedRoles()) }
         addAll(fieldGroup.referencedRoles())
         addAll(field.referencedRoles())
         addAll(figure.referencedRoles())

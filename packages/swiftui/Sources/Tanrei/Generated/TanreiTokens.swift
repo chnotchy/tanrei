@@ -19044,7 +19044,8 @@ public struct TanreiTreeViewTokens: Sendable, Equatable {
 }
 
 /// One design system: every token a component or primitive reads. `TanreiTheme` carries the instance;
-/// nothing in the package reads a token any other way.
+/// nothing in the package reads a token any other way. Every label is required — but the tokens of a component that
+/// lives in a layer, which only a system that has the component gives.
 public struct TanreiSystem: Sendable, Equatable {
   /// The id of the system layer this value was generated from.
   public var id: String
@@ -19173,7 +19174,8 @@ public struct TanreiSystem: Sendable, Equatable {
     get { _emptyState.value }
     set { _emptyState.value = newValue }
   }
-  public var fabMenu: TanreiFabMenuTokens {
+  /// Lives in the layer `m3-like`: `nil` in a system that neither descends from it nor includes it.
+  public var fabMenu: TanreiFabMenuTokens? {
     get { _fabMenu.value }
     set { _fabMenu.value = newValue }
   }
@@ -19449,7 +19451,7 @@ public struct TanreiSystem: Sendable, Equatable {
   private var _dropZone: TanreiBox<TanreiDropZoneTokens>
   private var _embeddedTextInput: TanreiBox<TanreiEmbeddedTextInputTokens>
   private var _emptyState: TanreiBox<TanreiEmptyStateTokens>
-  private var _fabMenu: TanreiBox<TanreiFabMenuTokens>
+  private var _fabMenu: TanreiBox<TanreiFabMenuTokens?>
   private var _fieldGroup: TanreiBox<TanreiFieldGroupTokens>
   private var _field: TanreiBox<TanreiFieldTokens>
   private var _figure: TanreiBox<TanreiFigureTokens>
@@ -19554,7 +19556,7 @@ public struct TanreiSystem: Sendable, Equatable {
     dropZone: TanreiDropZoneTokens,
     embeddedTextInput: TanreiEmbeddedTextInputTokens,
     emptyState: TanreiEmptyStateTokens,
-    fabMenu: TanreiFabMenuTokens,
+    fabMenu: TanreiFabMenuTokens? = nil,
     fieldGroup: TanreiFieldGroupTokens,
     field: TanreiFieldTokens,
     figure: TanreiFigureTokens,
