@@ -15,8 +15,12 @@
 // packages' builds arrive with the site in one artifact, unpacked after the checkout, whose files are written in no
 // order this could rely on. A file named `*.generated.*` is not a source: git ignores every one of them, and the
 // site's build writes them itself (the faces' stylesheets, the fixture documents), as `test:node` does after it.
-// packages/tools is left out: the build runs two of its scripts, and counting all of it would call the site old
-// after any change to the repository's tooling.
+// Of packages/tools, only what the build runs (buildTools): counting all of it would call the site old after any change
+// to the repository's tooling. The list is read from the repository each time, not kept by hand: the tools scripts the
+// build scripts of the docs app and of the packages it loads run with `node` (package.json, `build` and its `pre`/`post`
+// hooks), the tools files a source of the site imports (a test file is not one), and every tools file those import in
+// turn. Not `cli.js`, which the web package's build runs to check the syntax of what it built: it imports every check
+// of the repository, and it writes nothing into the site.
 //
 // When it was built: the oldest page of `dist/` (`*.html`). The build writes its pages after it has read its sources,
 // so a source changed after the oldest page was written may not be in the site; and it empties `dist/` first, so no
@@ -27,7 +31,8 @@
 // (ci.yml, docs-build and docs-browser): the unpacked files are written as they are unpacked, after every file of the
 // checkout, so the site is never called old there.
 //
-// It reads modification times (a few thousand files), and hashes nothing.
+// It reads modification times (a few thousand files) and the text of the site's code, for what it imports; it hashes
+// nothing.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -70,6 +75,59 @@ export const SOURCES = [
 /** A file the site's build writes, not one it is built from (above). */
 const written = (file) => path.basename(file).includes('.generated.');
 
+/** The packages/tools script the build runs that is the repository's whole checker, not a step of the build (above). */
+const CHECKER = 'packages/tools/src/cli.js';
+
+/** Code, whose imports are followed; and a test, which is not a source of the site. */
+const CODE = /\.(?:[cm]?js|tsx?|astro|mdx)$/;
+const TEST = /(?:^|\/)test\/|\.test\.[^/]+$/;
+
+/** The relative specifiers `text` imports (static, dynamic or re-exported), as written. */
+function importsOf(text) {
+  const out = [];
+  for (const match of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"]+)\1/g)) out.push(match[2]);
+  return out;
+}
+
+/**
+ * The files of packages/tools the site's build runs, relative to `repo` and sorted (see the head of this file): the
+ * tools scripts `node` runs in the build scripts of the package.json files among SOURCES (except CHECKER), the tools
+ * files a source of the site that is not a test imports, and the tools files those import, followed within
+ * packages/tools.
+ * @param {string} [repo]
+ * @returns {string[]}
+ */
+export function buildTools(repo = REPO) {
+  const tools = path.join(repo, 'packages/tools') + path.sep;
+  const rel = (file) => path.relative(repo, file).split(path.sep).join('/');
+  const found = new Set();
+  const queue = [];
+  const take = (file) => {
+    if (found.has(file) || !file.startsWith(tools) || rel(file) === CHECKER) return;
+    if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return;
+    found.add(file);
+    queue.push(file);
+  };
+  for (const source of SOURCES) {
+    for (const file of filesOf(path.join(repo, source))) {
+      const name = rel(file);
+      if (path.basename(file) === 'package.json') {
+        const scripts = JSON.parse(fs.readFileSync(file, 'utf8')).scripts ?? {};
+        for (const step of ['prebuild', 'build', 'postbuild']) {
+          for (const match of (scripts[step] ?? '').matchAll(/\bnode\s+(\S+)/g)) take(path.resolve(path.dirname(file), match[1]));
+        }
+      } else if (CODE.test(name) && !TEST.test(name) && !written(file)) {
+        for (const spec of importsOf(fs.readFileSync(file, 'utf8'))) take(path.resolve(path.dirname(file), spec));
+      }
+    }
+  }
+  while (queue.length) {
+    const file = queue.pop();
+    if (CODE.test(file)) for (const spec of importsOf(fs.readFileSync(file, 'utf8'))) take(path.resolve(path.dirname(file), spec));
+  }
+  return [...found].map(rel).sort();
+}
+
 /** Every file under `entry`, or `entry` itself where it is a file, or none where it does not exist. */
 function filesOf(entry) {
   let stat;
@@ -101,7 +159,7 @@ export function siteStale({ repo = REPO, needs = 'index.html' } = {}) {
   if (pages.length === 0) return `${rel(dist)} holds no page`;
   const built = Math.min(...pages.map((file) => fs.statSync(file).mtimeMs));
   let newest = null;
-  for (const source of SOURCES) {
+  for (const source of [...SOURCES, ...buildTools(repo)]) {
     for (const file of filesOf(path.join(repo, source))) {
       if (written(file)) continue;
       const changed = fs.statSync(file).mtimeMs;
