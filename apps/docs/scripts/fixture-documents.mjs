@@ -15,18 +15,20 @@
 // script — and the size of each fixture's stage is read from its baseline (packages/web/snapshots/<spec>/<id>.png: a
 // picture of the stage at a device pixel ratio of 2).
 //
-//   node scripts/fixture-documents.mjs        (needs packages/web/dist: `pnpm --filter @tanrei/web build`)
+//   node scripts/fixture-documents.mjs        (needs packages/web/dist: `pnpm --filter "@tanrei/docs^..." build`, which
+//                                              builds every package the docs app depends on, as test/packages-built.mjs names)
 import fs from 'node:fs';
 import { register } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BUILD_COMMAND } from '../test/packages-built.mjs';
 
 register('../test/vite-shim.mjs', import.meta.url);
 const docs = fileURLToPath(new URL('../', import.meta.url));
 const repo = path.resolve(docs, '../..');
 const out = path.join(docs, 'src/fixture-documents.generated.json');
 if (!fs.existsSync(path.join(repo, 'packages/web/dist/tokens.css'))) {
-  console.error('✖ fixture documents: packages/web/dist is missing; run `pnpm --filter @tanrei/web build` first');
+  console.error(`✖ fixture documents: packages/web/dist is missing; run \`${BUILD_COMMAND}\` first`);
   process.exit(1);
 }
 const { drawnUnder, fixturesDocument, loadSpec } = await import('../../../packages/web/test/harness.ts');

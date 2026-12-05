@@ -10,7 +10,7 @@
 //   verdict's word, its stage a picture (`inert`, hidden from assistive technology) holding the example in the page's
 //   words, side by side at 1440 and one under the other at 390; the Japanese page draws the same markup in its words.
 //
-//   pnpm --filter @tanrei/web build && pnpm --filter @tanrei/docs build && pnpm --filter @tanrei/docs test:browser
+//   pnpm --filter "@tanrei/docs^..." build && pnpm --filter @tanrei/docs build && pnpm --filter @tanrei/docs test:browser
 //   DOCS_ENGINES=chromium node --test test/browser/do-dont.test.mjs   # in one engine (all three by default)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { engines, launch, settlePage } from './launch.mjs';
 import { siteBuilt } from './site-built.mjs';
+import { BUILD_COMMAND } from '../packages-built.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the debug reports, in
 // WebKit, took 101 s in CI.
@@ -35,7 +36,7 @@ const docs = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(docs, 'dist');
 siteBuilt();
 const bundlePath = path.join(docs, '../../packages/web/dist/tanrei.bundle.js');
-if (!fs.existsSync(bundlePath)) throw new Error('packages/web/dist holds no bundle: run `pnpm --filter @tanrei/web build` first');
+if (!fs.existsSync(bundlePath)) throw new Error(`packages/web/dist holds no bundle: run \`${BUILD_COMMAND}\` first`);
 const bundle = fs.readFileSync(bundlePath, 'utf8');
 
 const examplesDir = path.join(docs, 'src/examples');
