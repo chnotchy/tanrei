@@ -68,7 +68,9 @@ function resolveDir(here, dir) {
   if (here === null) return null;
   if (dir === undefined || dir === '~') return os.homedir();
   if (dir === '-') return null;
-  return path.resolve(here, dir.startsWith('~/') ? path.join(os.homedir(), dir.slice(2)) : dir);
+  const to = path.resolve(here, dir.startsWith('~/') ? path.join(os.homedir(), dir.slice(2)) : dir);
+  // A `cd` into a directory that is not there fails and the shell stays where it was: what runs next runs here.
+  return fs.existsSync(to) ? to : here;
 }
 
 const gitOut = (dir, args) => {
