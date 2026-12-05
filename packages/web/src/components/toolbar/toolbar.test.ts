@@ -1736,6 +1736,47 @@ test.describe('inline, groups, separators and the overflow menu', () => {
     await expect(button).toBeFocused();
   });
 
+  test('TBR-10, TBR-21: the overflow button that is the Tab stop goes away and comes back, and an item that is the Tab stop is disabled and enabled again: the Tab stop stays where it moved', async ({ page }) => {
+    await mountFixtures(page, spec, { icons: true, fixtures: [fixture('returning', GLYPHS.map((g) => a(g)), { overflowLabel: 'More actions' })] });
+    const stage = page.locator('[data-fixture="returning"]');
+    const button = overflowButton(page, 'returning');
+    const stops = () =>
+      bar(page, 'returning').evaluate((el) => [...[...el.children].map((c) => c.getAttribute('tabindex')), el.shadowRoot!.querySelector('.overflow')!.getAttribute('tabindex')]);
+    const only = (n: number | 'overflow', shown: number) => [...Array.from({ length: 10 }, (_, i) => (i === n ? '0' : i < shown ? '-1' : null)), n === 'overflow' ? '0' : shown < 10 ? '-1' : null];
+    // A control outside the toolbar, for focus to go to.
+    await rewrite(page.locator('main'), (main) => main.insertAdjacentHTML('beforeend', '<button id="elsewhere" type="button">Elsewhere</button>'));
+    const elsewhere = page.locator('#elsewhere');
+    await restyle(stage, { 'inline-size': '200px' });
+    await expect(button).toBeVisible();
+    const shown = await bar(page, 'returning').evaluate((el) => [...el.children].filter((c) => c.getBoundingClientRect().width > 0).length);
+    expect(shown).toBeLessThan(10);
+    // The overflow button the Tab stop, focus then elsewhere.
+    await tabTo(page, item(page, 'returning', 0));
+    await page.keyboard.press('End');
+    await expect(button).toBeFocused();
+    await elsewhere.focus();
+    await expect(button).not.toBeFocused();
+    await expect.poll(stops).toEqual(only('overflow', shown));
+    // Long enough to hide nothing: the overflow button goes, and the first item is the Tab stop.
+    await restyle(stage, { 'inline-size': '600px' });
+    await expect(button).toBeHidden();
+    await expect.poll(stops).toEqual(only(0, 10));
+    // Short again: the overflow button comes back, and the Tab stop stays on the first item; Tab lands on it.
+    await restyle(stage, { 'inline-size': '200px' });
+    await expect(button).toBeVisible();
+    await expect.poll(stops).toEqual(only(0, shown));
+    await tabTo(page, item(page, 'returning', 0));
+    // An item that is the Tab stop disabled and enabled again: the stop moves to the first enabled item and stays.
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(item(page, 'returning', 2)).toBeFocused();
+    await elsewhere.focus();
+    await rewrite(item(page, 'returning', 2), (el) => el.setAttribute('disabled', ''));
+    await expect.poll(stops).toEqual(only(0, shown).map((v, i) => (i === 2 ? null : v)));
+    await rewrite(item(page, 'returning', 2), (el) => el.removeAttribute('disabled'));
+    await expect.poll(stops).toEqual(only(0, shown));
+  });
+
   test('TBR-22, TBR-23: a group’s items are laid out in the toolbar’s line; two groups — or a group and an item — are set apart by a line divider.thickness thick, divider.length long, in divider.color, group.gap from each side, exposed as a separator and never a stop; a separator item is drawn the same; never at either end, never two side by side; under gap, twice group.gap of empty space', async ({ page }) => {
     const seen = warnings(page);
     await mountFixtures(page, spec, {
