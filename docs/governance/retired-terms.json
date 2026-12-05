@@ -1,5 +1,5 @@
 {
-  "$comment": "Names the project stopped using. `pnpm validate` fails when one appears outside its `allow` list (path prefixes), so a hand-written file — a NOTICE, a README, a comment — cannot keep saying what is no longer true. Add a term in the same commit that retires it. `notFollowedBy` (a regular expression) spares a longer, living name that the retired one begins: `-` is a word break, so `tanrei-fab` alone would also match `tanrei-fab-menu`. `notPrecededBy` does the same for a longer name that ends with the retired one. History is allowed to remember: changesets, changelogs and the frozen oracle.",
+  "$comment": "Names the project stopped using. `pnpm validate` fails when one appears outside its `allow` list (path prefixes), so a hand-written file — a NOTICE, a README, a comment — cannot keep saying what is no longer true. Add a term in the same commit that retires it; a token renamed in design/figma/renames.json is retired too, and `pnpm validate` fails while its old name has no term (unless the rename only adds a step, such as gap → gap/medium, or a later rename reuses the name). `notFollowedBy` (a regular expression) spares a longer, living name that the retired one begins: `-` is a word break, so `tanrei-fab` alone would also match `tanrei-fab-menu`. `notPrecededBy` does the same for a longer name that ends with the retired one. History is allowed to remember: changesets, changelogs and the frozen oracle.",
   "terms": [
     {
       "term": "Geist",
@@ -4037,6 +4037,636 @@
       "since": "2026-12-04",
       "reason": "the shipped systems other than the default are presented as the gallery, in the documentation's appearance panel and in Theme Studio alike",
       "replacedBy": "the gallery's systems",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.density",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium and compact is small",
+      "replacedBy": "comp.navigation-drawer.size",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.container.gap.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.container.gap.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.container.gap.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.container.gap.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.container.height.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.item.container.height.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.container.height.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.item.container.height.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.padding-inline.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.item.padding-inline.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.padding-inline.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.item.padding-inline.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.padding-block.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.item.padding-block.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.padding-block.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.item.padding-block.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.nest-indent.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.item.nest-indent.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.nest-indent.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.item.nest-indent.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.icon.size.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.item.icon.size.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.icon.size.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.item.icon.size.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.icon-indicator.width.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.item.icon-indicator.width.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.icon-indicator.width.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.item.icon-indicator.width.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.icon-indicator.height.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.item.icon-indicator.height.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.icon-indicator.height.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.item.icon-indicator.height.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.label.typescale.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.item.label.typescale.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.label.typescale.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.item.label.typescale.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.trailing-icon.size.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.item.trailing-icon.size.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.item.trailing-icon.size.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.item.trailing-icon.size.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.collapsed.container.width.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.collapsed.container.width.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.collapsed.container.width.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.collapsed.container.width.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.collapsed.item.container.width.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.collapsed.item.container.width.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.collapsed.item.container.width.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.collapsed.item.container.width.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.collapsed.item.container.padding-block.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.collapsed.item.container.padding-block.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.collapsed.item.container.padding-block.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.collapsed.item.container.padding-block.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.heading.height.regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "comp.navigation-drawer.heading.height.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.heading.height.compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "comp.navigation-drawer.heading.height.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-container-gap-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-container-gap-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-container-gap-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-container-gap-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-container-height-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-container-height-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-container-height-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-container-height-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-padding-inline-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-padding-inline-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-padding-inline-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-padding-inline-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-padding-block-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-padding-block-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-padding-block-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-padding-block-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-nest-indent-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-nest-indent-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-nest-indent-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-nest-indent-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-icon-size-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-icon-size-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-icon-size-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-icon-size-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-icon-indicator-width-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-icon-indicator-width-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-icon-indicator-width-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-icon-indicator-width-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-icon-indicator-height-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-icon-indicator-height-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-icon-indicator-height-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-icon-indicator-height-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-label-typescale-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-label-typescale-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-label-typescale-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-label-typescale-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-trailing-icon-size-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-trailing-icon-size-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-item-trailing-icon-size-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-item-trailing-icon-size-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-collapsed-container-width-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-collapsed-container-width-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-collapsed-container-width-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-collapsed-container-width-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-collapsed-item-container-width-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-collapsed-item-container-width-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-collapsed-item-container-width-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-collapsed-item-container-width-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-collapsed-item-container-padding-block-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-collapsed-item-container-padding-block-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-collapsed-item-container-padding-block-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-collapsed-item-container-padding-block-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-heading-height-regular",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: regular is medium",
+      "replacedBy": "--tanrei-comp-navigation-drawer-heading-height-medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp-navigation-drawer-heading-height-compact",
+      "since": "2026-11-19",
+      "reason": "the navigation drawer's density is its size: compact is small",
+      "replacedBy": "--tanrei-comp-navigation-drawer-heading-height-small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "sys.focus.ring-width",
+      "since": "2026-10-11",
+      "reason": "the focus indicator's tokens are named for its outer line and its offset",
+      "replacedBy": "sys.focus.outer-width",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "sys.focus.ring-gap",
+      "since": "2026-10-11",
+      "reason": "the focus indicator's tokens are named for its outer line and its offset",
+      "replacedBy": "sys.focus.offset",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.button.container.padding-inline.small",
+      "since": "2026-10-11",
+      "reason": "the button's inline padding is set for each side",
+      "replacedBy": "comp.button.container.padding-inline-start.small",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.button.container.padding-inline.medium",
+      "since": "2026-10-11",
+      "reason": "the button's inline padding is set for each side",
+      "replacedBy": "comp.button.container.padding-inline-start.medium",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.button.container.padding-inline.large",
+      "since": "2026-10-11",
+      "reason": "the button's inline padding is set for each side",
+      "replacedBy": "comp.button.container.padding-inline-start.large",
+      "allow": [
+        ".changeset/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "term": "comp.navigation-drawer.collapsed.item.container.padding-inline",
+      "since": "2026-11-20",
+      "reason": "a collapsed drawer's short label holds the inline padding, not its cell",
+      "replacedBy": "comp.navigation-drawer.collapsed.item.label.padding-inline",
       "allow": [
         ".changeset/",
         "CHANGELOG.md"
