@@ -2,9 +2,10 @@ import SwiftUI
 
 // Spec: specs/fab-menu.spec.json — tokens: TanreiFabMenuTokens (comp.fab-menu), read from the design system in the
 // environment (`system.fabMenu`). Every design value in this file comes from a token; there are no literals, and no
-// state's look is computed here. The toggle reads the FAB menu's own tokens, not the FAB's, and is built
-// from the same pressable pieces as the FAB: press, hold, ripple, focus ring, hit target, container layers and icon slot
-// are the shared primitives, so FBM-8, FBM-9 and FBM-10 are BTN-8, BTN-9 and BTN-10 for the toggle and for each item.
+// state's look is computed here. The toggle is drawn as a collapsed main action button from the FAB menu's own tokens,
+// and is built from the same pressable pieces as `TanreiButton`: press, hold, ripple, focus ring, hit target, container
+// layers and icon slot are the shared primitives, so FBM-8, FBM-9 and FBM-10 are BTN-8, BTN-9 and BTN-10 for the toggle
+// and for each item.
 //
 // Each variant has three looks: the closed toggle (its plain parts), the open toggle (`open.`) and the items
 // (`item.`), each in every state. The open menu is an operated overlay that is not modal: the items are
@@ -13,8 +14,8 @@ import SwiftUI
 // each `TanreiFabMenuItem` puts its title, icon and action into a trait of its own view,
 // and the FAB menu draws every item itself, so the count, the positions and the stagger order are known on the first pass.
 
-/// Opens a short list of related actions from a floating action button, which turns into the list's close button while
-/// they show.
+/// Opens a short list of related actions from a toggle drawn as a collapsed main action button, which turns into the
+/// list's close button while they show.
 ///
 ///     @State private var showsCreate = false
 ///     ScrollView { Documents() }
@@ -33,7 +34,7 @@ import SwiftUI
 /// an item's activation (after its action) write `false`. `disabled` follows `.disabled(_:)`: a disabled FAB menu is
 /// drawn closed and presents nothing, whatever `isPresented` says.
 ///
-/// FBM-12: it does not position itself. Place it where the screen wants it, as a FAB, typically in an
+/// FBM-12: it does not position itself. Place it where the screen wants it, as a main action button, typically in an
 /// `.overlay(alignment: .bottomTrailing)`; the items are presented above the page and move no content.
 public struct TanreiFabMenu<Icon: View, Items: View>: View {
   let label: String
