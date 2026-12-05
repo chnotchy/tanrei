@@ -643,6 +643,8 @@ export class AppearController implements ReactiveController {
   private entrance: Animation[] = [];
   /** The motion element of an entrance asked for and not listed yet (`arrive()`). */
   private arriving: HTMLElement | null = null;
+  /** The transitions an entrance at once holds until the update it waits for (`hold()`). */
+  private held: { motion: HTMLElement; value: string; priority: string } | null = null;
 
   constructor(
     private readonly host: Host & { isUpdatePending?: boolean },
@@ -686,8 +688,33 @@ export class AppearController implements ReactiveController {
     this.run++;
     this.opened = true;
     this.instant = instant;
-    if (this.host.isUpdatePending) this.waiting = true;
-    else this.arrive();
+    this.release();
+    if (this.host.isUpdatePending) {
+      this.waiting = true;
+      // At once, its transitions are held until that update makes it so: a read of the style before it (the turn's
+      // other reads, a controller's before it renders) would start the entrance the update then finishes — a
+      // transition run. Held with a write, not drawn whole now: that would style the page once more for each surface.
+      if (instant) this.hold();
+    } else this.arrive();
+  }
+
+  /** Holds the motion element's transitions as `none` until `release()` (after the first paint: before it, `hostUpdated` does). */
+  private hold() {
+    const motion = this.options.motion();
+    if (!motion?.isConnected || !documentPainted()) return;
+    this.held = { motion, value: motion.style.getPropertyValue('transition-property'), priority: motion.style.getPropertyPriority('transition-property') };
+    motion.style.setProperty('transition-property', 'none', 'important');
+  }
+
+  /** Puts back the transitions `hold()` held, unless something has set them since. */
+  private release() {
+    const held = this.held;
+    if (!held) return;
+    this.held = null;
+    const { motion, value, priority } = held;
+    if (motion.style.getPropertyValue('transition-property') !== 'none' || motion.style.getPropertyPriority('transition-property') !== 'important') return;
+    if (value) motion.style.setProperty('transition-property', value, priority);
+    else motion.style.removeProperty('transition-property');
   }
 
   /**
@@ -696,6 +723,7 @@ export class AppearController implements ReactiveController {
    * once each after the last one's write. An exit asked before that lists them itself (`exit()`).
    */
   private arrive() {
+    this.release();
     const motion = this.options.motion();
     if (!motion || !this.opened) return;
     if (!motion.hasAttribute(APPEARING)) motion.setAttribute(APPEARING, '');
@@ -770,6 +798,7 @@ export class AppearController implements ReactiveController {
    */
   async exit(instant = false): Promise<boolean> {
     const run = ++this.run;
+    this.release();
     // Closed in this task from rest (open, its entrance over): the exit's transitions begin in it, from the open look.
     // Told again while it leaves, they had begun before, and go on as they are. Turned round in the middle of its
     // entrance, the exit is not held either: in Firefox an exit held at its start that replaced an entrance still under
