@@ -218,7 +218,9 @@
 //                 outside and focus leaving ask the host to close (POP-21, POP-23); registerOverlay() and
 //                 logicalAncestors(): an overlay opened from inside a surface is that surface's own (POP-24)
 //   overlay-focus — focusOverlay(), tabThroughOverlay(), returnOverlayFocus(): focus into, through and back from an
-//                 operated overlay that is not modal, as if it stood directly after its opener (POP-19, POP-20, POP-22)
+//                 operated overlay that is not modal, as if it stood directly after its opener (POP-19, POP-20, POP-22);
+//                 watchPress(), focusedByAnchorPress() and focusLostFrom(): focus a press on the anchor gives an element
+//                 that holds it (WebKit gives a pressed button none) has not left the overlay, and is lost from it
 //   direction   — DirectionController, DIRECTION_PROBE and directionProbeStyles: a script told when the layout direction it
 //                 inherits changes (an ancestor's `dir`, at run time), for what it wrote physically (carousel, slider);
 //                 DirAttributeWatch and directionOf(): the same for a light-DOM element, which has no shadow root to
@@ -321,7 +323,7 @@ export {
 export { APPEARING, REDUCED_MOTION_ATTRIBUTE, SETTLING, STILL_POINTER, reducedMotion, settleRule, settleStyles, stillPointerStyles } from '../styles/motion.js';
 export { TanreiElement, TanreiLightElement, focusKept } from './element.js';
 export { DismissController, type DismissOptions, type DismissReason, type OverlayEntry, logicalAncestors, overlayDepth, registerOverlay } from './dismiss.js';
-export { type OverlayTabOptions, focusOverlay, keepOverlayFocusAfterPress, quietFocus, returnOverlayFocus, tabThroughOverlay, watchInput } from './overlay-focus.js';
+export { type OverlayTabOptions, focusLostFrom, focusOverlay, focusedByAnchorPress, keepOverlayFocusAfterPress, quietFocus, returnOverlayFocus, tabThroughOverlay, watchInput, watchPress } from './overlay-focus.js';
 export { hostAria } from './host-aria.js';
 export {
   FIELD_CONNECT,

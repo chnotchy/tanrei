@@ -1712,6 +1712,30 @@ test.describe('dismissal', () => {
     expect(await isShown(page)).toBe(true);
   });
 
+  test('POP-21, POP-22: a press on the opener of an open popover, where the opener stands in a non-modal dialog, asks to close through toggle alone, and focus goes back to the opener — the focus WebKit gives the dialog for that press (it gives a pressed button none) is not focus leaving, so one press never closes and opens it again', async ({ page }) => {
+    await mount(
+      page,
+      `<dialog id="holder" open style="position: static; margin: 0; padding: 80px 200px; border: 0;"><button id="a" type="button">Storage</button></dialog><${TAG} id="p" anchor="a" headline="Rename"><input id="one" aria-label="One" /></${TAG}>`,
+    );
+    // Opened by the product, then by a press on the opener: each time a press on the opener closes it, and only that.
+    await open(page);
+    for (let round = 0; round < 2; round++) {
+      if (round > 0) {
+        await page.locator('#a').click();
+        await expect.poll(() => isShown(page)).toBe(true);
+        await settle(page);
+        await motionEnded(surface(page).locator('> .motion'));
+        expect(await requests(page)).toEqual(['p:press']);
+      }
+      await page.locator('#a').click();
+      await expect.poll(() => isOpen(page)).toBe(false);
+      await expect.poll(() => active(page)).toBe('#a');
+      await settle(page);
+      expect([await log(page), await isOpen(page)]).toEqual([['p:press'], false]);
+      await clearLog(page);
+    }
+  });
+
   test('POP-21: a declined close is over with the act that asked for it — focus moved outside again, or after a declined Escape, asks again however late the page runs its timers; one act still asks once', async ({ page }) => {
     await mount(
       page,

@@ -285,6 +285,36 @@ test.describe('overlay', () => {
     expect(await log(page)).toEqual(['close:outside', 'close:outside']);
   });
 
+  test('MNU-1, MNU-5: a press on the anchor of an open menu, where the anchor stands in a non-modal dialog, closes it once, by the product’s toggle, and focus goes back to the anchor — the focus WebKit gives the dialog for that press (it gives a pressed button none) is not focus leaving the menu', async ({ page }) => {
+    await mountFixtures(page, spec, { fixtures: [overlay('edit', EDIT)] });
+    // The anchor in a non-modal dialog, which takes focus, drawn where the anchor was.
+    await rewrite(anchor(page, 'edit'), (el) => {
+      const dialog = document.createElement('dialog');
+      dialog.id = 'holder';
+      dialog.setAttribute('open', '');
+      dialog.style.cssText = 'position: static; margin: 0; padding: 0; border: 0;';
+      el.replaceWith(dialog);
+      dialog.append(el);
+    });
+    await wire(page);
+    // Opened by the product, then by a press on the anchor: each time a press on the anchor closes it, and only that.
+    await menu(page, 'edit').evaluate((el: HTMLElement & { open: boolean }) => (el.open = true));
+    await expect.poll(() => isOpen(page, 'edit')).toBe(true);
+    expect(await focused(page)).toBe('Cut');
+    for (let round = 0; round < 2; round++) {
+      if (round > 0) {
+        await anchor(page, 'edit').click();
+        await expect.poll(() => isOpen(page, 'edit')).toBe(true);
+        expect(await focused(page)).toBe('Cut');
+      }
+      await anchor(page, 'edit').click();
+      await expect.poll(() => isOpen(page, 'edit')).toBe(false);
+      await expect.poll(() => focused(page)).toBe('a-edit');
+      await allSettled(page);
+      expect([await isOpen(page, 'edit'), await log(page)]).toEqual([false, []]);
+    }
+  });
+
   test('MNU-1: a menu that never had focus — presented without moving it, as a split button’s menu open from hover (SPB-22) — leaves focus on the page when it closes, by the product or by a press outside', async ({ page }) => {
     await mountFixtures(page, spec, { fixtures: [overlay('edit', EDIT)] });
     await wire(page);

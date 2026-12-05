@@ -84,9 +84,9 @@ export function pageConfig(index: number, rng: () => number): PageConfig {
  * while it is open, the anchor hidden while it is in the window and shown again while it is hidden. An opening by the
  * product is drawn while the anchor is hidden too (the surface then waits for it); none is drawn while the anchor is
  * scrolled out of the window, and the anchor is not hidden while it is (what each surface owes then is the spec's
- * POP-5 and SEL-24, read where they say it). `pressWhileOpen: false` draws no press on the opener of an open surface.
+ * POP-5 and SEL-24, read where they say it).
  */
-export function nextAction(rng: () => number, component: Component, container: PageConfig['container'], now: Situation, { pressWhileOpen = true }: { pressWhileOpen?: boolean } = {}): Action {
+export function nextAction(rng: () => number, component: Component, container: PageConfig['container'], now: Situation): Action {
   const choices: [number, () => Action][] = [];
   const add = (weight: number, make: () => Action) => choices.push([weight, make]);
   const keyed = component === 'menu' || component === 'select' || component === 'combobox';
@@ -96,7 +96,7 @@ export function nextAction(rng: () => number, component: Component, container: P
   }
   if (!now.open && !now.scrolledOut) add(now.hidden ? 4 : 2, () => ({ kind: 'script-open' }));
   if (now.open) {
-    if (pressWhileOpen && !now.hidden && !now.scrolledOut) add(2, () => ({ kind: 'press-opener' }));
+    if (!now.hidden && !now.scrolledOut) add(2, () => ({ kind: 'press-opener' }));
     add(1, () => ({ kind: 'script-close' }));
     add(2, () => ({ kind: 'escape' }));
     add(2, () => ({ kind: 'press-outside' }));
