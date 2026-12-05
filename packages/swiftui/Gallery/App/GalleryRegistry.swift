@@ -24,8 +24,6 @@ enum GalleryRegistry {
     "date-picker": .datePicker,
     "dialog": .dialog,
     "divider": .divider,
-    "extended-fab": .extendedFab,
-    "fab": .fab,
     "fab-menu": .fabMenu,
     "icon-button": .iconButton,
     "list": .list,

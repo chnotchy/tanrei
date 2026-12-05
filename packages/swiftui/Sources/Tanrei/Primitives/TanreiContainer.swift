@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The layers of a container control, shared by everything that has one (buttons, chips, cards, FABs …):
+// The layers of a container control, shared by everything that has one (buttons, chips, cards, the FAB menu …):
 // the filled, elevated surface, the ripple of a press over it, the outline, and the state opacity of the
 // whole control. And the icon slot that sits in a label row. Every value is handed in from the tokens.
 
