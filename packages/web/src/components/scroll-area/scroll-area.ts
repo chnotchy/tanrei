@@ -15,7 +15,7 @@ import {
 import { TanreiElement } from '../../primitives/element.js';
 import { delegatedAria, delegatesAria, namedByProduct } from '../../primitives/delegated-aria.js';
 import { readInPhase, readTogether } from '../../primitives/read-phase.js';
-import { CHOICE, EDGES, type Edge, FORMS, LAYERS, SCROLL_EDGES, styles } from './scroll-area.styles.js';
+import { CHOICE, EDGES, type Edge, FORMS, SCROLL_EDGES, styles } from './scroll-area.styles.js';
 import { DEBUG } from '../../primitives/debug.js';
 
 /** How an edge shows that content lies beyond it; `auto` takes the design system's answer (`comp.scroll-area.scroll-edge`). */
@@ -211,7 +211,9 @@ export class TanreiScrollArea extends TanreiElement {
     // page once, not once each. Another count than the one drawn is drawn in the next update, before any frame.
     readTogether(() => {
       if (!this.isConnected) return;
-      const count = Number.parseInt(getComputedStyle(this).getPropertyValue(LAYERS), 10);
+      // The token as the number it computes to: the probe's flex-grow (the styles say why).
+      const probe = this.renderRoot.querySelector('.probe');
+      const count = probe ? Number.parseInt(getComputedStyle(probe).flexGrow, 10) : Number.NaN;
       const layers = Number.isFinite(count) ? Math.min(MOST_LAYERS, Math.max(1, count)) : 1;
       return () => {
         if (layers !== this.layers) this.layers = layers;
@@ -397,7 +399,7 @@ export class TanreiScrollArea extends TanreiElement {
         @scrollend=${this.onScrollEnd}
       ><div class="content"><slot @slotchange=${this.onSlotChange}></slot>${EDGES.map((edge) => html`<span class="sentinel ${edge}" data-edge=${edge} aria-hidden="true"></span>`)}</div></div>${named.map(
         (edge) => html`<div class="edge ${edge}" aria-hidden="true"><div class="band"></div>${layers.map((i) => html`<div class="layer" style="--_i: ${i}; --_n: ${this.layers}"></div>`)}</div>`,
-      )}<span class="ring" data-tanrei-shape></span>${DIRECTION_PROBE}</div>`;
+      )}<span class="ring" data-tanrei-shape></span><span class="probe" aria-hidden="true"></span>${DIRECTION_PROBE}</div>`;
   }
 }
 
