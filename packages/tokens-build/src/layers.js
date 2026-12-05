@@ -92,11 +92,13 @@ export function outsideComponents(chain, held) {
 }
 
 /**
- * The chain a system's NATIVE outputs are built from: its own, with every component that lives in a layer it does not
- * extend included from that layer (`outsideComponents`). The native platforms type every system with one vocabulary,
- * and their sources still read every component's tokens from every system; until a platform decides how it packages a
- * component that lives in a layer, a system's values for it are those its own tokens give it, as for a product that
- * includes it.
+ * The chain a system's SwiftUI and Compose outputs are built from: its own, with every component that lives in a layer
+ * it does not extend included from that layer (`outsideComponents`). Those two platforms type every system with one
+ * vocabulary in which every component is required, and their sources still read every component's tokens from every
+ * system; until they make such a component optional, as React Native and Flutter do (their outputs are built from the
+ * system's own chain), a system's values for it are those its own tokens give it, as for a product that includes it.
+ * The vocabulary of React Native and Flutter is written from the default system's native chain too: it types every
+ * component.
  * @param {object[]} chain layers, root first
  * @param {Map<string, string>} held `heldComponents`
  * @returns {object[]} the same chain when nothing lives outside it

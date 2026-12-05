@@ -136,12 +136,15 @@ function galleryTs(ir) {
  * measurements are information — printed, written to a11y-report.json and named in each artifact's header, never called
  * warnings. A structural or functional failure fails the build here as it does for the root system (point 3).
  */
-function nativeSystemFiles(ir, banner) {
+// React Native and Flutter value a system with exactly the components it has (`ir`, its own): the vocabulary types a
+// component that lives in a layer as optional. SwiftUI and Compose still type it as required, and value it in every
+// system from the system's own tokens (`nativeIr`, `nativeChain`).
+function nativeSystemFiles(ir, nativeIr, banner) {
   const dart = dartSystemNames(ir.system);
   const files = {
     // `import 'package:tanrei/systems/<id>.dart'` — the preset's public entry point on Flutter.
     [`packages/flutter/lib/systems/${dart.file.replace('_system.g.dart', '.dart')}`]: `${GENERATED_HEADER.map((l) => `// ${l}`).join('\n')}\n/// The "${ir.system}" design system: \`${dart.constant}\`.\nlibrary;\n\nexport '../src/generated/${dart.file}';\n`,
-    ...galleryTs(ir), ...emitSwift(ir, { vocabulary: false }), ...emitKotlin(ir, { vocabulary: false }), ...emitDart(ir, { vocabulary: false }) };
+    ...galleryTs(ir), ...emitSwift(nativeIr, { vocabulary: false }), ...emitKotlin(nativeIr, { vocabulary: false }), ...emitDart(ir, { vocabulary: false }) };
   return Object.fromEntries(Object.entries(files).map(([file, text]) => [file, banner.replace('/* ', '// ').replace(' */', '') + text]));
 }
 
@@ -201,7 +204,7 @@ async function generateSystems(outputs, iconSets, systemIconSets, lockLayers, de
       ...designToolExports(model, `design/tokens/${id}`),
       // Native values of the preset, next to the default system's: same vocabulary types, one more value.
       // Opt-in by reference — an app that never names the constant does not carry it.
-      ...nativeSystemFiles(native === model ? ir : buildIR(native), banner),
+      ...nativeSystemFiles(ir, native === model ? ir : buildIR(native), banner),
     };
     for (const [rel, content] of Object.entries(targets)) { write(rel, content); outputs.push(rel); }
     console.log(`✔ system "${id}": ${Object.keys(model.tokens).length} tokens, ${measurements.length} contrast measurement(s) that do not apply; ${checkedLine(checked)}`);
@@ -227,10 +230,12 @@ async function generate() {
   const platform = (defaultPath, output) => (typeof output === 'string' ? { [defaultPath]: output } : output);
   const targets = {
     'packages/web/src/generated/tokens.css': emitCss(model, sheetAvailability(layerChain(DEFAULT_SYSTEM, readLayer), held(), standIns())),
-    ...platform('packages/react-native/src/generated/tokens.ts', emitTs(nativeIr)),
+    // React Native and Flutter: the default system's own values, typed by a vocabulary written from `nativeIr` (which
+    // has every component) in which a component that lives in a layer is optional.
+    ...platform('packages/react-native/src/generated/tokens.ts', emitTs(ir, { vocabularyIr: nativeIr, layerComponents: held() })),
     ...platform('packages/swiftui/Sources/Tanrei/Generated/TanreiTokens.swift', emitSwift(nativeIr)),
     ...platform(`packages/compose/tanrei/src/main/kotlin/${KOTLIN_PACKAGE.replaceAll('.', '/')}/TanreiTokens.kt`, emitKotlin(nativeIr)),
-    ...platform('packages/flutter/lib/src/generated/tokens.g.dart', emitDart(nativeIr)),
+    ...platform('packages/flutter/lib/src/generated/tokens.g.dart', emitDart(ir, { vocabularyIr: nativeIr, layerComponents: held() })),
     ...designToolExports(model),
     // The brand marks painted in each scheme's on-surface, and the favicon that follows the reader's scheme.
     ...brandFiles(REPO_ROOT, model.colors),
