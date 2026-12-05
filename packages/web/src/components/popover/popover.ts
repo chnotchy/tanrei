@@ -117,6 +117,8 @@ const triggerAttribute = {
 const hovers = (event: PointerEvent) => event.pointerType === 'mouse' || event.pointerType === 'pen';
 /** POP-24: a popover in a popover is the most a product should need; a third level is reported. */
 const DEEP = 3;
+/** POP-7, POP-15: the box of an action's label inside a Button: its `label` part, a name of the Button's styling API. */
+const LABEL_PART = '[part~="label"]';
 /**
  * POP-30: what an action is told through the Button's internal channel (src/primitives/group-item.ts) — the one thing a
  * button group's standard item has that a Button alone has not: its label may wrap when its share of the row, or the
@@ -350,6 +352,14 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   private readonly mutation$ = new MutationObserver(() => this.readSlots());
   /** What the shared resize watch observes for this popover. */
   private readonly watched = new Set<Element>();
+  /**
+   * POP-7, POP-15: each action's label box (a Button's `label` part), watched beside the action: its own width follows
+   * its text and the face it is drawn in whatever the arrangement — an action that shares the row equally keeps its
+   * share while its label outgrows it, so nothing the popover draws itself changes size for it.
+   */
+  private readonly labels = new Map<Element, Element>();
+  /** The actions and labels let go of in a report that laid the actions out (`holdActionWatch`), watched again in the next frame. */
+  private readonly letGo = new Set<Element>();
   /** A layout of the parts is asked for and not made yet: the turn's later requests are the same one. */
   private laying = false;
   /**
@@ -358,14 +368,17 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
    */
   private mayArrange = false;
   /**
-   * POP-7, POP-15: what changes an action's size alone, heard before the frame that draws it, so that whether the actions
-   * are a row or a column, and a packed column's width, are decided there and drawn with it — in a report of the actions
-   * alone they could only be put off to the next frame (`arrangeAs`). A token or a system switched on the document's
-   * root renders the popover again, which lays its parts out (`updated`), in the microtask after the write; the choices
-   * of kind it lays them out by are read again there too (POP-13, POP-15).
+   * POP-13, POP-15: a token or a system switched on the document's root renders the popover again, which lays its parts
+   * out (`updated`) in the microtask after the write, before the frame that draws it; the choices of kind it lays them
+   * out by are read again there too.
    */
   private readonly system = new SystemWatchController(this);
-  /** A face arrived (in the task that says so, before a frame draws a label in it), or the faces are ready after a layout measured while one loaded. */
+  /**
+   * A face's load ended, or the faces are ready after a layout measured while one loaded: the parts are laid out again.
+   * This is not what decides the actions in the frame that draws a face that arrived — Firefox draws it before it says
+   * so (`loadingdone`, `ready`), and an engine may draw it in a layout a script forces before then — but the report of
+   * the labels it changed (`labels`, `arrangeAs`); it lays out what no watched box reports.
+   */
   private readonly faces = new FacesWatch(() => this.#onResize());
 
   /**
@@ -407,12 +420,61 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     })).observe(element);
   }
 
+  private unwatchSize(element: Element) {
+    TanreiPopover.sizes?.unobserve(element);
+    TanreiPopover.owners.delete(element);
+    this.watched.delete(element);
+    this.letGo.delete(element);
+  }
+
   private unwatchSizes() {
     for (const element of this.watched) {
       TanreiPopover.sizes?.unobserve(element);
       TanreiPopover.owners.delete(element);
     }
     this.watched.clear();
+    this.labels.clear();
+    this.letGo.clear();
+  }
+
+  /**
+   * POP-7, POP-15: each action's label box is watched, and only the current one: a label part another render drew in
+   * its place (a Button turned into a link) is watched instead, and an action no longer the popover's is let go of. An
+   * action that is not a Button, or one not drawn yet, has none; it is looked for again at the next layout.
+   */
+  private watchLabels() {
+    const actions = new Set(this.placement$.actions);
+    for (const [action, label] of this.labels) {
+      if (actions.has(action) && label.isConnected && action.shadowRoot?.querySelector(LABEL_PART) === label) continue;
+      this.labels.delete(action);
+      this.unwatchSize(label);
+    }
+    for (const action of actions) {
+      if (this.labels.has(action)) continue;
+      const label = action.shadowRoot?.querySelector(LABEL_PART);
+      if (!label) continue;
+      this.labels.set(action, label);
+      this.watchSize(label);
+    }
+  }
+
+  /**
+   * POP-7, POP-15: a report in which the actions or their labels are the shallowest boxes reported lays the actions out
+   * all the same, so that the frame of the change draws them: the popover first lets go of its actions and their labels,
+   * which that layout changes the size of, so that the frame leaves no report of theirs undelivered; it watches them
+   * again in the next frame's read phase, whose observer watches the root, and so reports each of them in that frame once,
+   * as it is — a layout that finds nothing to change (src/primitives/follow.ts lets go of what it sizes in the same way).
+   */
+  private holdActionWatch() {
+    for (const element of [...this.placement$.actions, ...this.labels.values()]) {
+      if (!this.watched.has(element) || this.letGo.has(element)) continue;
+      this.letGo.add(element);
+      TanreiPopover.sizes?.unobserve(element);
+    }
+    readInPhase(this, () => {
+      for (const element of this.letGo) if (this.watched.has(element)) TanreiPopover.sizes?.observe(element);
+      this.letGo.clear();
+    });
   }
   /** Whether the surface is presented: open, with an anchor and something to show. */
   private presented = false;
@@ -965,17 +1027,14 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
   }
 
   /**
-   * `mayArrange` false: asked by a report of the parts alone — an action's label, its face — in which an action may be
-   * the shallowest box reported, so turning the actions to a column or back, or changing the width of a packed column,
-   * would change that action's size and leave its report undelivered. A face that arrives and a token or a system
-   * switched on the document's root are heard before the frame that draws them (`faces`, `system`), and laid out there,
-   * so the report finds the layout made. What is not heard — a style or a token written on the action or on an
-   * ancestor other than the root, a style sheet added — is measured here: what it measured is then put back as it was
-   * drawn, and the parts are laid out in the next frame's read phase, whose writes the frame delivers
-   * (src/primitives/read-phase.ts): the frame of such a change draws the actions in it as they were placed before, once.
-   * The container's width is never written: it counts the actions in one row by layout alone (`.actions.stacked`,
-   * popover.styles.ts), so a change of an action's own width that keeps the orientation is drawn in the frame of the
-   * change, and what is decided in a report of the container's width (`.width`) changes no width that was reported.
+   * `mayArrange` false: asked by a report of the parts alone — an action, its label (its text, a face that arrived, a
+   * style or a token written on it or on an ancestor) — in which an action or a label may be the shallowest box
+   * reported, so turning the actions to a column or back, or changing the width of a packed column, would change its
+   * size and leave its report undelivered. The popover then lets go of its actions and their labels before it lays them
+   * out (`holdActionWatch`), and the frame of the change draws them laid out. The container's width is never written: it
+   * counts the actions in one row by layout alone (`.actions.stacked`, popover.styles.ts), so a change of an action's
+   * own width that keeps the orientation is drawn in the frame of the change, and what is decided in a report of the
+   * container's width (`.width`) changes no width that was reported.
    */
   private arrangeAs(container: HTMLElement, close: string, closeSize: ButtonSize, variant: string, arrangement: (typeof ARRANGEMENTS)[number], mayArrange = true) {
     // POP-13: the close button's size, as its token names it; kept for the next render, which writes the same.
@@ -988,19 +1047,14 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
     // With actions only: whether they fit a row is measured at the container's width — which is the same whether they
     // are a row or a column (POP-7), so the width the decision is made for does not depend on what was decided before.
     if (actions && this.hasActions && actions.getClientRects().length) {
-      const wasStacked = this.placement$.stacked;
+      this.watchLabels();
       const measured = this.placement$.measure(actions, arrangement === 'end' ? 'packed' : 'fill');
       // Measured in a face that is still loading, they are laid out again once the faces are ready.
       this.faces.measured();
       // POP-15, end: a column is as wide as its widest action.
       const widest = arrangement === 'end' && measured.stacked ? `${measured.widest}px` : '';
       const drawn = actions.style.getPropertyValue('--_widest');
-      if (!mayArrange && (measured.changed || widest !== drawn)) {
-        this.placement$.stacked = wasStacked;
-        actions.classList.toggle('stacked', wasStacked);
-        readInPhase(this, () => (this.presented ? this.readParts() : undefined));
-        return;
-      }
+      if (!mayArrange && (measured.changed || widest !== drawn)) this.holdActionWatch();
       // Turned to a column or back to a row, the actions are assigned again — which WebKit draws the surface anew for.
       if (measured.changed) this.anchored.keep(() => this.assign());
       if (widest) actions.style.setProperty('--_widest', widest);
