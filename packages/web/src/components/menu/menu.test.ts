@@ -2825,6 +2825,56 @@ test.describe('submenus', () => {
     expect(own.width).toBeGreaterThan(min);
   });
 
+  // A press on the part of a surface a submenu covers hears how it ends through the window's listeners the menu keeps
+  // from its connection, never ones added as the press comes down: Playwright's WebKit on Linux spends 6–12 ms on a
+  // `pointerup` or `pointercancel` listener added to the window or taken off (test/window-listeners.ts), and a pair added
+  // with `once` for each press left the one the press did not end with behind, one more for every press.
+  test('MNU-47: from one press on the uncovered part of a covered surface to the next — ended by the release or cancelled — no pointermove, pointerup or pointercancel listener is added to the window or the document or taken off; each press closes the submenu only, and what follows a cancelled one acts', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    const wide = 'A label long enough to make this menu wide';
+    await mountFixtures(page, spec, { fixtures: [overlay('file', [it(wide), sub('Open recent', [it('Report.pdf'), it('Notes.txt')])])] });
+    await wire(page);
+    const touch = await resolveToken(page, '--tanrei-sys-target-touch');
+    await openMenu(page, 'file', wide);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => shown(recent(page))).toBe(true);
+    await motionEnded(page);
+    const root = await bounds(surface(page, 'file'));
+    const first = await bounds(rowOf(labelled(page, 'file', wide)));
+    const [x, y] = [root.x + touch / 2, first.y + first.height / 2];
+    // A touch at the uncovered part, on another item, ended by its release (a click follows) or cancelled (none does).
+    const press = (end: 'pointerup' | 'pointercancel') =>
+      page.evaluate(
+        ([px, py, type]) => {
+          let target: Element | null = document.elementFromPoint(px, py);
+          for (let inner = target?.shadowRoot?.elementFromPoint(px, py); inner && inner !== target; inner = target.shadowRoot?.elementFromPoint(px, py)) target = inner;
+          if (!target) throw new Error('nothing at the point');
+          const init = { bubbles: true, composed: true, cancelable: true, clientX: px, clientY: py, pointerId: 7, pointerType: 'touch', isPrimary: true };
+          target.dispatchEvent(new PointerEvent('pointerdown', init));
+          target.dispatchEvent(new PointerEvent(type, init));
+          if (type === 'pointerup') target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, clientX: px, clientY: py }));
+        },
+        [x, y, end] as const,
+      );
+    const covered = async (end: 'pointerup' | 'pointercancel') => {
+      await expect.poll(() => shown(recent(page))).toBe(true);
+      await page.evaluate(() => ((window as any).log.length = 0));
+      await press(end);
+      await expect.poll(() => shown(recent(page))).toBe(false);
+      expect([await log(page), await isOpen(page, 'file'), await focused(page)]).toEqual([['toggle:Open recent:false'], true, 'Open recent']);
+      // Enter on the submenu item opens it again: its click is not swallowed, whichever way the press ended.
+      await page.keyboard.press('Enter');
+    };
+    await covered('pointerup');
+    await countListeners(page, 'pointer(move|up|cancel)');
+    await covered('pointerup');
+    await covered('pointercancel');
+    await covered('pointerup');
+    await expect.poll(() => shown(recent(page))).toBe(true);
+    expect(await listenersCounted(page)).toEqual([]);
+  });
+
   test('MNU-48: the arrow to the inline start and Escape close the submenu that holds focus and every submenu opened from it, nothing else, return focus to its item with the ring and emit its toggle, never close; Escape three times closes the inner submenu, the outer one and the menu', async ({ page }) => {
     await mount(page);
     const both = async () => {
