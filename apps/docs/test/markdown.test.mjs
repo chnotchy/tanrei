@@ -4,7 +4,7 @@
 // runs Astro's own configuration step), once with Tanrei's passes and once without them: what a pass writes is held
 // here, and everything a pass does not claim must come out as the engine and Starlight alone write it.
 //
-//   pnpm --filter @tanrei/web build && pnpm --filter @tanrei/docs test:node
+//   pnpm --filter "@tanrei/docs^..." build && pnpm --filter @tanrei/docs test:node
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { register } from 'node:module';

@@ -235,7 +235,7 @@ What the index reads is the built page's main region (`data-pagefind-body` on th
 ## Running
 
 ```
-pnpm --filter @tanrei/web build    # the docs load the built web package
+pnpm --filter "@tanrei/docs^..." build  # every package the docs load
 pnpm --filter @tanrei/docs dev
 pnpm --filter @tanrei/docs validate   # astro check: type errors and warnings in .astro / .ts fail
 pnpm --filter @tanrei/docs build      # astro check, then the site (`test` builds it again)
