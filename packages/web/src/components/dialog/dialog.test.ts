@@ -10,7 +10,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { buildSync } from 'esbuild';
 import { watchTransitions, transitionsRun } from '../../../test/transitions.js';
 import { appearProbe, bezierOf, expectAppearStart, expectExitEnd, expectSlideExitEnd, expectSlidOnly, resolveEasing, sheetProbe, slidOut } from '../../../test/appear.js';
-import { type Frames, expectAnimated, expectNoFlicker, freezeFirstFrame, sampleFrames } from '../../../test/frames.js';
+import { type Frames, type Probe, expectAnimated, expectNoFlicker, freezeFirstFrame, sampleFrames } from '../../../test/frames.js';
 import { EVERY_ANIMATION, expectFromNextFrame, motionEnded } from '../../../test/motions.js';
 import { entrances, loadOpen } from '../../../test/mounted-open.js';
 import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
@@ -1183,6 +1183,27 @@ test.describe('layout', () => {
 
 test.describe('compact window', () => {
   const B = (name: string) => `--tanrei-comp-bottom-sheet-${name}`;
+  /** DLG-17: the dialog as a frame draws it — its box (to half a pixel), its color, its fade, scale and slide, and its scrim's fade. */
+  const placedProbe: Probe = (root) => {
+    const d = root.shadowRoot!.querySelector('dialog')!;
+    const style = getComputedStyle(d);
+    const box = d.getBoundingClientRect();
+    const half = (n: number) => Math.round(n * 2) / 2;
+    return { x: half(box.x), y: half(box.y), w: half(box.width), h: half(box.height), color: style.backgroundColor, opacity: Number(style.opacity), scale: style.scale, translate: style.translate, scrim: Number(getComputedStyle(d, '::backdrop').opacity) };
+  };
+  /**
+   * DLG-17, crossing the width while open, in every engine: no motion of the dialog or its scrim is held, no frame draws
+   * it faded, scaled or slid, and from the first frame drawn after the crossing it stands where it rests.
+   */
+  const expectCrossedAtOnce = (seen: Frames, what: string) => {
+    expect(seen.motions.filter((motion) => motion.on.startsWith('dialog')), `${what}: no motion of the dialog`).toEqual([]);
+    for (const frame of [...seen.frames, seen.rest]) {
+      const { opacity, scale, translate, scrim } = frame.probe;
+      expect({ opacity, scale, translate, scrim }, `${what}, frame ${frame.index}: drawn whole over its whole scrim`).toEqual({ opacity: 1, scale: 'none', translate: 'none', scrim: 1 });
+      // (Motion time stands still while the test acts, and runs from the first frame after it.)
+      if (frame.time > 0) expect(frame.probe, `${what}, frame ${frame.index}: where it rests`).toEqual(seen.rest.probe);
+    }
+  };
   test('DLG-17: narrower than compact.window-width it takes the bottom sheet’s appearance — at the bottom edge, as wide as the window up to its greatest width, its color, elevation and top corners, square at the bottom — and stays a modal dialog; crossing the width moves it at once, focus kept; own and 0 keep it centred; an unknown value is a sheet, and reported', async ({ page }) => {
     const seen = reports(page);
     await mount(page, [closed('compact'), f('own', { compactPresentation: 'own' })], COMPACT);
@@ -1210,16 +1231,32 @@ test.describe('compact window', () => {
     // Crossing the width while open: centred at once, focus where it was.
     await tab(page);
     expect(await focused(page)).toBe('Cancel');
-    await page.setViewportSize(WIDE);
-    await expect.poll(async () => {
-      const box = await bounds(d);
-      return Math.round(box.y + box.height / 2);
-    }).toBe(WIDE.height / 2);
+    // At once, read in what each frame paints and in the dialog's own motions, the same in every engine (Firefox and
+    // WebKit send no `transitionrun` for a transition that ends in the task that began it).
+    const centred = await sampleFrames(
+      host(page, 'compact'),
+      async () => {
+        await page.setViewportSize(WIDE);
+        await expect.poll(async () => {
+          const box = await bounds(d);
+          return Math.round(box.y + box.height / 2);
+        }).toBe(WIDE.height / 2);
+      },
+      { probe: placedProbe, elements: false },
+    );
+    expectCrossedAtOnce(centred, 'centred');
     expect(await d.evaluate((el) => el.getAnimations().length)).toBe(0);
     expect(await focused(page)).toBe('Cancel');
     await watchTransitions(d);
-    await page.setViewportSize(COMPACT);
-    await expect.poll(async () => Math.round((await bounds(d)).y + (await bounds(d)).height)).toBe(COMPACT.height);
+    const docked = await sampleFrames(
+      host(page, 'compact'),
+      async () => {
+        await page.setViewportSize(COMPACT);
+        await expect.poll(async () => Math.round((await bounds(d)).y + (await bounds(d)).height)).toBe(COMPACT.height);
+      },
+      { probe: placedProbe, elements: false },
+    );
+    expectCrossedAtOnce(docked, 'at the bottom edge');
     expect(await transitionsRun(d)).toEqual([]);
     expect(await focused(page)).toBe('Cancel');
     // Escape still dismisses it.
