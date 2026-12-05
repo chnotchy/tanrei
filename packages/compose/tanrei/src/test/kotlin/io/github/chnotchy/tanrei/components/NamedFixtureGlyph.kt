@@ -15,7 +15,7 @@ import io.github.chnotchy.tanrei.theme.LocalTanreiContentColor
 import io.github.chnotchy.tanrei.theme.LocalTanreiIconGlyph
 
 /**
- * The stand-in for the icon font's glyph [name] in the baselines of the FAB, the extended FAB, the chip, the list, the menu and the tabs: Tanrei
+ * The stand-in for the icon font's glyph [name] in the baselines of the FAB menu, the chip, the list, the menu and the tabs: Tanrei
  * bundles no icon font, and the platform font would draw the ligature's NAME. `add` a plus, `edit` a pencil, `event` a
  * calendar, `check` a check mark, `close` a cross, `chevron_right` a chevron, `dashboard` four tiles, `history` a clock,
  * `settings` a cog, `info` a circled i, `view_list` a list, `grid_view` four tiles, `map` a folded map, `format_align_left`,
