@@ -5,7 +5,8 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
  * pointer is its own or it is open by hover or focus (POP-48), a tooltip while its anchor is hovered (TIP-1), a switch
  * from a press on its control to the release (SWT-19), a list from a press on an item to the release (LST-36), a menu
  * while a touch is held in its area (MNU-60), a drop zone while files are dragged within it (DRZ-7). A press also
- * hears how it ends — the window's `pointerup` and `pointercancel` — where it gives `ended`.
+ * hears how it ends — the window's `pointerup` and `pointercancel` — where it gives `ended`; a menu's press that closed
+ * a covering submenu (MNU-47) hears only that.
  *
  * Playwright's WebKit on Linux keeps in every element's style whether the document listens for pointer moves, and
  * how: a `pointermove` listener added to the document or taken off it has the next read of a style restyle and lay out
