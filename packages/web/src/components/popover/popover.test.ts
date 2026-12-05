@@ -3194,8 +3194,8 @@ test.describe('accessibility: what is drawn over the content', () => {
  * draws the labels so: whether the actions are a row or a column is drawn with those labels, never a frame after them.
  * The popover stands in a box of fixed size, as in src/resize-loop.test.ts, its content holding the container at its
  * greatest width, so that nothing but the actions changes size; the frames in which anything it draws changes size or
- * place are counted, each read in a task after the frame that drew it. (A token written on the document's root is
- * src/resize-loop.test.ts's.)
+ * place are counted, each read in the frame that draws it, after the popover's report of it. (A token written on the
+ * document's root is src/resize-loop.test.ts's.)
  */
 test.describe('a change of the actions alone, laid out in the frame that draws it', () => {
   interface Seen {
@@ -3238,14 +3238,33 @@ test.describe('a change of the actions alone, laid out in the frame that draws i
         })
         .join(';');
     };
-    // Read in a task after each frame: what that frame drew.
+    // Read in each frame, as it draws it: in the report of a probe that each frame callback observes anew, so that every
+    // frame reports it, by an observer made after the popover's — a frame calls observers in the order they were made,
+    // so after the popover lays its parts out in its own report. The probe lies deeper than every box the popover
+    // watches, so that it changes nothing of what the frame reports to the popover. Read in a task after the frame
+    // instead, a layout that the read itself forced was counted as a frame: an engine draws a face that arrived in the
+    // next layout, which a script's read may force before any frame and before the page's fonts say it loaded (Firefox,
+    // under load, now and then: the labels in the new face and the actions still a row, which no frame drew).
+    let probe: HTMLElement = document.body;
+    for (let i = 0; i < 64; i++) {
+      const box = document.createElement('div');
+      box.style.cssText = 'position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 1px; block-size: 1px; visibility: hidden';
+      probe.append(box);
+      probe = box;
+    }
+    let frames: ResizeObserver | null = null;
     const sample = () => {
       const now = signature();
       if (now !== seen.last) seen.changed++;
       seen.last = now;
-      requestAnimationFrame(() => setTimeout(sample));
     };
-    requestAnimationFrame(() => setTimeout(sample));
+    const observe = () => {
+      frames ??= new ResizeObserver(sample);
+      frames.unobserve(probe);
+      frames.observe(probe);
+      requestAnimationFrame(observe);
+    };
+    requestAnimationFrame(observe);
     (window as unknown as { seen: Seen }).seen = seen;
   };
   /** In the page, after eight frames: whether the actions are a column, the container's width, and the frames that changed what the popover draws since the last call. */
