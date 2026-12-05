@@ -259,7 +259,7 @@ const SUBJECTS: Subject[] = [
   },
   {
     // Its actions a column: one action's own width changes, and nothing else — the container follows it (POP-7) in the
-    // frame of the change. (A change that turns the actions is decided in the next frame: IMPLEMENTATION.md, popover.)
+    // frame of the change, as is a change that turns the actions (popover.ts, `arrangeAs`).
     name: 'popover, as wide as its content, one of whose button actions changes size alone (POP-7, POP-15)',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
