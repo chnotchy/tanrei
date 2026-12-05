@@ -4870,23 +4870,31 @@ test.describe('context menu', () => {
     await releaseClock(page);
   });
 
-  // A touch held in the area follows the document's pointer moves through one listener kept from the menu's connection,
-  // never one added as the touch comes down and taken off as it moves away or lifts: Playwright's WebKit on Linux
-  // restyles and lays out the whole document after a `pointermove` listener that may cancel is added to the window or
-  // the document or taken off (test/window-listeners.ts).
-  test('MNU-60: from one held touch to the next — pressed in the area, moved past the slop, held past the long-press duration and lifted — no pointermove or pointerover listener is added to the window or the document or taken off, and a touch that moved past the slop still asks nothing (the page clock held)', async ({ page }) => {
+  // A touch held in the area follows the document's pointer moves and the window's release through listeners kept from
+  // the menu's connection, never ones added as the touch comes down and taken off as it moves away or lifts:
+  // Playwright's WebKit on Linux restyles and lays out the whole document after a `pointermove` listener that may cancel
+  // is added to the window or the document or taken off, and spends 6–12 ms on a `pointerup` or `pointercancel` one
+  // (test/window-listeners.ts).
+  test('MNU-60: from one held touch to the next — pressed in the area, then moved past the slop, lifted or cancelled before the long-press duration — no pointermove, pointerover, pointerup or pointercancel listener is added to the window or the document or taken off, and none of them asks anything (the page clock held)', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 600 });
     await contextArea(page);
     await holdClock(page);
-    const held = async () => {
+    const held = async (end: 'pointermove' | 'pointerup' | 'pointercancel') => {
       await touch(page, 'pointerdown', 300, 300);
-      await touch(page, 'pointermove', 309, 300);
+      if (end === 'pointermove') {
+        await touch(page, 'pointermove', 309, 300);
+        await page.clock.runFor(600);
+        await touch(page, 'pointerup', 309, 300);
+        return;
+      }
+      // Ended within the slop, sooner than the long press: the long-press duration then passes with nothing held.
+      await page.clock.runFor(300);
+      await touch(page, end, 300, 300);
       await page.clock.runFor(600);
-      await touch(page, 'pointerup', 309, 300);
     };
-    await held();
-    await countListeners(page, 'pointer(move|over)');
-    await held();
+    await held('pointermove');
+    await countListeners(page, 'pointer(move|over|up|cancel)');
+    for (const end of ['pointermove', 'pointerup', 'pointercancel'] as const) await held(end);
     expect([await log(page), await listenersCounted(page)]).toEqual([[], []]);
     await releaseClock(page);
   });
