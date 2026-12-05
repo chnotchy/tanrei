@@ -2203,11 +2203,28 @@ export class TanreiMenu extends TanreiElement {
     event.stopPropagation();
     this.swallowClick = true;
     // The click of this press follows its pointerup at once; a press that ends elsewhere has none to swallow.
-    const settle = () => setTimeout(() => (this.swallowClick = false));
-    window.addEventListener('pointerup', settle, { once: true, capture: true });
-    window.addEventListener('pointercancel', settle, { once: true, capture: true });
+    this.coveredPressEnded = () => setTimeout(() => (this.swallowClick = false));
+    this.coveredPress.follow(true);
     this.closeSubmenu(covering, true, 'pointer');
   };
+
+  /** MNU-47: what the end of a press that closed a covering submenu does, set as the press comes down. */
+  private coveredPressEnded: (() => void) | null = null;
+  /**
+   * MNU-47: how a press that closed a covering submenu ends — its release or its cancel, whichever comes first, both heard
+   * by the listeners `DocumentPointerMoves` keeps from the connection, never a pair added for each press (the one the
+   * press did not end with would stay behind, and WebKit on Linux restyles the whole document for each).
+   */
+  private readonly coveredPress = new DocumentPointerMoves(
+    this,
+    () => {},
+    () => {
+      this.coveredPress.follow(false);
+      const ended = this.coveredPressEnded;
+      this.coveredPressEnded = null;
+      ended?.();
+    },
+  );
 
   private readonly onClickCapture = (event: MouseEvent) => {
     if (!this.swallowClick) return;
