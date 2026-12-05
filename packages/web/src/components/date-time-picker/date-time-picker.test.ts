@@ -22,6 +22,7 @@ import { expectGoneWhileSkipped } from '../../../test/skipped-exit.js';
 import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
 import { controlledElements, controlledInTree } from '../../../test/controlled-list.js';
 import { STACKED_DIALOG, STACKED_LAYER, addStackedSurfaces, expectStackedInOrder } from '../../../test/stacked-surfaces.js';
+import { rewrite } from '../../../test/frame-asked.js';
 
 const spec = loadSpec('date-time-picker');
 type P = Page;
@@ -567,6 +568,34 @@ test.describe('presentation, focus and closing', () => {
     await expect.poll(() => isOpen(page, 'd')).toBe(false);
     await expect.poll(at).toBe('else');
     expect(await log(page)).toEqual(['close:outside', 'close:outside']);
+  });
+
+  test('DTM-4, DTM-5: a press on the anchor of an open docked picker, where the anchor stands in a non-modal dialog, closes it once, by the product’s toggle, and focus goes back to the anchor — the focus WebKit gives the dialog for that press (it gives a pressed button none) is not focus leaving the picker', async ({ page }) => {
+    await mount(page, [docked('d', { value: '2026-09-17' })]);
+    // The anchor in a non-modal dialog, which takes focus, drawn where the anchor was.
+    await rewrite(opener(page, 'd'), (el) => {
+      const dialog = document.createElement('dialog');
+      dialog.id = 'holder';
+      dialog.setAttribute('open', '');
+      dialog.style.cssText = 'position: static; margin: 0; padding: 0; border: 0;';
+      el.replaceWith(dialog);
+      dialog.append(el);
+    });
+    const at = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.localName);
+    // Opened from the anchor by a key, then by a press: each time a press on the anchor closes it, and only that.
+    await open(page, 'd');
+    for (let round = 0; round < 2; round++) {
+      if (round > 0) {
+        await opener(page, 'd').click();
+        await expect.poll(() => isOpen(page, 'd')).toBe(true);
+        await settle(page, 'd');
+      }
+      await opener(page, 'd').click();
+      await expect.poll(() => isOpen(page, 'd')).toBe(false);
+      await expect.poll(at).toBe('a-d');
+      await settle(page, 'd');
+      expect([await isOpen(page, 'd'), await log(page)]).toEqual([false, []]);
+    }
   });
 
   test('DTM-4, DTM-3: two modal pickers opened in the same update stack in the order they open; focus goes into the upper one, returns on its closing to the day the picker under it moves focus to as it opens, and on that picker’s closing to the element that had it before either opened', async ({ page }) => {

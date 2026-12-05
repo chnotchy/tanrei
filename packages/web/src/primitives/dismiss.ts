@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { deepActive } from './modal.js';
+import { focusedByAnchorPress, watchPress } from './overlay-focus.js';
 
 // How an operated overlay that is not modal is dismissed — a popover (POP-21 to POP-24), and every
 // surface that opens beside a control and cites its rules: Escape, a press outside, and focus leaving. Two halves:
@@ -148,6 +149,8 @@ export class DismissController implements ReactiveController {
     readonly options: DismissOptions,
   ) {
     host.addController(this);
+    // POP-21: a press on the anchor or the opener is seen from now on.
+    watchPress();
   }
 
   hostDisconnected() {
@@ -250,11 +253,12 @@ export class DismissController implements ReactiveController {
 
   /**
    * POP-21: focus arriving on an element outside all of those. Focus that leaves the window arrives nowhere, and a
-   * reading cursor moves no focus: neither is seen here.
+   * reading cursor moves no focus: neither is seen here; nor is focus the browser gives an element that holds the anchor
+   * or the opener for a press on them (`focusedByAnchorPress()`), whose own press decides.
    */
   private readonly onFocus = (event: FocusEvent) => {
     const target = event.composedPath()[0] as Node;
-    if (this.owns(target) || this.adopt(target)) return;
+    if (this.owns(target) || this.adopt(target) || focusedByAnchorPress(target, this.options.related())) return;
     this.ask('focus-out', event);
   };
 

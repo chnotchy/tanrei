@@ -42,6 +42,9 @@ import {
   hostAria,
   hourOf12,
   keepOverlayFocusAfterPress,
+  focusLostFrom,
+  focusedByAnchorPress,
+  watchPress,
   hourText,
   isoOf,
   keyboardCover,
@@ -680,6 +683,8 @@ export class TanreiDateTimePicker extends TanreiElement {
   constructor() {
     super();
     this.addEventListener('focusout', this.onFocusOut);
+    // DTM-5: a press on the anchor or the opener is seen from now on (focusedByAnchorPress).
+    watchPress();
   }
 
   override connectedCallback() {
@@ -2090,8 +2095,13 @@ export class TanreiDateTimePicker extends TanreiElement {
   }
 
   /** Whether `node` is the anchor or the opener, or inside one. */
+  /** The anchor and the opener of a docked picker. */
+  private anchors(): (HTMLElement | null)[] {
+    return [this.anchorElement, this.openerElement];
+  }
+
   private atAnchor(node: Node | null): boolean {
-    return [this.anchorElement, this.openerElement].some((element) => !!element && !!node && (element === node || element.contains(node) || !!element.shadowRoot?.contains(node)));
+    return this.anchors().some((element) => !!element && !!node && (element === node || element.contains(node) || !!element.shadowRoot?.contains(node)));
   }
 
   private get surface(): HTMLElement | null {
@@ -2175,13 +2185,17 @@ export class TanreiDateTimePicker extends TanreiElement {
     if (!focusable) event.preventDefault();
   };
 
-  /** DTM-5: focus moving out of a docked picker — anywhere but its anchor and opener — asks to close. */
+  /**
+   * DTM-5: focus moving out of a docked picker — anywhere but its anchor and opener, whose own press decides, and the
+   * element that holds them where the browser gives that one the press's focus (WebKit gives a pressed button none:
+   * focusedByAnchorPress) — asks to close.
+   */
   private readonly onFocusOut = (event: FocusEvent) => {
     if (!this.open || this.inline) return;
     const to = event.relatedTarget as Node | null;
     // DTM-4: lost from it, for withdraw() to give back.
-    this.focusLost = !to;
-    if (!this.cfg || this.modal) return;
+    this.focusLost = !to || focusedByAnchorPress(to, this.anchors());
+    if (!this.cfg || this.modal || this.focusLost) return;
     if (!to || to === this || this.contains(to) || this.renderRoot.contains(to) || this.atAnchor(to)) return;
     if (to instanceof Element && (to.getRootNode() as ShadowRoot).host && this.renderRoot.contains((to.getRootNode() as ShadowRoot).host)) return;
     this.requestClose('focus-out');
@@ -2493,9 +2507,12 @@ export class TanreiDateTimePicker extends TanreiElement {
   private show(surface: HTMLElement, cover: number | null) {
     // DTM-4: where focus is — or, opened above a surface of the same turn that has not given focus in yet (a dialog, a
     // sheet, another picker: focus is in it, where its `showModal()` gave it), where that surface gives it: focus returns
-    // there when the picker closes. The ring is the focus's that is there now (DTM-3).
+    // there when the picker closes. The ring is the focus's that is there now (DTM-3). Focus that a press on the anchor
+    // or the opener gave the element that holds it (WebKit gives a pressed button none: focusedByAnchorPress) is the
+    // anchor's or the opener's, as it is in the engines that focus a pressed button.
     const active = deepActive();
-    this.returnTo = modalLayer.opener();
+    const had = modalLayer.opener();
+    this.returnTo = focusedByAnchorPress(had, this.anchors()) ? null : had;
     this.openedRing = !!active && active !== document.body && active.matches(':focus-visible');
     this.shown = true;
     surface.inert = false;
@@ -2634,11 +2651,12 @@ export class TanreiDateTimePicker extends TanreiElement {
     if (!this.shown) return;
     this.shown = false;
     // DTM-4, POP-22: focus lost from it — taken from inside it to the page by a press that landed on nothing that takes
-    // focus: a press on the anchor in WebKit on macOS, where a click focuses no button — goes back as focus inside it
-    // does. Focus on the page that never was in it stays there.
+    // focus: a press on the anchor in WebKit on macOS, where a click focuses no button, and which there gives focus to
+    // the element that holds the anchor where one takes it (a non-modal dialog) — goes back as focus inside it does.
+    // Focus on the page that never was in it stays there.
     const active = deepActive();
     const inside = !!active && this.inside(active);
-    const lost = this.focusLost && (!active || active === document.body || active === document.documentElement);
+    const lost = this.focusLost && focusLostFrom(active, this.anchors());
     this.focusLost = false;
     const docked = !(surface instanceof HTMLDialogElement);
     this.stopFollowing();

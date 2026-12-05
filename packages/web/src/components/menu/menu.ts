@@ -34,9 +34,12 @@ import {
   containedWheel,
   countWork,
   deepActive,
+  focusLostFrom,
+  focusedByAnchorPress,
   hostAria,
   keepOverlayFocusAfterPress,
   linkAttributes,
+  watchPress,
   cssZoom,
   layoutSize,
   type MenuBox,
@@ -1560,6 +1563,8 @@ export class TanreiMenu extends TanreiElement {
     this.addEventListener('mousedown', this.onMouseDown);
     this.addEventListener('focusin', this.onFocusIn);
     this.addEventListener('focusout', this.onFocusOut);
+    // MNU-5: a press on the anchor is seen from now on (focusedByAnchorPress).
+    watchPress();
     this.addEventListener('tanrei-menu-item-update', this.syncs.request);
     // Forwarded content (a <slot> child) changed what is assigned to it: the blocks' kinds (dividers) and the items.
     this.addEventListener('slotchange', () => {
@@ -2357,15 +2362,19 @@ export class TanreiMenu extends TanreiElement {
     for (const other of this.openIn(level)) if (other !== item) this.closeSubmenu(other, true, 'stay');
   };
 
-  /** MNU-5, MNU-49: focus moving out of the menu and all of its submenus — anywhere but the anchor, whose own press decides — asks to close. */
+  /**
+   * MNU-5, MNU-49: focus moving out of the menu and all of its submenus — anywhere but the anchor, whose own press
+   * decides, and the element that holds the anchor where the browser gives that one the press's focus (WebKit gives a
+   * pressed button none: focusedByAnchorPress) — asks to close.
+   */
   private readonly onFocusOut = (event: FocusEvent) => {
     if (!this.open || this.inline) return;
     const to = event.relatedTarget as Node | null;
-    // MNU-1: lost from it, for hide() to give back.
-    this.focusLost = !to;
-    if (!to || this.owns(to)) return;
     // MNU-62: the area of a context menu is outside it.
     const anchor = this.isContext ? null : this.anchorElement;
+    // MNU-1: lost from it, for hide() to give back.
+    this.focusLost = !to || focusedByAnchorPress(to, [anchor]);
+    if (!to || this.owns(to) || this.focusLost) return;
     if (anchor && (anchor === to || anchor.contains(to))) return;
     // MBR-14: focus that stays in the menubar has not left it.
     for (let at: Node | null = this.bar ? to : null; at; at = flatParent(at)) if (at === this.bar?.ground) return;
@@ -2809,11 +2818,11 @@ export class TanreiMenu extends TanreiElement {
     // focused element, through shadow roots: a forwarded item is not in the menu's own tree. MNU-49: from whatever level.
     // MNU-62: a context menu's to the element that had focus when it was asked for; where none had, out of the menu.
     // MNU-1, POP-22: focus lost from it — taken from inside it to the page by a press that landed on nothing that takes
-    // focus: a press on the anchor in WebKit on macOS, where a click focuses no button — goes back as focus inside it
-    // does. Focus on the page that never was in it (a menu open from hover, SPB-22) stays there.
+    // focus: a press on the anchor in WebKit on macOS, where a click focuses no button, and which there gives focus to
+    // the element that holds the anchor where one takes it (a non-modal dialog) — goes back as focus inside it does. Focus on the page that never was in it (a menu open from hover, SPB-22) stays there.
     const active = deepActive();
     const inside = this.owns(active);
-    const lost = this.focusLost && (!active || active === document.body || active === document.documentElement);
+    const lost = this.focusLost && focusLostFrom(active, [this.isContext ? null : this.anchorElement]);
     this.focusLost = false;
     const back = inside || lost ? this.focusReturn : null;
     if (inside || lost) {
