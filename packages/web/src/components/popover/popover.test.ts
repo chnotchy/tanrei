@@ -1867,26 +1867,56 @@ test.describe('dismissal', () => {
       // The product declines every close (`data-keep`).
       await mount(at, `<div style="padding: 80px 200px"><button id="a" type="button">Storage</button> <button id="other" type="button">Other</button> <input id="field" aria-label="Field" /></div><${TAG} id="p" anchor="a" headline="Rename" data-keep><input id="one" aria-label="One" /></${TAG}>`);
       await open(at);
-      // A press outside on nothing focusable asks, and is declined.
+      // The page's timers are held from here, so that none runs between a press and the focus moved after it: the press
+      // is over without one.
+      await holdClock(at);
+      // A press outside on nothing focusable asks, and is declined. A tap there is followed by a click in some engines,
+      // in a later task in Chromium, and by none in WebKit on Linux.
       await focus('#one');
       await press(550, 450);
       await expect.poll(() => log(at), how).toEqual(['p:outside']);
-      await settle(at);
-      expect(await isShown(at), how).toBe(true);
-      // The press is over: focus the product moves outside now is not that press's.
+      // The press is over once it has been handled — its lift, and its click where it has one: focus the product moves
+      // outside right after is not that press's.
       await focus('#other');
       await expect.poll(() => log(at), how).toEqual(['p:outside', 'p:focus-out']);
       expect(await isShown(at), how).toBe(true);
-      // A press on a field outside, which that press focuses (a touch after it is lifted): one act, one request; then
-      // focus the product moves, once the press is over, asks again.
+      // A press on a field outside, which that press focuses (a touch after it is lifted, in the task of its click): one
+      // act, one request; then focus the product moves right after, once the press is over, asks again.
       await clearLog(at);
       await focus('#one');
       await at.locator('#field')[how]();
       await expect.poll(() => active(at), how).toBe('#field');
-      await settle(at);
       expect(await log(at), how).toEqual(['p:outside']);
       await focus('#other');
       await expect.poll(() => log(at), how).toEqual(['p:outside', 'p:focus-out']);
+      await releaseClock(at);
+    }
+    await touch.close();
+  });
+
+  test('POP-21: a press outside on a label is one act with the focus the label gives its field — once the label’s click has been dispatched, in the same task — and asks once, by mouse and by touch; focus a script moves outside right after asks again', async ({ page, browser }) => {
+    // A touch device, as Playwright emulates one in every engine: a tap is a press whose pointerType is touch.
+    const touch = await browser.newContext({ hasTouch: true });
+    const tapped = await touch.newPage();
+    for (const [at, how] of [
+      [tapped, 'tap'],
+      [page, 'click'],
+    ] as const) {
+      const focus = (selector: string) => at.locator(selector).evaluate((el) => (el as HTMLElement).focus());
+      // The product declines every close (`data-keep`).
+      await mount(at, `<div style="padding: 80px 200px"><button id="a" type="button">Storage</button> <button id="other" type="button">Other</button> <label id="name" for="field">Name</label> <input id="field" /></div><${TAG} id="p" anchor="a" headline="Rename" data-keep><input id="one" aria-label="One" /></${TAG}>`);
+      await open(at);
+      // The page's timers are held, so that none runs between the press and the focus moved after it.
+      await holdClock(at);
+      await focus('#one');
+      await at.locator('#name')[how]();
+      await expect.poll(() => active(at), how).toBe('#field');
+      expect(await log(at), how).toEqual(['p:outside']);
+      await focus('#one');
+      await focus('#other');
+      await expect.poll(() => log(at), how).toEqual(['p:outside', 'p:focus-out']);
+      await releaseClock(at);
+      expect(await isShown(at), how).toBe(true);
     }
     await touch.close();
   });
