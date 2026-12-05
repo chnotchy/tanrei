@@ -51,6 +51,7 @@ import {
   placeSubmenu,
   registerOverlay,
   report,
+  RequestsPerAct,
   styleQueries,
   surfaceCap,
   surfaceCapKey,
@@ -1458,7 +1459,11 @@ export class TanreiMenu extends TanreiElement {
   private blocks: Element[] = [];
   /** MNU-7: the arrow keys and the typeahead of each surface; each remembers what was typed in it. */
   private readonly keys = new WeakMap<Level, RovingKeys>();
-  private closeRequested = false;
+  /**
+   * MNU-5: close is emitted once for one act of the person's — a press outside that also moves focus asks once — and
+   * again for the next act, after the product declined one (RequestsPerAct).
+   */
+  private readonly closeRequests = new RequestsPerAct();
   /** MNU-5: the reason of the close it last asked for, until the menu closes or opens. */
   private closeReason: TanreiMenuCloseReason | null = null;
   /**
@@ -2116,10 +2121,12 @@ export class TanreiMenu extends TanreiElement {
     this.resting = { item, timer };
   }
 
-  /** MNU-5: asks the product to close the menu, once, with the reason. Nothing is asked of a closed menu. */
-  private requestClose(reason: TanreiMenuCloseReason) {
-    if (!this.open || this.closeRequested) return;
-    this.closeRequested = true;
+  /**
+   * MNU-5: asks the product to close the menu, with the reason, once for the act of `event` (none: what the menu stands
+   * against is no longer drawn, MNU-65). Nothing is asked of a closed menu.
+   */
+  private requestClose(reason: TanreiMenuCloseReason, event: Event | null) {
+    if (!this.open || !this.closeRequests.ask(event, reason === 'outside')) return;
     this.closeReason = reason;
     this.dispatchEvent(new CustomEvent<TanreiMenuCloseDetail>('close', { detail: { reason } }));
   }
@@ -2138,12 +2145,12 @@ export class TanreiMenu extends TanreiElement {
       event.stopPropagation();
       const submenu = level instanceof TanreiSubmenu ? level : this.openChain().at(-1);
       if (submenu) this.closeSubmenu(submenu, true, 'key');
-      else this.requestClose('escape');
+      else this.requestClose('escape', event);
       return;
     }
     if (event.key === 'Tab') {
       // Focus goes to the anchor first, so that the Tab's own move goes on from there, as it would have from the anchor.
-      this.requestClose('tab');
+      this.requestClose('tab', event);
       if (!this.inline) {
         const back = this.focusReturn;
         back?.focus();
@@ -2262,7 +2269,7 @@ export class TanreiMenu extends TanreiElement {
     // MNU-54: a link item's click that the browser opens elsewhere — a modifier key, another button — is not an
     // activation of the menu's: nothing is prevented, no close is asked and the menu stays open, focus where it was.
     if (item instanceof TanreiMenuItem && item.isLink && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
-    if (item instanceof TanreiMenuItem || via !== 'space') this.requestClose('item');
+    if (item instanceof TanreiMenuItem || via !== 'space') this.requestClose('item', event);
   };
 
   /**
@@ -2406,7 +2413,7 @@ export class TanreiMenu extends TanreiElement {
     if (anchor && (anchor === to || anchor.contains(to))) return;
     // MBR-14: focus that stays in the menubar has not left it.
     for (let at: Node | null = this.bar ? to : null; at; at = flatParent(at)) if (at === this.bar?.ground) return;
-    this.requestClose('focus-out');
+    this.requestClose('focus-out', event);
   };
 
   /** MNU-5, MNU-49: a press outside every surface and the anchor asks to close; the press also reaches what is under it. */
@@ -2418,7 +2425,7 @@ export class TanreiMenu extends TanreiElement {
     if (anchor && path.includes(anchor)) return;
     // MBR-14: a press on the menubar is the bar's to answer.
     if (this.bar && path.includes(this.bar.ground)) return;
-    this.requestClose('outside');
+    this.requestClose('outside', event);
   };
 
   // ── The context menu (MNU-60 … MNU-63) ──
@@ -2718,7 +2725,7 @@ export class TanreiMenu extends TanreiElement {
     changed: this.followChanged,
     // MNU-65: what it is placed against is no longer drawn — or, waited for, is drawn at last.
     anchor: () => this.followedElement,
-    undrawn: () => this.requestClose('anchor-hidden'),
+    undrawn: () => this.requestClose('anchor-hidden', null),
     drawn: () => this.arrive(),
   });
 
@@ -2908,7 +2915,7 @@ export class TanreiMenu extends TanreiElement {
     this.syncAnchor();
     if (changed.has('open') || changed.has('inline')) {
       const reason = this.closeReason;
-      this.closeRequested = false;
+      this.closeRequests.clear();
       this.closeReason = null;
       if (this.open) this.show();
       else this.hide(reason);

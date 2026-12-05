@@ -22,7 +22,7 @@ import { expectGoneWhileSkipped } from '../../../test/skipped-exit.js';
 import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
 import { controlledElements, controlledInTree } from '../../../test/controlled-list.js';
 import { STACKED_DIALOG, STACKED_LAYER, addStackedSurfaces, expectStackedInOrder } from '../../../test/stacked-surfaces.js';
-import { rewrite } from '../../../test/frame-asked.js';
+import { askForFrame, rewrite } from '../../../test/frame-asked.js';
 
 const spec = loadSpec('date-time-picker');
 type P = Page;
@@ -596,6 +596,133 @@ test.describe('presentation, focus and closing', () => {
       await settle(page, 'd');
       expect([await isOpen(page, 'd'), await log(page)]).toEqual([false, []]);
     }
+  });
+
+  test('DTM-5, DTM-6, DTM-7: a declined close is over with the act that asked for it — Escape, focus moved out, a completed choice and a press outside a docked picker, and Escape, the scrim, Cancel and OK of a modal one each ask again after the product declined the one before, by mouse and by touch; one act still asks once — a press outside that also moves focus, and Escape that the product answers by moving focus out', async ({ page, browser }) => {
+    // A touch device, as Playwright emulates one in every engine: a tap is a press whose pointerType is touch.
+    const touch = await browser.newContext({ hasTouch: true });
+    const tapped = await touch.newPage();
+    for (const [at, how] of [
+      [page, 'click'],
+      [tapped, 'tap'],
+    ] as const) {
+      await mount(at, [docked('d', { value: '2026-09-17' }), modal('m', { value: '2026-09-17' })]);
+      await at.evaluate(() => {
+        const blank = Object.assign(document.createElement('div'), { id: 'blank' });
+        // In the window's top end corner, clear of the surface, which stands below its anchor.
+        blank.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-start: 8px; inline-size: 40px; block-size: 40px;';
+        const field = Object.assign(document.createElement('input'), { id: 'field' });
+        field.style.cssText = 'position: fixed; inset-inline-end: 56px; inset-block-start: 8px; inline-size: 60px;';
+        field.setAttribute('aria-label', 'Field');
+        const other = Object.assign(document.createElement('button'), { id: 'other', type: 'button', textContent: 'Other' });
+        other.style.cssText = 'position: fixed; inset-inline-end: 8px; inset-block-start: 56px;';
+        document.body.append(blank, field, other);
+        // The product logs every request and declines it, before `wire`'s own listener, which would close the picker; it
+        // runs `answer` once where the test gives one.
+        for (const p of document.querySelectorAll('tanrei-date-time-picker'))
+          p.addEventListener(
+            'close',
+            (e) => {
+              (window as any).log.push(`close:${(e as CustomEvent).detail.reason}`);
+              e.stopImmediatePropagation();
+              const answer = (window as any).answer as (() => void) | undefined;
+              (window as any).answer = undefined;
+              answer?.();
+            },
+            { capture: true },
+          );
+      });
+      await askForFrame(at);
+      const clear = () => at.evaluate(() => ((window as any).log.length = 0));
+      const focus = (target: Locator) => target.evaluate((el) => (el as HTMLElement).focus());
+      await open(at, 'd');
+      expect(await focused(at)).toBe('2026-09-17');
+      if (how === 'click') {
+        // Escape, twice: each asks.
+        await at.keyboard.press('Escape');
+        expect(await log(at)).toEqual(['close:escape']);
+        await at.keyboard.press('Escape');
+        expect(await log(at)).toEqual(['close:escape', 'close:escape']);
+        // Focus the product moves out of the picker, twice, in tasks of its own: each asks.
+        await clear();
+        await focus(at.locator('#other'));
+        expect(await log(at)).toEqual(['close:focus-out']);
+        await focus(day(at, 'd', '2026-09-17'));
+        await focus(at.locator('#other'));
+        expect(await log(at)).toEqual(['close:focus-out', 'close:focus-out']);
+        // A completed choice, twice: each commits and asks.
+        await clear();
+        await day(at, 'd', '2026-09-19').click();
+        await day(at, 'd', '2026-09-20').click();
+        expect(await log(at)).toEqual([
+          'change:{"value":"2026-09-19","start":"","end":""}:2026-09-19||',
+          'close:select',
+          'change:{"value":"2026-09-20","start":"","end":""}:2026-09-20||',
+          'close:select',
+        ]);
+        // One act asks once: a product that answers Escape by moving focus out is not asked again by that move.
+        await clear();
+        await focus(day(at, 'd', '2026-09-20'));
+        await at.evaluate(() => ((window as any).answer = () => document.getElementById('other')!.focus()));
+        await at.keyboard.press('Escape');
+        expect(await focused(at)).toBe('other');
+        expect(await log(at)).toEqual(['close:escape']);
+        expect(await isOpen(at, 'd')).toBe(true);
+      }
+      // A press outside on nothing that takes focus, twice: each asks.
+      await clear();
+      await focus(day(at, 'd', how === 'click' ? '2026-09-20' : '2026-09-17'));
+      const blank = (await at.locator('#blank').boundingBox())!;
+      const point = { x: blank.x + blank.width / 2, y: blank.y + blank.height / 2 };
+      expect(await at.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, point)).toBe('blank');
+      const press = () => (how === 'tap' ? at.touchscreen.tap(point.x, point.y) : at.mouse.click(point.x, point.y));
+      await press();
+      await expect.poll(() => log(at), how).toEqual(['close:outside']);
+      await settle(at, 'd');
+      await press();
+      await expect.poll(() => log(at), how).toEqual(['close:outside', 'close:outside']);
+      await settle(at, 'd');
+      expect(await isOpen(at, 'd'), how).toBe(true);
+      // A press on a field outside, which that press focuses (a touch after it is lifted): one act, one request; then
+      // focus the product moves out of the picker, once the press is over, asks again.
+      await clear();
+      await focus(day(at, 'd', how === 'click' ? '2026-09-20' : '2026-09-17'));
+      await at.locator('#field')[how]();
+      await expect.poll(() => focused(at), how).toBe('field');
+      // The press is over once the task of its click is: a timer of the page's set now runs after that.
+      await at.evaluate(() => new Promise((done) => setTimeout(done, 0)));
+      expect(await log(at), how).toEqual(['close:outside']);
+      await focus(day(at, 'd', how === 'click' ? '2026-09-20' : '2026-09-17'));
+      await focus(at.locator('#other'));
+      expect(await log(at), how).toEqual(['close:outside', 'close:focus-out']);
+      expect(await isOpen(at, 'd'), how).toBe(true);
+      if (how === 'tap') continue;
+      // A modal picker: Escape, the scrim, Cancel and OK, each twice — each asks.
+      await at.evaluate(() => {
+        const d = document.querySelector<HTMLElement & { open: boolean }>('[data-fixture="d"] tanrei-date-time-picker')!;
+        d.open = false;
+      });
+      await expect.poll(() => isOpen(at, 'd')).toBe(false);
+      await open(at, 'm');
+      await clear();
+      await at.keyboard.press('Escape');
+      await at.keyboard.press('Escape');
+      expect(await log(at)).toEqual(['close:escape', 'close:escape']);
+      await clear();
+      await at.mouse.click(2, 2);
+      await at.mouse.click(2, 2);
+      await expect.poll(() => log(at)).toEqual(['close:outside', 'close:outside']);
+      await clear();
+      await action(at, 'm', 'cancel').click();
+      await action(at, 'm', 'cancel').click();
+      expect(await log(at)).toEqual(['close:cancel', 'close:cancel']);
+      await clear();
+      await action(at, 'm', 'confirm').click();
+      await action(at, 'm', 'confirm').click();
+      expect(await log(at)).toEqual(['close:confirm', 'close:confirm']);
+      expect(await isOpen(at, 'm')).toBe(true);
+    }
+    await touch.close();
   });
 
   test('DTM-4, DTM-3: two modal pickers opened in the same update stack in the order they open; focus goes into the upper one, returns on its closing to the day the picker under it moves focus to as it opens, and on that picker’s closing to the element that had it before either opened', async ({ page }) => {
