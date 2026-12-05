@@ -85,6 +85,6 @@ const LIST_VALUES = {
 /** One case per list prop an element reads from an attribute: `{ tag, wrapper, prop, attribute, value }` (`value` is `undefined` where `LIST_VALUES` has none). */
 export const lists = elements.flatMap(({ tag, wrapper, members }) =>
   members
-    .filter((m) => m.kind === 'field' && !m.static && m.attribute && m.privacy !== 'private' && m.privacy !== 'protected' && /\[\]$/.test(m.type?.text ?? ''))
+    .filter((m) => m.kind === 'field' && !m.static && m.attribute && m.privacy !== 'private' && m.privacy !== 'protected' && (m.type?.text ?? '').endsWith('[]'))
     .map((m) => ({ tag, wrapper, prop: m.name, attribute: m.attribute, value: LIST_VALUES[`${tag} ${m.name}`] })),
 );
