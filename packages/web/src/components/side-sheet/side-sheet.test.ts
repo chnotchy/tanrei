@@ -6,7 +6,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { atRest } from '../../../test/at-rest.js';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { bounds, css, override } from '../../../test/destinations.js';
-import { type Fixture, type FixtureItem, innerStrokeAtEdges, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, roleFont, setWords, tab, tabTo, warnings, isRobotoMonoGlyphWarning } from '../../../test/harness.js';
+import { type Fixture, type FixtureItem, innerStrokeAtEdges, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, roleFont, rootTokens, setWords, tab, tabTo, warnings, isRobotoMonoGlyphWarning } from '../../../test/harness.js';
+import { countDrawnFrames, drawnErrors, drawnSince, lateLabelFace } from '../../../test/label-faces.js';
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { EVERY_ANIMATION, expectFromNextFrame, motionEnded } from '../../../test/motions.js';
 import { transitionsRun, watchTransitions } from '../../../test/transitions.js';
@@ -1677,4 +1678,45 @@ test.describe('accessibility: what is drawn over the content', () => {
     expect(checked.passes, 'the sheet\'s own colors pass').toEqual(['Filters', 'normal']);
     expect(checked.incomplete, 'nothing is left unchecked').toEqual([]);
   });
+});
+
+/**
+ * SSH-11: a change that only the actions see — a face of their labels arriving — is laid out in the frame that draws the
+ * labels so: whether the actions are a row or a column is drawn with those labels, never a frame after them
+ * (test/label-faces.ts). The sheet's width is its own, so that nothing but the actions changes size.
+ */
+test.describe('a change of the actions alone, laid out in the frame that draws it', () => {
+  for (const variant of ['standard', 'modal'] as const) {
+    test(`SSH-11: a face that arrives for the actions’ labels is drawn with the actions turned to a column in the frame it changes the labels — ${variant}, the sheet as wide as before`, async ({ page }) => {
+      const face = await lateLabelFace(page, `side-sheet-${variant}`);
+      await page.setViewportSize(WINDOW);
+      await mountFixtures(page, spec, { fixtures: [], reducedMotion: true, lead: face.lead });
+      await page.evaluate(countDrawnFrames, '#late-face');
+      await page.evaluate(
+        ({ variant, actions }) => {
+          const holder = document.createElement('div');
+          holder.style.cssText = 'position: fixed; inset: 0; display: flex; justify-content: flex-end';
+          const element = document.createElement('tanrei-side-sheet');
+          element.id = 'late-face';
+          Object.assign(element, { variant, open: true, headline: 'Filters', closeLabel: 'Close' });
+          element.innerHTML = `<p>Only the photos that match every filter are shown.</p>${actions}`;
+          holder.append(element);
+          document.body.append(holder);
+        },
+        { variant, actions: '<tanrei-button slot="actions">Reset</tanrei-button><tanrei-button slot="actions" confirming>Apply them</tanrei-button>' },
+      );
+      const family = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tanrei-sys-typescale-label-font-family').trim());
+      await rootTokens(page, { '--tanrei-comp-button-label-typescale-medium-font-family': `"${face.family}", ${family}` });
+      // Its file asked for (WebKit says the face is in error while it is drawn in the face after it, past the face's
+      // block period: its status says nothing of the load).
+      await face.askedFor;
+      const parts = { actions: '.actions', container: '.sheet' };
+      const before = await page.evaluate(drawnSince, parts);
+      expect(before, 'a row in the face after it').toMatchObject({ stacked: false });
+      face.release();
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(drawnSince, parts), 'the labels in the face that arrived, the actions a column, drawn whole in one frame').toEqual({ stacked: true, width: before.width, frames: 1 });
+      expect(await drawnErrors(page)).toEqual([]);
+    });
+  }
 });

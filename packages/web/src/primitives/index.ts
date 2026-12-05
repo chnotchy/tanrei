@@ -70,8 +70,8 @@
 //                 its paint, with every other element's, all reads before any write (cancelPhaseRead() withdraws it);
 //   read-together — readTogether(read): the same in the task of the render, once every host of the turn has drawn
 //                 (apart from read-phase, so that what reads together only does not bring the phase's observer)
-//   resize-watch — ResizeWatch: one resize observer for every dialog and side sheet, each laying out when a part of its
-//                 own changes size, all of them from one report of the frame
+//   resize-watch — ResizeWatch: one resize observer for every dialog, side sheet and date-time picker, each laying out
+//                 when a part of its own changes size, all of them from one report of the frame
 //   flat-tree   — flatParent(): an element's parent in the flat tree (its slot, its parent, its shadow root's host), the
 //                 one walk up for what lays out, clips, scrolls, inherits or is inert
 //   layout-scale — layoutScale(): how much larger an element is drawn than laid out (a transformed ancestor), for what is
@@ -123,7 +123,9 @@
 //                 Button on a colored surface of its own gives it a tone (HOST_TONE, giveTone(), BTN-45)
 //   actions     — ActionPlacement and actionBoxStyles(): the actions at the foot of a dialog or a side sheet, placed by
 //                 their flags as a full-width Button group places its items (BGR-13…19) into three hand-assigned slots,
-//                 row or column by fit, each given the host's variant (DLG-10, DLG-20, SSH-11, SSH-17); compChoice(), and
+//                 row or column by fit, each given the host's variant (DLG-10, DLG-20, SSH-11, SSH-17); ActionWatch, what a
+//                 host that lays them out in a resize observer's report watches of them (their labels) and lets go of
+//                 while it does (a popover's, a dialog's, a side sheet's, a date-time picker's); compChoice(), and
 //                 compChoices() for several with one computed style
 //   destination — the destinations of a navigation region (bar, drawer): DestinationsController (selection, change /
 //                 reselect, reports) and destinationStyles() (a bar's item)
@@ -478,6 +480,7 @@ export {
   type ActionMeasure,
   ActionPlacement,
   type ActionRun,
+  ActionWatch,
   BUTTON_SIZES,
   BUTTON_VARIANTS,
   type ButtonSize,
@@ -489,6 +492,7 @@ export {
   compChoices,
   giveSize,
   giveVariant,
+  type HeldWatch,
   whenChosen,
 } from './actions.js';
 export {

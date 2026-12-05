@@ -23,6 +23,7 @@ import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
 import { controlledElements, controlledInTree } from '../../../test/controlled-list.js';
 import { STACKED_DIALOG, STACKED_LAYER, addStackedSurfaces, expectStackedInOrder } from '../../../test/stacked-surfaces.js';
 import { askForFrame, rewrite } from '../../../test/frame-asked.js';
+import { countDrawnFrames, drawnErrors, drawnSince, lateLabelFace } from '../../../test/label-faces.js';
 
 const spec = loadSpec('date-time-picker');
 type P = Page;
@@ -4055,5 +4056,60 @@ test.describe('accessibility: what is drawn over a value', () => {
     // draws that number in the handle's colors, and that is what is checked (DTM-24's own test reads which element).
     expect(dial.passes.filter((text) => text === '30'), "the display's minute and the copy of the number under the handle pass").toEqual(['30', '30']);
     expect(dial.incomplete, 'nothing is left unchecked').toEqual([]);
+  });
+});
+
+/**
+ * DTM-34: a change that only the actions see — a face of their labels arriving — is laid out in the frame that draws the
+ * labels so: whether Cancel and OK are a row or a column is drawn with those labels, never a frame after them
+ * (test/label-faces.ts). The picker is drawn in place at its own width, so that nothing but the actions changes size.
+ */
+test.describe('a change of the actions alone, laid out in the frame that draws it', () => {
+  test('DTM-34: a face that arrives for the actions’ labels is drawn with the actions turned to a column in the frame it changes the labels — the picker as wide as before', async ({ page }) => {
+    const face = await lateLabelFace(page, 'date-time-picker');
+    await page.setViewportSize({ width: 720, height: 720 });
+    await mountFixtures(page, spec, { fixtures: [], reducedMotion: true, lead: face.lead });
+    await page.evaluate(countDrawnFrames, '#late-face');
+    await page.evaluate(() => {
+      const element = document.createElement('tanrei-date-time-picker');
+      element.id = 'late-face';
+      Object.assign(element, {
+        open: true,
+        inline: true,
+        presentation: 'docked',
+        mode: 'date-time',
+        layout: 'vertical',
+        value: '2026-09-17T07:30',
+        today: '2026-09-24',
+        locale: 'en-US',
+        label: 'Select date and time',
+        dateLabel: 'Date',
+        hourLabel: 'Hour',
+        minuteLabel: 'Minute',
+        periodLabel: 'Period',
+        confirmLabel: 'Use this time now',
+        cancelLabel: 'Cancel',
+        previousMonthLabel: 'Previous month',
+        nextMonthLabel: 'Next month',
+        yearViewLabel: 'Choose a year',
+        todayLabel: 'Today',
+        wheelsLabel: 'Wheels',
+        dialLabel: 'Dial',
+        entryModeLabel: 'Time input',
+      });
+      document.body.append(element);
+    });
+    const family = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tanrei-sys-typescale-label-font-family').trim());
+    await rootTokens(page, { '--tanrei-comp-button-label-typescale-medium-font-family': `"${face.family}", ${family}` });
+    // Its file asked for (WebKit says the face is in error while it is drawn in the face after it, past the face's
+    // block period: its status says nothing of the load).
+    await face.askedFor;
+    const parts = { actions: '.actions', container: '.surface' };
+    const before = await page.evaluate(drawnSince, parts);
+    expect(before, 'a row in the face after it').toMatchObject({ stacked: false });
+    face.release();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(drawnSince, parts), 'the labels in the face that arrived, the actions a column, drawn whole in one frame').toEqual({ stacked: true, width: before.width, frames: 1 });
+    expect(await drawnErrors(page)).toEqual([]);
   });
 });

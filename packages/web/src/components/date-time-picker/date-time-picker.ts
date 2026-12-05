@@ -7,6 +7,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { hiddenHost } from '../../primitives/hidden.js';
 import {
   ActionPlacement,
+  ActionWatch,
   AppearController,
   AvailabilityController,
   anchorDrawn,
@@ -95,6 +96,7 @@ import { styles } from './date-time-picker.styles.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { startFromNextFrame, statesFromNextFrame } from '../../primitives/motion.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { ResizeWatch } from '../../primitives/resize-watch.js';
 
 /** modal: a dialog over a scrim, committed by OK. docked: a surface below its anchor. */
 export type TanreiDateTimePickerPresentation = 'modal' | 'docked';
@@ -652,13 +654,18 @@ export class TanreiDateTimePicker extends TanreiElement {
   private readonly periodWheel: WheelMotion = { at: 0, shift: 0, pointer: null, startY: 0, moved: false, samples: [], settling: 0, scrolling: 0 };
   private readonly placement = new ActionPlacement(this);
   /**
-   * DTM-9: one observer watches the surface and the body of every picker, so that a frame reports all that were resized
-   * in one callback, and they are arranged together (`arrange()`).
+   * DTM-9: one observer watches the surface and the body of every picker (with every dialog's and sheet's parts,
+   * src/primitives/resize-watch.ts), so that a frame reports all that were resized in one callback, and they are
+   * arranged together (`arrange()`).
    */
-  private static resizeWatch: ResizeObserver | null = null;
-  /** The picker each watched element belongs to. */
-  private static readonly watchedBy = new WeakMap<Element, TanreiDateTimePicker>();
-  /** What this picker's resize watch observes now: its surface and its body. */
+  private readonly resizes = new ResizeWatch(() => this.arrange());
+  /**
+   * DTM-34: each action's label box, watched with the surface and the body (a face that arrives for the labels changes
+   * no other box under `fill`), and all of them let go of while an arrangement in their report turns the actions
+   * (src/primitives/actions.ts).
+   */
+  private readonly actionWatch = new ActionWatch(this.resizes);
+  /** The surface and the body this picker watches now. */
   private watched: Element[] = [];
   /** The arrangement that runs now: one asked again before it ended stops it, and runs in its place. */
   private arrangement: object | null = null;
@@ -2432,33 +2439,30 @@ export class TanreiDateTimePicker extends TanreiElement {
       run,
       () => this.placement.readMeasure(box, arrangement === 'end' ? 'packed' : 'fill'),
       (measured) => {
+        this.actionWatch.watchLabels(this.placement.actions);
         const { changed } = this.placement.endMeasure(box, measured);
-        if (changed) this.stacked = this.placement.stacked;
+        if (changed) {
+          // Turned, the actions and the surface change size: in a report of a label alone, what is watched is let go of
+          // until the next frame, so that this frame draws them laid out.
+          this.actionWatch.hold(this.resizes.elements());
+          this.stacked = this.placement.stacked;
+        }
         room();
       },
     );
   }
 
   private watchSizes() {
-    const next = [this.surface, this.renderRoot.querySelector('.body')].filter((element): element is HTMLElement => !!element);
+    const next: Element[] = [this.surface, this.renderRoot.querySelector('.body')].filter((element): element is HTMLElement => !!element);
     if (next.length === this.watched.length && next.every((element, index) => element === this.watched[index])) return;
-    this.unwatchSizes();
-    if (typeof ResizeObserver === 'undefined') return;
-    const watch = (TanreiDateTimePicker.resizeWatch ??= new ResizeObserver((entries) => {
-      for (const entry of entries) TanreiDateTimePicker.watchedBy.get(entry.target)?.arrange();
-    }));
-    for (const element of next) {
-      TanreiDateTimePicker.watchedBy.set(element, this);
-      watch.observe(element);
-    }
+    for (const element of this.watched) if (!next.includes(element)) this.resizes.unwatch(element);
+    for (const element of next) this.resizes.watch(element);
     this.watched = next;
   }
 
   private unwatchSizes() {
-    for (const element of this.watched) {
-      TanreiDateTimePicker.resizeWatch?.unobserve(element);
-      TanreiDateTimePicker.watchedBy.delete(element);
-    }
+    this.resizes.stop();
+    this.actionWatch.clear();
     this.watched = [];
   }
 
