@@ -26,7 +26,8 @@
 // packages/tokens-build is counted, and not its command line, its other platforms' emitters or the component audit.
 // Not packages/tools/src/cli.js, which the web package's build runs to check the syntax of what it built: it imports
 // every check of the repository, and it writes nothing into the site. An import whose specifier is computed when it
-// runs is not seen: the tooling the build runs writes its specifiers out.
+// runs is not seen: the tooling the build runs writes its specifiers out, and site-built.test.mjs fails, naming the
+// file and line, on an `import()` or `require()` of a computed specifier in any file the walk reads.
 //
 // When it was built: the oldest page of `dist/` (`*.html`). The build writes its pages after it has read its sources,
 // so a source changed after the oldest page was written may not be in the site; and it empties `dist/` first, so no
@@ -144,22 +145,34 @@ export function buildTools(repo = REPO) {
   };
   for (const source of SOURCES) {
     for (const file of filesOf(path.join(repo, source))) {
-      const name = rel(file);
-      if (path.basename(file) === 'package.json') {
-        const scripts = JSON.parse(fs.readFileSync(file, 'utf8')).scripts ?? {};
-        for (const step of ['prebuild', 'build', 'postbuild']) {
-          for (const match of (scripts[step] ?? '').matchAll(/\bnode\s+(\S+)/g)) take(path.resolve(path.dirname(file), match[1]));
-        }
-      } else if (CODE.test(name) && !TEST.test(name) && !written(file)) {
-        for (const spec of importsOf(fs.readFileSync(file, 'utf8'))) take(resolve(file, spec));
+      if (path.basename(file) !== 'package.json') continue;
+      const scripts = JSON.parse(fs.readFileSync(file, 'utf8')).scripts ?? {};
+      for (const step of ['prebuild', 'build', 'postbuild']) {
+        for (const match of (scripts[step] ?? '').matchAll(/\bnode\s+(\S+)/g)) take(path.resolve(path.dirname(file), match[1]));
       }
     }
+  }
+  for (const file of siteCode(repo).map((name) => path.join(repo, name))) {
+    for (const spec of importsOf(fs.readFileSync(file, 'utf8'))) take(resolve(file, spec));
   }
   while (queue.length) {
     const file = queue.pop();
     if (CODE.test(file)) for (const spec of importsOf(fs.readFileSync(file, 'utf8'))) take(resolve(file, spec));
   }
   return [...found].map(rel).sort();
+}
+
+/**
+ * The code among SOURCES whose imports buildTools() follows, relative to `repo` and sorted: not a test, and not a file
+ * the build writes.
+ * @param {string} [repo]
+ * @returns {string[]}
+ */
+export function siteCode(repo = REPO) {
+  return SOURCES.flatMap((source) => filesOf(path.join(repo, source)))
+    .map((file) => path.relative(repo, file).split(path.sep).join('/'))
+    .filter((name) => CODE.test(name) && !TEST.test(name) && !written(name))
+    .sort();
 }
 
 /** Every file under `entry`, or `entry` itself where it is a file, or none where it does not exist. */

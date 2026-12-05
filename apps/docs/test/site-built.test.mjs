@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
+import ts from 'typescript';
 import { tempDir } from '../../../packages/tools/src/test-tmp.js';
-import { BUILD, SOURCES, buildTools, siteBuilt, siteStale } from './browser/site-built.mjs';
+import { BUILD, SOURCES, buildTools, siteBuilt, siteCode, siteStale } from './browser/site-built.mjs';
 
 const T = Date.parse('2026-12-01T00:00:00Z');
 const MINUTE = 60_000;
@@ -21,6 +22,64 @@ function repoOf(files) {
     fs.utimesSync(at, new Date(time), new Date(time));
   }
   return repo;
+}
+
+/** Every character of `text` but its line breaks, as a space: a part of a file that is not code keeps its lines. */
+const blank = (text) => text.replace(/[^\n]/g, ' ');
+
+/**
+ * The code of `file` whose text is `text`, line for line: an Astro component's frontmatter and its `<script>` elements,
+ * an MDX page's ESM blocks (from a line that begins with `import` or `export` to the next empty line), all of any other.
+ */
+function codeOf(file, text) {
+  if (file.endsWith('.astro')) {
+    const front = /^(\s*---\r?\n)([\s\S]*?)(\r?\n---)/.exec(text);
+    let out = blank(text);
+    const keep = (start, code) => (out = out.slice(0, start) + code + out.slice(start + code.length));
+    if (front) keep(front[1].length, front[2]);
+    for (const match of text.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script>/g)) keep(match.index + match[1].length, match[2]);
+    return out;
+  }
+  if (file.endsWith('.mdx')) {
+    let esm = false;
+    return text
+      .split('\n')
+      .map((line) => {
+        if (/^(?:import|export)\b/.test(line)) esm = true;
+        else if (line.trim() === '') esm = false;
+        return esm ? line : blank(line);
+      })
+      .join('\n');
+  }
+  return text;
+}
+
+/**
+ * Each `import()` and `require()` in `files` (relative to `repo`) whose specifier is not written out — not a string,
+ * nor a template without a substitution — as `file:line: call`: buildTools() cannot follow it, so a file it would load
+ * is not counted as a source of the site.
+ * @param {string} repo
+ * @param {string[]} files
+ * @returns {string[]}
+ */
+function computedImports(repo, files) {
+  const out = [];
+  for (const file of files) {
+    if (!/\.(?:[cm]?js|tsx?|astro|mdx)$/.test(file)) continue;
+    const source = ts.createSourceFile(file, codeOf(file, fs.readFileSync(path.join(repo, file), 'utf8')), ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const visit = (node) => {
+      if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) {
+        const [spec] = node.arguments;
+        if (!spec || !(ts.isStringLiteral(spec) || ts.isNoSubstitutionTemplateLiteral(spec))) {
+          const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+          out.push(`${file}:${line}: ${node.getText(source).replace(/\s+/g, ' ')}`);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return out;
 }
 
 /** A site built at T from sources older than it. */
@@ -143,6 +202,54 @@ describe('a built site the browser tests refuse (test/browser/site-built.mjs)', 
       for (const tool of ['packages/tools/src/font-faces.js', 'packages/tools/src/font-metrics.js', 'packages/tools/src/icon-font.js', 'packages/tools/src/clean.js', 'packages/tokens-build/src/bundle.js', 'packages/tokens-build/src/fonts.js', 'packages/tokens-build/src/ir.js', 'packages/tokens-build/src/model.js', 'packages/tokens-build/src/resolve.js', 'packages/tokens-build/src/emit/css.js']) assert.ok(tools.includes(tool), tool);
       for (const tool of ['packages/tools/src/cli.js', 'packages/tokens-build/src/cli.js', 'packages/tokens-build/src/emit/swift.js']) assert.ok(!tools.includes(tool), tool);
       assert.deepEqual(tools.filter((tool) => !fs.existsSync(path.join(repo, tool))), []);
+    });
+
+    test('an import() or require() whose specifier is computed when it runs is found, naming the file and line; one written out is not', () => {
+      const repo = toolsRepo({
+        ...TOOLS,
+        'packages/tools/src/font-faces.js': [
+          "import { a } from './font-metrics.js';",
+          "const icon = () => import('./icon-font.js');",
+          'const cut = () => import(`./subset.js`);',
+          "const attrs = () => import('./data.json', { with: { type: 'json' } });",
+          "// import(name) in a comment, and 'import(name)' in a string, are not calls",
+          'const named = (name) => import(name);',
+          'const per = (system) => import(`../../tokens-build/src/${system}.js`);',
+          "const joined = (dir) => import(dir + '/fonts.js');",
+          'const cjs = (name) => require(name);',
+          "const fixed = require('./fixed.cjs');",
+        ].join('\n'),
+        'apps/docs/src/components/Faces.astro': ["---", "const page = await import(Astro.props.path);", "---", '<p>import(this) is prose</p>', '<script>', "  const lazy = import('./lazy.js');", '  const chosen = (name) => import(name);', '</script>'].join('\n'),
+        'apps/docs/src/content/docs/page.mdx': ["import A from './a.astro';", "export const b = await import(`./${'b'}.js`);", '', 'Prose that says import(it) is not code.'].join('\n'),
+      });
+      assert.deepEqual(computedImports(repo, [...siteCode(repo), ...buildTools(repo)]), [
+        'apps/docs/src/components/Faces.astro:2: import(Astro.props.path)',
+        'apps/docs/src/components/Faces.astro:7: import(name)',
+        "apps/docs/src/content/docs/page.mdx:2: import(`./${'b'}.js`)",
+        'packages/tools/src/font-faces.js:6: import(name)',
+        'packages/tools/src/font-faces.js:7: import(`../../tokens-build/src/${system}.js`)',
+        "packages/tools/src/font-faces.js:8: import(dir + '/fonts.js')",
+        'packages/tools/src/font-faces.js:9: require(name)',
+      ]);
+    });
+
+    /**
+     * The computed imports of this repository that load no file of packages/tools or packages/tokens-build, so hide
+     * none from buildTools(), by file and call (not line, which moves), each with where it loads from.
+     */
+    const ELSEWHERE = new Map([
+      ["apps/docs/src/components/frame/Search.astro: import(/* @vite-ignore */ `${base.replace(/\\/$/, '')}/pagefind/pagefind.js`)", 'the search index of the built site, in the reader’s browser'],
+      ['packages/studio/src/sheet-node.js: import(pathToFileURL(path.join(mcuRoot, file)).href)', 'a leaf module of @material/material-color-utilities, whose `exports` block a deep specifier'],
+      ['packages/tokens-build/src/mcu.js: import(pathToFileURL(path.join(root, p)).href)', 'a leaf module of @material/material-color-utilities, whose `exports` block a deep specifier'],
+      ['packages/web/src/links/node/cli.js: import(pathToFileURL(file).href)', 'the config its command line is given (the docs’ links.config.mjs, itself a source)'],
+    ]);
+
+    test('in this repository: no file the walk reads imports a specifier computed when it runs, but those that load no tooling', () => {
+      const repo = path.resolve(import.meta.dirname, '../../..');
+      const found = computedImports(repo, [...siteCode(repo), ...buildTools(repo)]);
+      const key = (hit) => hit.replace(/:\d+: /, ': ');
+      assert.deepEqual(found.filter((hit) => !ELSEWHERE.has(key(hit))), [], 'write the specifier out, so that buildTools() follows it');
+      assert.deepEqual([...ELSEWHERE.keys()].filter((each) => !found.some((hit) => key(hit) === each)), [], 'no longer in the repository: take it out of ELSEWHERE');
     });
   });
 
