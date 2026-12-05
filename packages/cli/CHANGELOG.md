@@ -1,5 +1,28 @@
 # @tanrei/cli
 
+## 0.1.0-next.2
+
+### Minor Changes
+
+- c1e8f91: The components manifests, `tanrei audit` and the MCP server's `list_components`, `get_component` and `check_usage`
+  name a preset's entries in the gallery packages: `@tanrei/web-gallery/<id>` and `@tanrei/react-gallery/<id>` in place
+  of `@tanrei/web/<id>` and `@tanrei/react/<id>`. An import from either package is read as an import of a Tanrei entry.
+  The generator writes the presets' web stylesheets into `packages/web-gallery/src/generated/systems/` and their React
+  Native values into `packages/react-native-gallery/src/generated/systems/`.
+
+### Patch Changes
+
+- 890f817: React Native and Flutter: the FAB menu's tokens are now only in the systems that have the component. The FAB menu
+  lives in the `m3-like` layer, so only `m3-like`, a system that descends from it and a product that includes it from
+  there value it; the web stylesheets already worked this way. The generated `tanrei` and `cupertino` systems used to
+  carry a `fabMenu` valued from their own tokens, as though they had the component.
+  
+  What broke (no alias is kept): in React Native, `TanreiComponents.fabMenu` is optional and absent from
+  `tanrei` and `cupertino`. In Flutter, `TanreiSystem.fabMenu` is a nullable `TanreiFabMenuTokens?`, no longer a
+  required constructor parameter, and null in `tanreiSystem` and `cupertinoSystem`. A product built with `tanrei build`
+  for `react-native` or `flutter` gets `fabMenu` only when its layer includes the component
+  (`{ "name": "fab-menu", "from": "m3-like" }`). The SwiftUI and Compose outputs are unchanged.
+
 ## 0.1.0-next.1
 
 ### Minor Changes

@@ -1,5 +1,66 @@
 # @tanrei/react
 
+## 0.1.0-next.2
+
+### Minor Changes
+
+- e7e2cd3: The React entries of the presets move out of `@tanrei/react` into `@tanrei/react-gallery`, which depends on
+  `@tanrei/react` at the same version and is versioned with it. Each entry exports the same wrappers as before, typed for
+  its system, taken from `@tanrei/react/all`.
+  
+  What broke (no alias is kept): `import { … } from '@tanrei/react/m3-like'` and `'@tanrei/react/cupertino'` →
+  `'@tanrei/react-gallery/m3-like'` and `'@tanrei/react-gallery/cupertino'`. The preset's stylesheet is
+  `@tanrei/web-gallery/systems/<id>.css`. `@tanrei/react`, `@tanrei/react/advanced` and `@tanrei/react/all` are
+  unchanged.
+  
+  `@tanrei/react-gallery` is new: the presets' React entries.
+
+### Patch Changes
+
+- Updated dependencies [e0b9554]
+- Updated dependencies [1e60db4]
+- Updated dependencies [75c3f53]
+- Updated dependencies [c358743]
+- Updated dependencies [d6b1733]
+- Updated dependencies [4311826]
+- Updated dependencies [b733777]
+- Updated dependencies [4756a5e]
+- Updated dependencies [b07083b]
+- Updated dependencies [8fc6fa9]
+- Updated dependencies [73730ac]
+- Updated dependencies [309cae9]
+- Updated dependencies [115ca36]
+- Updated dependencies [4fa9a8f]
+- Updated dependencies [de513dd]
+- Updated dependencies [820a9f2]
+- Updated dependencies [123b7bc]
+- Updated dependencies [137afb1]
+- Updated dependencies [ecf0a0b]
+- Updated dependencies [067870f]
+- Updated dependencies [f4a1970]
+- Updated dependencies [844486d]
+- Updated dependencies [5612b2c]
+- Updated dependencies [8a94169]
+- Updated dependencies [e7bbd78]
+- Updated dependencies [5b8528c]
+- Updated dependencies [69180a9]
+- Updated dependencies [851428c]
+- Updated dependencies [e191156]
+- Updated dependencies [a2ea1de]
+- Updated dependencies [3dab194]
+- Updated dependencies [ba3ea48]
+- Updated dependencies [eda9a30]
+- Updated dependencies [97e28b8]
+- Updated dependencies [1aa2d5c]
+- Updated dependencies [7e94421]
+- Updated dependencies [9e747ac]
+- Updated dependencies [1bf3881]
+- Updated dependencies [5d9df72]
+- Updated dependencies [dba5eb3]
+- Updated dependencies [bfbce2e]
+- Updated dependencies [91488f2]
+  - @tanrei/web@0.1.0-next.2
+
 ## 0.1.0-next.1
 
 ### Minor Changes
