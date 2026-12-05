@@ -6,7 +6,7 @@ import { flatParent } from '../../primitives/flat-tree.js';
 import { playFromThisFrame } from '../../primitives/motion.js';
 import { readTogether } from '../../primitives/read-phase.js';
 import '../button/button.js';
-import { FADE, GAP, LOOPS, SPEED, TRIGGERS, styles } from './marquee-text.styles.js';
+import { FADE, GAP, LOOPS, TRIGGERS, styles } from './marquee-text.styles.js';
 import { DEBUG } from '../../primitives/debug.js';
 
 /** When the text scrolls (MRQ-3). */
@@ -234,7 +234,8 @@ export class TanreiMarqueeText extends TanreiElement {
   /** MRQ-4, MRQ-13: pixels per second at this text size. */
   private pace(): number {
     const own = positive(this.speed);
-    const token = Number.parseFloat(getComputedStyle(this).getPropertyValue(SPEED));
+    // The token as the number it computes to, through the pass's probe (a value that is no number leaves it at 0).
+    const token = Number.parseFloat(this.probe('pass')?.flexGrow ?? '');
     const base = own ?? (Number.isFinite(token) && token > 0 ? token : 1);
     return base * this.textScale();
   }

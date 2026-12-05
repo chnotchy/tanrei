@@ -7,7 +7,7 @@
 // keyframes and timing, and seeks it (`seek`) to the moment it asks about, instead of waiting for it.
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
-import { type Fixture, loadSpec, mountFixtures, resolveToken, setWords, tabTo, warnings } from '../../../test/harness.js';
+import { type Fixture, loadSpec, mountFixtures, resolveToken, rootTokens, setWords, tabTo, warnings } from '../../../test/harness.js';
 import { motionEnded } from '../../../test/motions.js';
 import { holdClock } from '../../../test/page-clock.js';
 import { expectBaseline } from '../../../test/baseline.js';
@@ -344,6 +344,21 @@ test.describe('behavior', () => {
       return { text: c.textContent, hidden: c.getAttribute('aria-hidden'), inert: c.inert };
     });
     expect(copy).toEqual({ text: LONG, hidden: 'true', inert: true });
+  });
+
+  test('MRQ-4: the speed is the number the token computes to, however a system writes it — calc(15 * 4) moves the text at 60 pixels a second, as 60 does', async ({ page }) => {
+    await mount(page, only('default'));
+    // A system that writes the token as an expression: the custom property's computed value is the text, not 60.
+    await rootTokens(page, { [T('speed')]: 'calc(15 * 4)' });
+    await holdClock(page);
+    const line = host(page, 'default');
+    await hover(page, line);
+    await pastStartDelay(page);
+    await expect.poll(async () => (await state(line)).copy).toBe(true);
+    const s = await state(line);
+    const [gap, rest] = [await resolveToken(page, T('gap')), await resolveToken(page, T('motion-start-pause'), 'duration')];
+    const travel = ((s.textWidth + gap) / 60) * 1000;
+    expect((await run(line))!.duration).toBeCloseTo(travel + rest, 0);
   });
 
   test('MRQ-5: bounce moves the text until its end is in view, rests endPause, moves back at the same speed, rests startPause; no copy', async ({ page }) => {
