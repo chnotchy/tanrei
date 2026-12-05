@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 import { tempDir } from '../../../packages/tools/src/test-tmp.js';
-import { BUILD, SOURCES, siteBuilt, siteStale } from './browser/site-built.mjs';
+import { BUILD, SOURCES, buildTools, siteBuilt, siteStale } from './browser/site-built.mjs';
 
 const T = Date.parse('2026-12-01T00:00:00Z');
 const MINUTE = 60_000;
@@ -60,6 +60,76 @@ describe('a built site the browser tests refuse (test/browser/site-built.mjs)', 
     });
   }
 
+  describe('of packages/tools, what the build runs is a source, read from the repository', () => {
+    /** A repository whose site is built at T, with files of their own text (time T - 10 minutes, unless given). */
+    function toolsRepo(texts, times = {}) {
+      const repo = repoOf({ ...BUILT, ...Object.fromEntries(Object.keys(texts).map((file) => [file, times[file] ?? T - 10 * MINUTE])) });
+      for (const [file, text] of Object.entries(texts)) {
+        fs.writeFileSync(path.join(repo, file), text);
+        const time = new Date(times[file] ?? T - 10 * MINUTE);
+        fs.utimesSync(path.join(repo, file), time, time);
+      }
+      return repo;
+    }
+    const TOOLS = {
+      'apps/docs/package.json': JSON.stringify({
+        scripts: {
+          build: 'node ../../packages/tools/src/font-faces.js out.css && astro build',
+          clean: 'node ../../packages/tools/src/wipe.js dist',
+          test: 'node ../../packages/tools/src/run-node-tests.js',
+        },
+      }),
+      'packages/web/package.json': JSON.stringify({ scripts: { build: 'node ../tools/src/clean.js && node ../tools/src/cli.js syntax' } }),
+      'packages/tools/src/font-faces.js': "import { a } from './font-metrics.js';\nconst icon = () => import('./icon-font.js');\n",
+      'packages/tools/src/font-metrics.js': "export * from './metrics-data.js';\n",
+      'packages/tools/src/metrics-data.js': '',
+      'packages/tools/src/icon-font.js': "import 'harfbuzzjs';\n",
+      'packages/tools/src/clean.js': '',
+      'packages/tools/src/cli.js': "import './checks.js';\n",
+      'packages/tools/src/checks.js': '',
+      'packages/tools/src/wipe.js': '',
+      'packages/tools/src/run-node-tests.js': '',
+      'packages/tools/src/from.js': '',
+      'packages/tools/src/only-tested.js': '',
+      'packages/tools/paused-platforms.json': '[]',
+      'apps/docs/src/lib/repo.ts': "import { resolveFrom } from '../../../../packages/tools/src/from.js';\nimport paused from '../../../../packages/tools/paused-platforms.json';\n",
+      'packages/web/src/icons.test.ts': "import { x } from '../../tools/src/only-tested.js';\n",
+    };
+
+    test('the scripts the build scripts run, what the site’s code imports, and what those import in turn', () => {
+      assert.deepEqual(buildTools(toolsRepo(TOOLS)), [
+        'packages/tools/paused-platforms.json',
+        'packages/tools/src/clean.js',
+        'packages/tools/src/font-faces.js',
+        'packages/tools/src/font-metrics.js',
+        'packages/tools/src/from.js',
+        'packages/tools/src/icon-font.js',
+        'packages/tools/src/metrics-data.js',
+      ]);
+    });
+
+    for (const tool of ['packages/tools/src/font-faces.js', 'packages/tools/src/metrics-data.js', 'packages/tools/src/icon-font.js', 'packages/tools/src/clean.js', 'packages/tools/src/from.js']) {
+      test(`a change to ${tool} makes the site old`, () => {
+        const why = siteStale({ repo: toolsRepo(TOOLS, { [tool]: T + 2 * MINUTE }) });
+        assert.match(why ?? '', new RegExp(`before ${tool.replace(/[.]/g, '\\.')} changed`));
+      });
+    }
+
+    for (const tool of ['packages/tools/src/cli.js', 'packages/tools/src/checks.js', 'packages/tools/src/wipe.js', 'packages/tools/src/run-node-tests.js', 'packages/tools/src/only-tested.js', 'packages/tools/README.md']) {
+      test(`a change to ${tool}, which the build does not run, does not`, () => {
+        assert.equal(siteStale({ repo: toolsRepo({ ...TOOLS, 'packages/tools/README.md': '' }, { [tool]: T + 2 * MINUTE }) }), null);
+      });
+    }
+
+    test('in this repository: the faces’ script and what it imports, never the checker, and every one exists', () => {
+      const repo = path.resolve(import.meta.dirname, '../../..');
+      const tools = buildTools(repo);
+      for (const tool of ['packages/tools/src/font-faces.js', 'packages/tools/src/font-metrics.js', 'packages/tools/src/icon-font.js', 'packages/tools/src/clean.js']) assert.ok(tools.includes(tool), tool);
+      assert.ok(!tools.includes('packages/tools/src/cli.js'));
+      assert.deepEqual(tools.filter((tool) => !fs.existsSync(path.join(repo, tool))), []);
+    });
+  });
+
   test('what the build writes itself (`*.generated.*`), the packages’ builds and the repository’s tooling are not sources', () => {
     const later = T + 2 * MINUTE;
     const repo = repoOf({
@@ -67,7 +137,7 @@ describe('a built site the browser tests refuse (test/browser/site-built.mjs)', 
       'apps/docs/src/styles/fonts.generated.css': later,
       'apps/docs/src/fixture-documents.generated.json': later,
       'packages/web/dist/index.js': later,
-      'packages/tools/src/font-faces.js': later,
+      'packages/tools/src/cli.js': later,
       'README.md': later,
     });
     assert.equal(siteStale({ repo }), null);
