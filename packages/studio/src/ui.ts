@@ -812,10 +812,17 @@ export function mountStudio(root: HTMLElement, { lang = 'en', adapter, links = {
   // arrives in the address — the page opened from a link, or a link pasted into this tab — is shown, and the one this
   // browser kept is not written over: it stays the one kept until the person edits the link's layer or keeps it, and
   // the notice above the frame leads back to it.
+  //
+  // The layer is packed asynchronously, and a busy page may take longer to pack it than the person takes to the next
+  // step: a step's code that comes back after a later step asked for its own write, or after a link's layer arrived, is
+  // not written — it would put the step before back in the address (an undo whose address kept the layer undone).
   let addressTimer: number | undefined;
+  /** Counts the writes asked for, and the links read: a write whose turn has passed writes nothing. */
+  let addressTurn = 0;
   let written: string | null = linked ? layerParam(location.hash) : null;
   function writeAddress() {
     window.clearTimeout(addressTimer);
+    const turn = ++addressTurn;
     addressTimer = window.setTimeout(async () => {
       const text = stringifyLayer(committed);
       let code: string | null;
@@ -825,7 +832,7 @@ export function mountStudio(root: HTMLElement, { lang = 'en', adapter, links = {
         // The page is going away under the compression (WebKit fails its stream then): there is no address to write.
         return;
       }
-      if (!live || code === written) return;
+      if (!live || turn !== addressTurn || code === written) return;
       written = code;
       window.history.replaceState(window.history.state, '', `${location.pathname}${location.search}${withLayer(location.hash, code)}`);
     }, 250);
@@ -891,6 +898,9 @@ export function mountStudio(root: HTMLElement, { lang = 'en', adapter, links = {
   async function readAddress(): Promise<Layer | null> {
     const code = layerParam(location.hash);
     if (!code) return null;
+    // The link's layer is the address now: a write of the layer before, asked for and not yet done, is not done.
+    window.clearTimeout(addressTimer);
+    addressTurn++;
     try {
       written = code;
       return studio.fromLayer(await unpackLayer(code));
