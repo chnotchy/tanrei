@@ -225,6 +225,70 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
+    // A box of the page's around it, as tall as it, is watched by the page: the layout turns between inline (640) and
+    // stacked (300, and 420 for the leading action beside the typing area) in both directions, in either direction
+    // of the text, and the capsule's height that the turn changes must not change that box after the frame has
+    // reported it (CCM-4: the turn is drawn in the frame of the width's change).
+    name: 'chat-composer, whose layout turns between inline and stacked, in a box the page watches (CCM-3, CCM-4)',
+    tag: 'tanrei-chat-composer',
+    props: { label: 'Message', sendLabel: 'Send', attachments: 'own', attachLabel: 'Attach', value: 'Hello' },
+    html: '<tanrei-button slot="leading" variant="text">Ask a question about the photos</tanrei-button>',
+    watchedAround: true,
+    width: 640,
+    height: 400,
+    steps: [
+      { width: 300 },
+      { width: 420 },
+      { width: 640 },
+      { width: 300 },
+      { width: 640 },
+      { width: 420 },
+      { dir: 'rtl' },
+      { width: 640 },
+      { width: 300 },
+      { width: 640 },
+      { width: 420 },
+      { width: 640 },
+      { dir: 'ltr' },
+      { props: { value: WORDS } },
+      { width: 300 },
+      { width: 640 },
+    ],
+  },
+  {
+    // As wide as its content, in a box the page watches: the line's widths it writes (CCM-1) set the composer's own
+    // width, which changes when its placeholder, its parts or its layout do, and the box's width then turns its layout.
+    // The changes of the box's width, the direction and the placeholder are drawn with no loop error; the others are
+    // not yet.
+    name: 'chat-composer, as wide as its parts, whose placeholder, parts and layout change, in a box the page watches (CCM-1, CCM-3, CCM-4)',
+    tag: 'tanrei-chat-composer',
+    known:
+      'the line is the query container of its layout and has no width of its own, so the element writes the widths of the line\'s parts as it measures them (`extentOf()`), in the report of the sizes that changed them where it cannot know them before: as the composer is first drawn, when a part is drawn anew (the counter shown, the attach button moved by a layout given) and when a zoom changes their widths. Where the composer is as wide as its content that write changes its width, and the box round it, after the frame has reported them (a placeholder changed is measured in the turn of the change, and passes). Drawn from widths it knows before the frame, it would pass',
+    props: { label: 'Message', sendLabel: 'Send', attachments: 'own', attachLabel: 'Attach', placeholder: 'Write a message' },
+    html: '<tanrei-button slot="leading" variant="text">Ask a question about the photos</tanrei-button>',
+    watchedAround: true,
+    width: 900,
+    height: 400,
+    fill: false,
+    steps: [
+      { props: { placeholder: 'Write what you want every member of the planning group to read' } },
+      { width: 400 },
+      { width: 900 },
+      { props: { placeholder: 'Write' } },
+      { props: { layout: 'stacked' } },
+      { props: { placeholder: 'Write what you want every member of the planning group to read' } },
+      { props: { layout: 'inline' } },
+      { dir: 'rtl' },
+      { props: { counter: true, maxLength: 2000, value: 'Hello' } },
+      { width: 300 },
+      { props: { placeholder: '' } },
+      { width: 900 },
+      { dir: 'ltr' },
+      { zoom: 1.5 },
+      { zoom: 1 },
+    ],
+  },
+  {
     name: 'dialog, with button actions, through the shared resize watch (DLG-7, DLG-10, DLG-12)',
     tag: 'tanrei-dialog',
     props: { open: true, headline: 'Empty the trash?' },
