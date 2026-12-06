@@ -45,6 +45,7 @@ import {
   keepOverlayFocusAfterPress,
   focusLostFrom,
   focusedByAnchorPress,
+  fromViewportRight,
   watchPress,
   hourText,
   isoOf,
@@ -2256,10 +2257,19 @@ export class TanreiDateTimePicker extends TanreiElement {
     const size = { width: layoutSize(surface).width * zoom, height: naturalHeight(surface, scroller) * zoom };
     const viewport = visibleViewport();
     const box = this.anchorElement?.getBoundingClientRect() ?? { x: viewport.x + margin, y: viewport.y + margin, width: 0, height: 0 };
-    const at = placeMenu({ anchor: box, surface: size, viewport, placement: 'bottom-start', offset, margin, rtl: getComputedStyle(this).direction === 'rtl' });
+    const rtl = getComputedStyle(this).direction === 'rtl';
+    const at = placeMenu({ anchor: box, surface: size, viewport, placement: 'bottom-start', offset, margin, rtl });
     const left = size.width > viewport.width - 2 * margin ? viewport.x + Math.max(0, (viewport.width - size.width) / 2) : at.left;
     surface.style.top = `${at.top / zoom}px`;
-    surface.style.left = `${left / zoom}px`;
+    // DTM-2, DTM-41: the start edge is the one written — the left one, or right to left the right one
+    // (`fromViewportRight`) — so that the layout keeps it aligned with the anchor's when the surface's width changes:
+    // in a resize observer's report as much as anywhere (the follow loop placed it for its actions in a row that their
+    // wider labels overflow, and the report of the labels then turned them to a column). Right to left, a left edge
+    // written moved the start edge with every change of the width until the next placement, a frame later; and it left
+    // the surface only the room from that edge to the window's right edge, where an arrangement found no room for the
+    // horizontal layout (DTM-9).
+    surface.style.left = rtl ? '' : `${left / zoom}px`;
+    surface.style.right = rtl ? `${fromViewportRight(left + size.width) / zoom}px` : '';
     surface.style.maxBlockSize = `${at.maxHeight / zoom}px`;
     surface.classList.toggle('side-top', at.side === 'top');
   }
