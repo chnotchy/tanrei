@@ -519,7 +519,7 @@ const SUBJECTS: Subject[] = [
     // page's rule on the actions' part changes their labels alone, so it turns them to a column and back in the report
     // of the labels, and the surface or its body (the surface held at the room below the anchor) changes height in that
     // report, above the labels it heard (DTM-2, DTM-34).
-    name: 'date-time-picker, docked below its anchor, whose actions the page restyles (DTM-2, DTM-10, DTM-34)',
+    name: 'date-time-picker, docked below its anchor, whose actions the page restyles, in either direction (DTM-2, DTM-10, DTM-34, DTM-41)',
     tag: 'tanrei-date-time-picker',
     props: { open: true, presentation: 'docked', anchor: 'probe-anchor', mode: 'date-time', value: '2026-08-17T07:30', today: '2026-09-24', locale: 'en-US', label: 'Select date and time', dateLabel: 'Date', hourLabel: 'Hour', minuteLabel: 'Minute', periodLabel: 'Period', confirmLabel: 'Confirm the date', cancelLabel: 'Keep the date', previousMonthLabel: 'Previous month', nextMonthLabel: 'Next month', yearViewLabel: 'Choose a year', todayLabel: 'Today', wheelsLabel: 'Wheels', dialLabel: 'Dial', entryModeLabel: 'Time input' },
     before: '<tanrei-button id="probe-anchor" variant="outlined">Date and time</tanrei-button>',
@@ -536,12 +536,21 @@ const SUBJECTS: Subject[] = [
       { sheet: `tanrei-date-time-picker::part(actions) { ${labels('40px')} }` },
       { sheet: `tanrei-date-time-picker::part(actions) { ${labels('28px')} }` },
       { sheet: '' },
+      // Right to left, the surface's start edge stands at the anchor's right edge (DTM-41): the actions' labels, wider in
+      // a row, widen the surface for the report in which the follow loop places it, and turned to a column in the report
+      // of the labels, narrow it again — its start edge stays where the anchor's is.
+      { dir: 'rtl' },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('12px')} }` },
+      { sheet: '' },
+      { dir: 'ltr' },
       // Vertical, the surface held at the room below the anchor: the body changes height instead.
       { props: { layout: 'vertical' } },
       { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('4px')} }` },
       { sheet: '' },
       { sheet: `tanrei-date-time-picker::part(actions) { ${labels('20px')} }` },
       { sheet: '' },
+      { dir: 'rtl' },
+      { dir: 'ltr' },
       // A shorter window holds the horizontal surface too.
       { window: { width: 900, height: 500 } },
       { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('8px')} }` },
@@ -549,6 +558,13 @@ const SUBJECTS: Subject[] = [
       { props: { layout: 'auto' } },
       { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('12px')} }` },
       { sheet: '' },
+      // Right to left, from the vertical layout to the horizontal one, which the surface has the room to take.
+      { dir: 'rtl' },
+      { props: { layout: 'vertical' } },
+      { props: { layout: 'auto' } },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('12px')} }` },
+      { sheet: '' },
+      { dir: 'ltr' },
       { window: { width: 1280, height: 720 } },
     ],
   },

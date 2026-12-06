@@ -2707,6 +2707,32 @@ test.describe('ranges, actions, motion, overflow and semantics', () => {
     await expectReflowed(page, 'h', '800 again');
   });
 
+  test('DTM-9, DTM-41, DTM-2: a docked picker right to left, below an anchor at the window’s right edge, takes the horizontal layout when its layout turns from vertical to horizontal while it is shown — it may take the window’s room, not only the room beside the start edge it stood at — and its start edge stays aligned with the anchor’s', async ({ page }) => {
+    await mount(page, [{ ...docked('d', { mode: 'date-time', layout: 'vertical', value: '2026-09-17T19:30', hourCycle: 'h12' }), direction: 'rtl' }], { window: { width: 1280, height: 720 } });
+    await rewrite(opener(page, 'd'), (el) => {
+      el.style.cssText = 'position: fixed; top: 8px; inset-inline-start: 8px;';
+    });
+    await open(page, 'd');
+    const s = surface(page, 'd');
+    // Right to left, the start edge is the right one: the surface's right edge stands at the anchor's.
+    const apart = async () => {
+      const [a, b] = [await bounds(opener(page, 'd')), await bounds(s)];
+      return Math.abs(a.x + a.width - (b.x + b.width));
+    };
+    await expect.poll(() => s.getAttribute('data-layout')).toBe('vertical');
+    expect(await apart(), 'vertical: the start edges aligned').toBeLessThan(0.5);
+    const vertical = (await bounds(s)).width;
+    for (const [layout, drawn] of [['horizontal', 'horizontal'], ['vertical', 'vertical'], ['auto', 'horizontal']] as const) {
+      await rewrite(host(page, 'd'), (el, value) => {
+        (el as HTMLElement & { layout: string }).layout = value;
+      }, layout);
+      await expect.poll(() => s.getAttribute('data-layout'), layout).toBe(drawn);
+      await expect.poll(apart, `${layout}: the start edges aligned`).toBeLessThan(0.5);
+      if (drawn === 'horizontal') expect((await bounds(s)).width, `${layout}: wider than the vertical layout`).toBeGreaterThan(vertical);
+      await expectReflowed(page, 'd', layout);
+    }
+  });
+
   test('DTM-9, DTM-36: in a window 320 wide, the horizontal layout’s columns, wider than the body for as long as they are drawn before the vertical layout is taken, are centred no further than the body’s start: every part of them is within the body’s scroll range, in en-US and ar (right to left)', async ({ page }) => {
     for (const [locale, direction] of [['en-US'], ['ar-EG', 'rtl']] as const) {
       const fixture = opened('h', { mode: 'date-time', layout: 'horizontal', value: '2026-09-17T19:30', hourCycle: 'h12', locale });
