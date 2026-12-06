@@ -17,6 +17,7 @@ import {
   giveAttributes,
   giveVariant,
   motionReduced,
+  readInPhase,
   readTogether,
   report,
   SETTLING,
@@ -849,6 +850,15 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
 
   /** The embedded text input's `change` and `rowschange` are not events of the chat composer: they are stopped at the shadow root. */
   private readonly stop = (event: Event) => event.stopPropagation();
+
+  /**
+   * CCM-41: the typing area is about to change its number of lines, and so its height: the embedded text input sends
+   * `rowschange` before it changes. Stopped at the shadow root, and the typing area held (`holdInput()`).
+   */
+  private readonly onRows = (event: Event) => {
+    event.stopPropagation();
+    this.holdInput();
+  };
 
   /** CCM-42: the capsule's edge is the focus indication of the typing area, however its focus was given. */
   private readonly onTypingFocus = () => {
@@ -1750,6 +1760,34 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
     this.watched = next;
   }
 
+  /** What asks the next frame's read phase to observe the typing area again (`holdInput()`). */
+  private readonly inputHeld = {};
+
+  /**
+   * CCM-41: the typing area changes height in a resize observer's report of its own where the browser does not size it
+   * by its text — while its placeholder shows, it is as tall as the placeholder's lines (ETI-22), which it measures on a
+   * copy it watches, deeper than the typing area: a letter spacing changes those lines and no other size. A box that
+   * changes size in a report is reported again in that frame only if it lies deeper than every box reported before it,
+   * and the typing area, watched here for its line, did not: it was left undelivered, and the browser raised
+   * "ResizeObserver loop completed with undelivered notifications". So it is not observed while its height is written,
+   * and is observed again in the next frame's read phase, while it is still watched: reported then at the height it was
+   * given, and measured as on any other report (`measure()`).
+   *
+   * Only once it has been reported: the embedded text input says its lines when it is first drawn too, in the turn of
+   * its render, before the typing area's first report, which then carries the height it was given. Held there, that
+   * first report came a frame after the other boxes' first reports, and `measure()` read the typing area's line once
+   * more for every chat composer built.
+   */
+  private holdInput() {
+    const input = this.input;
+    const watch = TanreiChatComposer.sizeWatch;
+    if (!input || !watch || !this.sizes.has(input) || !this.watched.includes(input) || TanreiChatComposer.owners.get(input) !== this) return;
+    watch.unobserve(input);
+    readInPhase(this.inputHeld, () => {
+      if (this.watched.includes(input) && TanreiChatComposer.owners.get(input) === this) watch.observe(input);
+    });
+  }
+
   private unwatch() {
     for (const element of this.watched) {
       TanreiChatComposer.sizeWatch?.unobserve(element);
@@ -2054,7 +2092,7 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
               @input=${this.onInput}
               @action=${this.onAction}
               @change=${this.stop}
-              @rowschange=${this.stop}
+              @rowschange=${this.onRows}
               @focusin=${this.onTypingFocus}
               @focusout=${this.onTypingBlur}
               @paste=${this.onPaste}
