@@ -252,15 +252,18 @@ export class AutoHeight {
       this.unlaid(box, input);
       return;
     }
-    // The height shown: a running motion's, or the lines last fitted — where the browser sizes the text area by its
-    // text, the box at rest already has the new height, which the value written has given it.
-    const shown = !animate ? 0 : this.rows && !box.hasAttribute('data-resizing') && sizedByContent(getComputedStyle(input)) ? this.rows * line : box.getBoundingClientRect().height;
+    // The height shown: a running motion's, or at rest the lines last fitted, which the box was as tall as in the frame
+    // drawn last. Its height now is not the one shown wherever the layout follows the value by itself: where the
+    // browser sizes the text area by its text, and wherever the value has just emptied and the placeholder's copy makes
+    // the box as tall as its lines (ETI-22) — both have already given the box the new height in the layout the read
+    // would flush, and the motion would start where it ends.
+    const shown = !animate ? 0 : this.rows && !box.hasAttribute('data-resizing') ? this.rows * line : box.getBoundingClientRect().height;
     const { blockSize } = input.style;
     input.style.blockSize = '0px';
     const needed = this.needed(input, line);
     input.style.blockSize = blockSize;
-    // ETI-10: the number of lines is said while the height is still the one shown — which, where the browser sizes the
-    // text area by its text, the box must hold until it is said.
+    // ETI-10: the number of lines is said while the height is still the one shown — which, where the layout follows the
+    // value by itself (above), the box must hold until it is said.
     if (animate) box.style.blockSize = `${shown}px`;
     this.write(box, input, needed, { width, line });
     if (!animate || this.options.still?.() || motionReduced()) return;
