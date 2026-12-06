@@ -400,34 +400,23 @@ export class FollowController implements ReactiveController {
       if (this.sizes.get(entry.target) !== size) changed = true;
       this.sizes.set(entry.target, size);
     }
-    if (!changed || !this.active) return;
-    this.letGoSized();
-    this.now();
-    this.observeSizedNextFrame();
+    if (changed) this.holdSized(() => this.now());
   };
 
   /**
-   * Lets go of the sized elements until the next frame, as a report of this observer's own does (`onResize`): for a
-   * write the component makes in ANOTHER observer's report that changes their size (a popover that turns its actions to
-   * a column in the report of their labels, src/primitives/actions.ts `ActionWatch.hold`). A frame reports a box that
-   * changed size only if it lies deeper than every box reported before it in that frame, by any observer of the page:
-   * the surface lies above what that report heard, so a change of its size there would be left undelivered, and the
-   * browser would raise "ResizeObserver loop completed with undelivered notifications". Observed again in the next
-   * frame, it is reported there once, as it is, and checked like any other change of size. Called in the report,
-   * before its microtasks end.
+   * Lets go of the sized elements until the next frame, and runs `during` meanwhile: a report of this observer's own
+   * (`onResize`) checks in it, and a component calls it alone for a write it makes in ANOTHER observer's report that
+   * changes their size (a popover that turns its actions to a column in the report of their labels,
+   * src/primitives/actions.ts `ActionWatch.hold`). A frame reports a box that changed size only if it lies deeper than
+   * every box reported before it in that frame, by any observer of the page: the surface lies above what that report
+   * heard, so a change of its size there would be left undelivered, and the browser would raise "ResizeObserver loop
+   * completed with undelivered notifications". Observed again in the next frame callback, each is reported there once,
+   * as it is, and checked like any other change of size. Called in the report, before its microtasks end.
    */
-  holdSized() {
+  holdSized(during?: () => void) {
     if (!this.active) return;
-    this.letGoSized();
-    this.observeSizedNextFrame();
-  }
-
-  private letGoSized() {
     for (const element of this.sized) this.resizes?.unobserve(element);
-  }
-
-  /** The sized elements let go of, observed again in the next frame callback: each is reported once more in that frame. */
-  private observeSizedNextFrame() {
+    during?.();
     if (!this.active || this.reobserve) return;
     this.reobserve = requestAnimationFrame(() => {
       this.reobserve = 0;
