@@ -2432,7 +2432,7 @@ export class TanreiDateTimePicker extends TanreiElement {
         (whole) => {
           // Scrolled whole or no longer, the body changes size: in a report of the body alone, what is watched is let go
           // of until the next frame, as when the actions turn, so that this frame draws it laid out.
-          if (whole !== this.whole) this.actionWatch.hold(this.resizes.elements());
+          if (whole !== this.whole) this.holdWatched();
           this.whole = whole;
           surface.classList.toggle('whole', whole);
           this.arrangement = null;
@@ -2453,12 +2453,25 @@ export class TanreiDateTimePicker extends TanreiElement {
         if (changed) {
           // Turned, the actions and the surface change size: in a report of a label alone, what is watched is let go of
           // until the next frame, so that this frame draws them laid out.
-          this.actionWatch.hold(this.resizes.elements());
+          this.holdWatched();
           this.stacked = this.placement.stacked;
         }
         room();
       },
     );
+  }
+
+  /**
+   * DTM-2, DTM-34, DTM-36: lets go, until the next frame, of every box an observer watches whose size an arrangement in
+   * a report is about to change: the shared watch's (the surface, the body, the labels, `ActionWatch.hold`) and, docked,
+   * the follow loop's, whose own observer watches the surface and the body to place them
+   * (`FollowController.holdSized`). The depth a frame reports at is every observer's: the surface lies above the labels
+   * the report heard, so a change of its height left in the follow loop's watch was left undelivered, and the browser
+   * raised "ResizeObserver loop completed with undelivered notifications".
+   */
+  private holdWatched() {
+    this.actionWatch.hold(this.resizes.elements());
+    this.following.holdSized();
   }
 
   private watchSizes() {
