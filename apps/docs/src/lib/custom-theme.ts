@@ -112,8 +112,8 @@ let showing: { key: string; done: Promise<void>; next?: Promise<void> } | null =
  * A call made while the same sheet is being put in place runs again once that one has ended (calls made meanwhile run
  * once), and does not take its outcome for its own: that one may have been asked for when nothing was to be drawn (a
  * page whose look came too late computes the sheet only to keep it), and may fail (its worker's script could not be had
- * while the page loaded) after the reader has asked for the theme on this page ("Apply now"), which then has its own
- * try: the sheet kept, or the worker started again.
+ * while the page loaded, or did not come in the time a worker is given to start) after the reader has asked for the
+ * theme on this page ("Apply now"), which then has its own try: the sheet kept, or the worker started again.
  */
 export function showCustomSheet(): Promise<void> {
   const theme = kept();
