@@ -160,6 +160,10 @@
             },
             "dev.tanrei.derive": {
               "fixed": "Apple platforms draw continuous corners: Figma's 60 % corner smoothing."
+            },
+            "dev.tanrei.range": {
+              "minimum": 0,
+              "maximum": 1
             }
           }
         }

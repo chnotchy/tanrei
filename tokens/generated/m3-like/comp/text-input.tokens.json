@@ -49,7 +49,8 @@
                 "fixed": "A count of characters, not a distance: it scales with the face's own size, and no dial moves it."
               },
               "dev.tanrei.range": {
-                "minimum": 0
+                "minimum": 0,
+                "multipleOf": 1
               },
               "dev.tanrei.vocabulary": {
                 "rationale": "One product takes code written with tabs into a field — a pasted Makefile rule, a row of tab-separated values, its users' own files — and decides once how deep an indent reads in its interface.",

@@ -2032,7 +2032,13 @@
           "busy-pulse-floor-opacity": {
             "$type": "number",
             "$value": "{tanrei.comp.loading-indicator.motion.pulse-floor-opacity}",
-            "$description": "The opacity the busy circle eases down to at the low point of each pulse under reduced motion (BTN-36): the loading indicator's, so that a busy button is never drawn as an empty container."
+            "$description": "The opacity the busy circle eases down to at the low point of each pulse under reduced motion (BTN-36): the loading indicator's, so that a busy button is never drawn as an empty container.",
+            "$extensions": {
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
           },
           "busy-fade-duration": {
             "$type": "duration",
@@ -2068,7 +2074,13 @@
             "opacity": {
               "$type": "number",
               "$value": "{tanrei.sys.state.selected-state-layer-opacity}",
-              "$description": "The opacity of the tone's color that a toned Button's container is drawn in (BTN-45), where its variant draws a container at rest; an outlined Button's edge takes the same. The quiet selection's layer: a layer of a content color that stays at rest, twice the hover layer, so that hover, focus and press laid over it at the system's state-layer opacities stand apart from it by the same step on any surface."
+              "$description": "The opacity of the tone's color that a toned Button's container is drawn in (BTN-45), where its variant draws a container at rest; an outlined Button's edge takes the same. The quiet selection's layer: a layer of a content color that stays at rest, twice the hover layer, so that hover, focus and press laid over it at the system's state-layer opacities stand apart from it by the same step on any surface.",
+              "$extensions": {
+                "dev.tanrei.range": {
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
             }
           }
         }

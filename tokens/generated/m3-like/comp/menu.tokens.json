@@ -468,6 +468,10 @@
               "$extensions": {
                 "dev.tanrei.derive": {
                   "fixed": "A proportion of the ring's own radius; no dial scales it."
+                },
+                "dev.tanrei.range": {
+                  "minimum": 0,
+                  "maximum": 1
                 }
               }
             }
@@ -489,7 +493,13 @@
             "opacity": {
               "$type": "number",
               "$value": "{tanrei.sys.state.selected-state-layer-opacity}",
-              "$description": "The opacity the fill inside a checked ring is drawn at, applied to the control color of the condition and state: the selected layer, as the radio button's own fill is. Where the fill meets the ring it is held 3:1 against the ring on the menu's sheet, the checked row's fill under it (WCAG 1.4.11)."
+              "$description": "The opacity the fill inside a checked ring is drawn at, applied to the control color of the condition and state: the selected layer, as the radio button's own fill is. Where the fill meets the ring it is held 3:1 against the ring on the menu's sheet, the checked row's fill under it (WCAG 1.4.11).",
+              "$extensions": {
+                "dev.tanrei.range": {
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
             }
           }
         },

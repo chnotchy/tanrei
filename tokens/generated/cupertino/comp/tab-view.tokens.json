@@ -56,6 +56,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "Apple pages content as pages that follow the finger and meet edge to edge (the page-style TabView, UIPageViewController's scroll style)."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           },
@@ -66,6 +70,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "Apple's pages (the page-style TabView, UIPageViewController) do not fade as they slide."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           },
