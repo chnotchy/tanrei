@@ -11,6 +11,11 @@
 // the side sheet and the date-time picker through src/primitives/resize-watch.ts, the popover, the embedded text input
 // and the size transition). Each is put in a box of fixed size and changed in every way that has its observer report:
 // the box's width (or the window's, for a surface in the top layer), the text it holds, the direction, a CSS zoom.
+// A change the element hears before the frame (a property; a token written on the root, which its system watch hears)
+// is laid out in a turn of its own, not in the report, so a subject also makes changes that nothing but the report
+// hears: the page's rule on a part or on what the element holds (`sheet`), of a size that changes no box above what it
+// changes (a label's letter spacing, not its height, where the surface around it is watched too). A subject that
+// writes nothing under reduced motion is also run with its motion played (`motion`).
 // Each change is made in a frame callback of its own, before that frame's layout. The probe counts the loop errors —
 // none is allowed — and the frames in which anything the element draws (its host, what it holds, and what their shadow
 // roots hold) changed size or place, each read in a task after the frame that drew it, at the window size that frame was
@@ -68,6 +73,8 @@ interface Subject {
   shown?: string;
   /** The element's own style attribute. */
   style?: string;
+  /** Its motion played: the page is mounted without reduced motion. */
+  motion?: boolean;
   /** Markup of the holder's own, before the element (an anchor). */
   before?: string;
   /** The holder's size; the element fills its width unless `fill` is false. */
@@ -81,6 +88,13 @@ const LONG = 'Your photos were moved to the shared album, and everyone in the fa
 const SHORT = 'Moved.';
 /** The label size of a medium Button (the default size): written on one action, it changes that action's size alone. */
 const LABEL = '--tanrei-comp-button-label-typescale-medium-font-size';
+/** The label size of a Button of every size: given to Buttons whose size their host chooses. */
+const labels = (size: string) => ['small', 'medium', 'large'].map((each) => `--tanrei-comp-button-label-typescale-${each}-font-size: ${size}`).join('; ');
+/**
+ * The label letter spacing of a Button of every size: wider labels of the same height, so that the actions turn while
+ * nothing round them changes height (a surface whose height changes is reported above them, and hides a write).
+ */
+const tracking = (size: string) => ['small', 'medium', 'large'].map((each) => `--tanrei-comp-button-label-typescale-${each}-letter-spacing: ${size}`).join('; ');
 /** The dialog's container padding, and its headline's size and line height. */
 const PADDING = '--tanrei-comp-dialog-container-padding';
 const HEADLINE_SIZE = '--tanrei-comp-dialog-headline-typescale-font-size';
@@ -179,6 +193,15 @@ const SUBJECTS: Subject[] = [
       { dir: 'ltr' },
       { window: { width: 1280, height: 720 } },
       { props: { width: 'content' } },
+      // The page's rule on the actions changes their labels alone, with nothing to hear it but the report of the labels:
+      // as wide as its actions, the dialog grows with them (DLG-7); at a width of its own, they turn to a column (DLG-10).
+      { sheet: `tanrei-dialog > tanrei-button { ${labels('24px')} }` },
+      { sheet: '' },
+      { props: { width: 'small' } },
+      { sheet: `tanrei-dialog > tanrei-button { ${labels('24px')} }` },
+      { sheet: `tanrei-dialog > tanrei-button { ${labels('12px')} }` },
+      { sheet: `tanrei-dialog > tanrei-button { ${labels('32px')} }` },
+      { sheet: '' },
     ],
   },
   {
@@ -240,6 +263,13 @@ const SUBJECTS: Subject[] = [
       { zoom: 1.5 },
       { text: LONG },
       { zoom: 1 },
+      // The page's rule on the actions changes their labels alone, heard by the report of the labels: they turn to a
+      // column and back (SSH-11).
+      { sheet: `tanrei-side-sheet > tanrei-button { ${labels('24px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-side-sheet > tanrei-button { ${labels('32px')} }` },
+      { sheet: `tanrei-side-sheet > tanrei-button { ${labels('12px')} }` },
+      { sheet: '' },
     ],
   },
   {
@@ -259,6 +289,12 @@ const SUBJECTS: Subject[] = [
       { dir: 'rtl' },
       { window: { width: 1280, height: 720 } },
       { dir: 'ltr' },
+      // The page's rule on the actions, heard by the report of the labels alone (as above).
+      { sheet: `tanrei-side-sheet > tanrei-button { ${labels('24px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-side-sheet > tanrei-button { ${labels('32px')} }` },
+      { sheet: `tanrei-side-sheet > tanrei-button { ${labels('12px')} }` },
+      { sheet: '' },
     ],
   },
   {
@@ -387,6 +423,14 @@ const SUBJECTS: Subject[] = [
       { zoom: 1.25 },
       { props: { value: '2026-08-17T07:30' } },
       { zoom: 1 },
+      // The page's rule on the actions' part changes their labels alone, with nothing to hear it but the report of the
+      // labels: labels that just fit a row turn to a column and back (DTM-34).
+      { props: { confirmLabel: 'Confirm the date', cancelLabel: 'Keep the date' } },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('4px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('8px')} }` },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('16px')} }` },
+      { sheet: '' },
     ],
   },
   {
@@ -407,6 +451,14 @@ const SUBJECTS: Subject[] = [
       { props: { confirmLabel: 'Confirm the date and the time', cancelLabel: 'Keep the one chosen before' } },
       { window: { width: 600, height: 900 } },
       { window: { width: 1280, height: 720 } },
+      // The page's rule on the actions' part, heard by the report of the labels alone (as above).
+      { props: { confirmLabel: 'OK', cancelLabel: 'Cancel' } },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${labels('28px')} }` },
+      { sheet: '' },
+      { window: { width: 360, height: 640 } },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${labels('40px')} }` },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${labels('12px')} }` },
+      { sheet: '' },
     ],
   },
   {
@@ -451,6 +503,32 @@ const SUBJECTS: Subject[] = [
     width: 400,
     height: 400,
     steps: boxSteps(400, 120, (long) => ({ text: long ? `${LONG} ${LONG}` : SHORT })),
+  },
+  {
+    // Its motion played: a change of the room the layout gives it is taken at once, in the report that tells of it
+    // (SZT-6), and so is drawn whole in the frame of the change; a motion there would write the box's size in the report.
+    name: 'size-transition, its motion played, whose room changes (SZT-6)',
+    tag: 'tanrei-size-transition',
+    props: {},
+    motion: true,
+    style: 'inline-size: auto',
+    html: `<p data-probe-text>${LONG}</p>`,
+    width: 400,
+    height: 400,
+    steps: [
+      { width: 120 },
+      { width: 400 },
+      { width: 260 },
+      { dir: 'rtl' },
+      { width: 120 },
+      { dir: 'ltr' },
+      { zoom: 1.5 },
+      { width: 400 },
+      { zoom: 1 },
+      { sheet: 'tanrei-size-transition { font-size: 24px }' },
+      { width: 200 },
+      { sheet: '' },
+    ],
   },
   {
     name: 'size-transition on both axes (SZT-2, SZT-6)',
@@ -625,7 +703,7 @@ test.describe('resize observer reports write no size', () => {
       page.on('pageerror', (error) => {
         if (/ResizeObserver/.test(error.message)) pageErrors.push(error.message);
       });
-      await mountFixtures(page, spec, { fixtures: [], reducedMotion: true });
+      await mountFixtures(page, spec, { fixtures: [], reducedMotion: !subject.motion });
       const seen = await run(page, subject);
       test.info().annotations.push({ type: 'probe', description: JSON.stringify({ errors: seen.errors.length, pageErrors: pageErrors.length, mount: seen.mount, steps: seen.steps.map(({ frames, errors }) => `${frames}/${errors}`).join(' ') }) });
       expect(seen.errors).toEqual([]);
