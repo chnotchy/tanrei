@@ -9,10 +9,10 @@
 //
 // Each subject here measures with an observer of its own or a shared one (the snackbar, the chat composer, the dialog,
 // the side sheet and the date-time picker through src/primitives/resize-watch.ts, the popover, the embedded text input
-// and the size transition; the menu and the select's list through the follow loop's, src/primitives/follow.ts, which
-// places a surface again in the report of its size). Each is put in a box of fixed size and changed in every way that
-// has its observer report: the box's width (or the window's, for a surface in the top layer), the text it holds, the
-// direction, a CSS zoom.
+// and the size transition; the menu, the select's list, the tooltip, the search's view and the FAB menu's list through
+// the follow loop's, src/primitives/follow.ts, which places a surface again in the report of its size). Each is put in
+// a box of fixed size and changed in every way that has its observer report: the box's width (or the window's, for a
+// surface in the top layer), the text it holds, the direction, a CSS zoom.
 // A change the element hears before the frame (a property; a token written on the root, which its system watch hears)
 // is laid out in a turn of its own, not in the report, so a subject also makes changes that nothing but the report
 // hears: the page's rule on a part or on what the element holds (`sheet`), of a size that changes no box above what it
@@ -667,6 +667,144 @@ const SUBJECTS: Subject[] = [
       { dir: 'rtl' },
       { sheet: '' },
       { dir: 'ltr' },
+    ],
+  },
+  {
+    // Shown above its anchor, away from the window's edges: the page's rule on its text changes the container's width
+    // alone, heard by nothing but the report of the container, in which the follow loop places it again. Centred on the
+    // anchor (top), its start edge on the anchor's (top-start: the right edge, right to left), and beside it on the end
+    // side (end: the anchor's left side, right to left), every edge it writes depends on that width (TIP-9, TIP-20,
+    // TIP-22); the direction also flips while it is shown (TIP-19).
+    name: 'tooltip, above and beside its anchor, whose text the page restyles, in either direction (TIP-9, TIP-19, TIP-20, TIP-22)',
+    tag: 'tanrei-tooltip',
+    props: { open: true, text: 'Move to trash' },
+    html: '<button>Trash</button>',
+    style: 'margin-block-start: 160px; margin-inline-start: 300px',
+    width: 640,
+    height: 320,
+    fill: false,
+    steps: [
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 4px }' },
+      { sheet: '' },
+      { dir: 'rtl' },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 4px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 8px }' },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { props: { placement: 'top-start' } },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 4px }' },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 4px }' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { props: { placement: 'end' } },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 4px }' },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { zoom: 1.5 },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 4px }' },
+      { sheet: '' },
+      { props: { placement: 'top-start' } },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 8px }' },
+      { dir: 'ltr' },
+      { sheet: '' },
+      { zoom: 1 },
+    ],
+  },
+  {
+    // Docked, its view under the bar and as wide as it (SRC-7): the page's rule on the bar changes the bar's width alone,
+    // heard by nothing but its report, in which the follow loop gives the view the bar's width and its start edge — the
+    // bar's right edge, right to left (SRC-31) — and its rule on the suggestions' listbox changes the view's height
+    // alone. The direction flips while the view is shown (SRC-31).
+    name: 'search, docked, its view open under the bar, whose bar and suggestions the page restyles, in either direction (SRC-7, SRC-31)',
+    tag: 'tanrei-search',
+    props: { label: 'Search mail', placeholder: 'Search mail', value: 'inv', expanded: true, clearLabel: 'Clear search' },
+    html: '<tanrei-search-suggestion value="invoices" headline="invoices"></tanrei-search-suggestion><tanrei-search-suggestion value="invoice template" headline="invoice template"></tanrei-search-suggestion><tanrei-search-suggestion value="folder:invoices" headline="Invoices" supporting-text="Folder · 24 messages"></tanrei-search-suggestion>',
+    style: 'margin-inline-start: 120px',
+    width: 600,
+    height: 120,
+    fill: false,
+    steps: [
+      { sheet: 'tanrei-search::part(container) { inline-size: 280px }' },
+      { sheet: '' },
+      { dir: 'rtl' },
+      { sheet: 'tanrei-search::part(container) { inline-size: 280px }' },
+      { sheet: 'tanrei-search::part(container) { inline-size: 420px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-search::part(listbox) { padding-block: 24px }' },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { sheet: 'tanrei-search::part(container) { inline-size: 280px }' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { zoom: 1.5 },
+      { sheet: 'tanrei-search::part(container) { inline-size: 280px }' },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { zoom: 1 },
+    ],
+  },
+  {
+    // Open, away from the window's edges: the items' end edges stand on the toggle's end edge — its left edge, right to
+    // left (FBM-13, FBM-22) — and the page's rule on the items' labels changes their widths alone, and the list's with
+    // them, heard by nothing but the report of the list. The direction flips while it is open.
+    name: 'fab-menu, open, whose items the page restyles, in either direction (FBM-13, FBM-22)',
+    tag: 'tanrei-fab-menu',
+    props: { open: true, label: 'Create' },
+    html: '<tanrei-fab-menu-item label="Document" icon="description"></tanrei-fab-menu-item><tanrei-fab-menu-item label="Folder" icon="create_new_folder"></tanrei-fab-menu-item><tanrei-fab-menu-item label="Upload" icon="upload"></tanrei-fab-menu-item>',
+    style: 'margin-block-start: 320px; margin-inline-start: 480px',
+    width: 1280,
+    height: 400,
+    fill: false,
+    steps: [
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 4px }' },
+      { sheet: '' },
+      { dir: 'rtl' },
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 4px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 8px }' },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { zoom: 1.5 },
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 4px }' },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { zoom: 1 },
+    ],
+  },
+  {
+    // Open, its toggle 100px from the window's start edge — the right one, right to left: the list, which fits the room
+    // from the toggle's end edge to the window's edge, is held by the window's edge once the page's rule on the items'
+    // labels widens it past that room (FBM-13: 8px and more of letter spacing), and by the toggle's end edge again once
+    // the rule is taken off — the edge that holds it changes in the report of the list.
+    name: 'fab-menu, open, near the window’s start edge, whose items the page widens past the room beside the toggle, in either direction (FBM-13, FBM-22)',
+    tag: 'tanrei-fab-menu',
+    props: { open: true, label: 'Create' },
+    html: '<tanrei-fab-menu-item label="Document" icon="description"></tanrei-fab-menu-item><tanrei-fab-menu-item label="Folder" icon="create_new_folder"></tanrei-fab-menu-item><tanrei-fab-menu-item label="Upload" icon="upload"></tanrei-fab-menu-item>',
+    style: 'margin-block-start: 320px; margin-inline-start: 100px',
+    width: 1280,
+    height: 400,
+    fill: false,
+    steps: [
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 8px }' },
+      { sheet: '' },
+      { dir: 'rtl' },
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 8px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 12px }' },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { zoom: 1.5 },
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 8px }' },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { zoom: 1 },
     ],
   },
   {
