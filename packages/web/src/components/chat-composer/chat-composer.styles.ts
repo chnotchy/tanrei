@@ -89,15 +89,14 @@ const stackedRules = (on: string): string => {
     order: 2;
     flex-basis: 100%;
   }
-  ${on} .line > :is(.typing, .send) {
-    margin-block-end: calc(${T('container-row-gap')} - 2 * ${T('actions-gap')});
-  }
   ${on} .line > .typing {
     order: 0;
     margin-inline-start: calc(${T('container-padding-inline')} - ${T('container-padding-inline-with-button')});
+    margin-block-end: calc(${T('input-padding-block')} + ${T('container-row-gap')} - 2 * ${T('actions-gap')});
   }
   ${on} .line > .send {
     order: 1;
+    margin-block-end: calc(${T('container-row-gap')} - 2 * ${T('actions-gap')});
     margin-inline-start: calc(${T('container-gap')} - ${T('actions-gap')});
     ${TARGET_CAPS.bottom}: ${half};
   }
@@ -146,8 +145,6 @@ export const styles = css`
   .capsule {
     box-sizing: border-box;
     position: relative;
-    /* CCM-4: the query container of the layout — its own inline size, never the window's (stackedSheet()). */
-    container-type: inline-size;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -271,6 +268,22 @@ export const styles = css`
     display: none !important;
   }
 
+  /* CCM-4: the query container of the layout — the capsule's inline size, never the window's (stackedSheet()). A box
+     inside the capsule, so that the strip is as wide as its items make it, and the capsule as wide as both (.extent). */
+  .lines {
+    container-type: inline-size;
+  }
+  /* CCM-1: as wide as the line's parts, where the capsule is as wide as what it holds (a box as wide as its content): a
+     query container has no width of its own, so the element writes the line's least and most widths, as it measured
+     them, as this grid's one track, which takes no room and draws nothing. */
+  .extent {
+    display: grid;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   /* ── The line being written (CCM-2, CCM-3) ── the typing area takes the room the others leave, with
      input.padding-block above its first line and below its last. Inline it stands between its two groups; stacked,
      before the send button alone, with the row beneath in the same box (stackedRules()). Everything beside it stays
@@ -286,11 +299,13 @@ export const styles = css`
   .line[data-start] {
     padding-inline-start: ${t('container-padding-inline-with-button')};
   }
+  /* The typing area is the embedded text input itself, its input.padding-block a margin of its own here: a box round it
+     would be one more box above it that settling reads (src/primitives/motion.ts) for each composer. */
   .typing {
     order: 1;
     flex: 1 1 0;
     min-inline-size: 0;
-    padding-block: ${t('input-padding-block')};
+    margin-block: ${t('input-padding-block')};
   }
   /* A group of Buttons, and the counter among them: centred on one line, actions.gap apart. */
   .group {
@@ -398,6 +413,9 @@ export const styles = css`
   }
   .probe[data-of='gap'] {
     inline-size: ${t('actions-gap')};
+  }
+  .probe[data-of='edge'] {
+    inline-size: ${t('container-padding-inline-with-button')};
   }
   .widest {
     position: absolute;

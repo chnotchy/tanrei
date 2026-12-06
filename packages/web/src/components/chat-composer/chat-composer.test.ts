@@ -17,6 +17,7 @@ import { type Frames, type Probe, expectAnchored, expectAnimated, expectFirstFra
 import { motionCount, motionEnded } from '../../../test/motions.js';
 import { resolveEasing } from '../../../test/appear.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { rewrite } from '../../../test/frame-asked.js';
 
 const spec = loadSpec('chat-composer');
 const fieldSpec = loadSpec('field');
@@ -158,7 +159,13 @@ const places = (page: P, id: string) =>
       strip: at(root.querySelector('.strip:not([hidden])')),
       attach: at(root.querySelector('tanrei-file-picker > tanrei-button') ?? el.querySelector('[slot="attach"]')),
       leading: [...el.querySelectorAll('[slot="leading"]')].map((each) => at(each)!),
-      typing: at(root.querySelector('.typing')),
+      // The typing area: the embedded text input with input.padding-block above its first line and below its last,
+      // which it stands apart by (its block margins; the start one is that padding in either layout).
+      typing: (() => {
+        const input = at(root.querySelector('tanrei-embedded-text-input'))!;
+        const padding = parseFloat(getComputedStyle(root.querySelector('tanrei-embedded-text-input')!).marginBlockStart);
+        return { ...input, top: input.top - padding, bottom: input.bottom - padding, height: input.height + 2 * padding };
+      })(),
       input: at(root.querySelector('tanrei-embedded-text-input')),
       counter: at(root.querySelector('.counter')),
       trailing: [...el.querySelectorAll('[slot="trailing"]')].map((each) => at(each)!),
@@ -357,6 +364,63 @@ test.describe('behavior', () => {
     expect(await layout('odd')).toBe('inline');
     expect(seen.filter((text) => text.includes('CCM-4'))).toHaveLength(1);
   });
+
+  // The boxes that are as wide as their content, where a product's layout often puts a composer.
+  const SHRINKING = {
+    'a fit-content box': 'inline-size: fit-content',
+    'an auto grid track': 'display: grid; grid-template-columns: auto',
+    'a flex column that does not stretch it': 'display: flex; flex-direction: column; align-items: start',
+  };
+  for (const [where, box] of Object.entries(SHRINKING)) {
+    test(`CCM-1, CCM-4: in ${where} the chat composer is as wide as its parts — the typing area as wide as its placeholder on one line, in the layout that width draws — never as narrow as nothing`, async ({ page }) => {
+      const LONG = 'Write what you want every member of the planning group to read';
+      // Each in the layout its parts' width draws: a composer with nothing for the row is inline; one whose parts at
+      // that width leave the typing area less than layout.input-min-width is stacked (CCM-4); one made stacked stays so;
+      // and one whose placeholder is wide enough is inline beside its actions.
+      const cases: Record<string, string> = { bare: 'inline', parts: 'stacked', stacked: 'stacked', wide: 'inline' };
+      await mount(page, [
+        fx('bare', { placeholder: 'Write a message', value: 'Could you send the floor plan before Friday?' }),
+        fx('parts', { placeholder: 'Write a message', attachments: 'own', ...FILES }, { slots: { trailing: ['mic'] } }),
+        fx('stacked', { placeholder: 'Write a message', layout: 'stacked', attachments: 'own', ...FILES }),
+        fx('wide', { placeholder: LONG, attachments: 'own', ...FILES }),
+      ]);
+      for (const id of Object.keys(cases)) {
+        await rewrite(stage(page, id), (el, css) => {
+          const composer = el.querySelector('tanrei-chat-composer')!;
+          const around = document.createElement('div');
+          around.style.cssText = css;
+          composer.replaceWith(around);
+          around.append(composer);
+        }, box);
+      }
+      await settle(page);
+      for (const [id, expected] of Object.entries(cases)) {
+        await expect.poll(() => capsule(page, id).getAttribute('data-layout'), id).toBe(expected);
+        const seen = await host(page, id).evaluate((el) => {
+          const root = el.shadowRoot!;
+          const c = root.querySelector('.capsule')!.getBoundingClientRect();
+          const typing = root.querySelector('.typing')!.getBoundingClientRect();
+          // The placeholder's text as the typing area lays it out (its copy, ETI-22): its width and whether it is one line.
+          const input = root.querySelector('tanrei-embedded-text-input')!;
+          const hint = input.shadowRoot!.querySelector('.hint')!;
+          const range = document.createRange();
+          range.selectNodeContents(hint);
+          const text = range.getBoundingClientRect();
+          const line = parseFloat(getComputedStyle(input.shadowRoot!.querySelector('.input')!).lineHeight);
+          const inside = [...root.querySelectorAll('.line'), ...el.children].every((part) => {
+            const r = part.getBoundingClientRect();
+            return r.width === 0 || (r.left >= c.left - 0.5 && r.right <= c.right + 0.5);
+          });
+          return { host: el.getBoundingClientRect().width, capsule: c.width, typing: typing.width, text: text.width, lines: Math.round(text.height / line), inside };
+        });
+        expect(seen.host, `${id}: a width of its own`).toBeGreaterThan(0);
+        near(seen.capsule, seen.host, `${id}: the capsule as wide as the element`);
+        expect(seen.lines, `${id}: the placeholder on one line`).toBe(1);
+        near(seen.typing, seen.text, `${id}: the typing area as wide as its placeholder`);
+        expect(seen.inside, `${id}: every part inside the capsule`).toBe(true);
+      }
+    });
+  }
 
   for (const system of ['tanrei', 'm3-like', 'cupertino'] as const) {
     test(`CCM-4, CCM-2, CCM-3 (${system}): the typing area keeps the width its layout gives it — inline, never less than layout.input-min-width beside the actions; where they would leave it less, stacked, the capsule's width but for the send button — at every width, with and without attachments, in either direction`, async ({ page }) => {
@@ -1315,17 +1379,12 @@ test.describe('behavior', () => {
     [...new Set(seen.motions.map((motion) => JSON.stringify([motion.kind === 'transition' && /^(block-size|height)$/.test(motion.name) ? 'height' : motion.name, motion.on.split('.').slice(0, 2).join('.'), motion.duration, motion.easing])))]
       .map((each) => JSON.parse(each) as [string, string, number, string])
       .sort((a, b) => a[0].localeCompare(b[0]));
-  /**
-   * CCM-35: the fixture's composer at the foot of a column of a fixed height, as at the bottom of a conversation; moved
-   * there, it settles again (MOT-3). The column is as wide as the staging makes the stage of a composer it holds (480):
-   * a chat composer is as wide as its container gives it, with no width of its own (CCM-1, CCM-4: the capsule is the
-   * container of its layout's query), and the stage, which no longer holds it, would be as narrow as nothing.
-   */
+  /** CCM-35: the fixture's composer at the foot of a column of a fixed height, as at the bottom of a conversation; moved there, it settles again (MOT-3). */
   const dock = async (page: P, id: string) => {
     await stage(page, id).evaluate((el) => {
       const composer = el.querySelector('tanrei-chat-composer')!;
       const column = document.createElement('div');
-      column.style.cssText = 'display: flex; flex-direction: column; justify-content: flex-end; inline-size: 480px; block-size: 360px';
+      column.style.cssText = 'display: flex; flex-direction: column; justify-content: flex-end; block-size: 360px';
       composer.replaceWith(column);
       column.append(composer);
     });

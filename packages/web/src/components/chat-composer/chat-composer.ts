@@ -209,6 +209,26 @@ function animateSafely(element: Element, frames: Keyframe[], options: KeyframeAn
 /** `multiple` is true unless it is said to be false: an attribute that is there says true, and `multiple="false"` false. */
 const DEFAULT_TRUE = { fromAttribute: (value: string | null) => value !== 'false' };
 
+/** The canvas the placeholder is measured on (`placeholderWidths()`), made the first time; null where there is none. */
+let measuring: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * CCM-1: how wide the typing area lays out `text`, its placeholder (ETI-22), in `typeface`, the typing area's computed
+ * text style: at its most, its longest line; at its least, broken anywhere, its widest character. Measured on a canvas
+ * from the member's computed style, so that the chat composer reads no token of its member and lays out no box of its
+ * own for it, whose size a resize report would carry after the member's. [0, 0] for no text or no canvas.
+ */
+const placeholderWidths = (text: string, typeface: CSSStyleDeclaration): [number, number] => {
+  measuring ??= typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (!text || !measuring) return [0, 0];
+  const context = measuring;
+  context.font = `${typeface.fontStyle} ${typeface.fontWeight} ${typeface.fontSize} ${typeface.fontFamily}`;
+  // Letter spacing after every character, as the layout adds it; a canvas leaves it out.
+  const spacing = parseFloat(typeface.letterSpacing) || 0;
+  const width = (run: string) => context.measureText(run).width + spacing * [...run].length;
+  return [Math.max(...text.split('\n').map(width)), Math.max(...[...text].map(width))];
+};
+
 /**
  * Lets a person write a message and send it, in one capsule that holds everything. Built from an Embedded text input
  * (`<tanrei-embedded-text-input>`) — the typing, which grows with what is written — a File picker
@@ -543,6 +563,8 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
   /** CCM-4: the width under which it is stacked, as a CSS length ('' while not yet measured), and the shared rules written from it. */
   private under = '';
   private underSheet: CSSStyleSheet | null = null;
+  /** CCM-1: the line's least and most widths, as the track written on `.extent` ('' while not yet measured). */
+  private extent = '';
   /** The measures have been asked for and not read yet: a second request of the turn is the same one. */
   private measureAsked = false;
   /** What the shared resize watch observes of this element: its capsule, its typing area, the parts beside it and the probes. */
@@ -1664,14 +1686,20 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
     const capsule = this.capsule;
     if (!capsule || !this.isConnected) return;
     const typed = this.input?.shadowRoot?.querySelector('[part~="input"]');
-    const line = typed ? getComputedStyle(typed).lineHeight : '';
+    const typeface = typed ? getComputedStyle(typed) : null;
+    const line = typeface ? typeface.lineHeight : '';
     const probe = this.widthProbe;
     const width = probe ? this.sizes.get(probe) : undefined;
     const least = this.sizeOf(capsule.querySelector('.probe[data-of="inline"]'));
     const needs = this.inlineNeeds(capsule);
     // The same width in both: a capsule narrower than it is drawn stacked by the stylesheet, and put in that order here.
     const under = least > 0 ? `${Math.max(least, needs) - 0.01}px` : '';
+    const extent = under && typeface ? this.extentOf(capsule, needs, parseFloat(under), placeholderWidths(this.placeholder, typeface)) : '';
     return () => {
+      if (extent !== this.extent) {
+        this.extent = extent;
+        capsule.querySelector<HTMLElement>('.extent')?.style.setProperty('grid-template-columns', extent);
+      }
       if (/^[\d.]+px$/.test(line) && line !== this.line) {
         this.line = line;
         this.lineSheet = this.adoptShared(this.lineSheet, measuredSheet(line));
@@ -1713,6 +1741,36 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
     const end = widths([this.counts ? this.renderRoot.querySelector('.measures > .widest') : null, ...this.slotted('trailing')]);
     const [send] = widths([this.renderRoot.querySelector('.group.send')]);
     return input + (send ?? 0) + parts(end) + (start.length ? length('start') + parts(start) - gap : length('padding'));
+  }
+
+  /**
+   * CCM-1: the least and the most inline size of the line's parts, as a grid track — what the capsule's width would be
+   * in a box as wide as its content, were the line not the query container of its layout, which has no width of its
+   * own (`.lines`). The most: the layout that width draws, with the typing area as wide as its placeholder on one line
+   * (`placeholderWidths()`) — inline where that is at least `under`, and stacked, the line or the row beneath on one
+   * line, where it is not; the least: stacked, the placeholder broken anywhere and each part of the row on a line of its
+   * own — or inline, for a composer that is never stacked. The counter is as wide as
+   * with `maxLength` characters, as in `inlineNeeds()`, so that no count changes the width. '' while a length is not
+   * yet reported.
+   */
+  private extentOf(capsule: HTMLElement, needs: number, under: number, [text, letter]: [number, number]): string {
+    const length = (of: string) => this.sizeOf(capsule.querySelector(`.probe[data-of="${of}"]`));
+    const [input, start, padding, gap, edge] = ['input', 'start', 'padding', 'gap', 'edge'].map(length) as [number, number, number, number, number];
+    if (!needs || !edge) return '';
+    const root = this.renderRoot;
+    const row = [this.attachShown ? root.querySelector('tanrei-file-picker') : null, ...this.slotted('leading'), this.counts ? root.querySelector('.measures > .widest') : null, ...this.slotted('trailing')]
+      .map((element) => this.sizeOf(element))
+      .filter((each) => each > 0);
+    // Inline: what the inline layout needs, with the placeholder's width in place of layout.input-min-width (`input`
+    // measures it with the end padding and a gap, which `start` measures alone).
+    const inline = needs - input + start + text;
+    // Stacked: the typing area and the send button on the line, the row beneath at least as wide as its widest part.
+    const line = padding + start + this.sizeOf(root.querySelector('.group.send'));
+    const rowMost = row.length ? 2 * edge + row.reduce((sum, each) => sum + each, 0) + gap * (row.length - 1) : 0;
+    const rowLeast = row.length ? 2 * edge + Math.max(...row) : 0;
+    if (!this.rowHolds) return `minmax(${inline - text + letter}px, ${inline}px)`;
+    const most = this.layout !== 'stacked' && inline >= under ? inline : Math.max(line + text, rowMost);
+    return `minmax(${Math.max(line + letter, rowLeast)}px, ${most}px)`;
   }
 
   /** CCM-4: a watched element's inline size as the resize watch last reported it; 0 for one not reported. */
@@ -1904,6 +1962,9 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
     this.tellSendable();
     this.watch();
     if (!this.line) void this.input?.updateComplete.then(() => this.measure());
+    // CCM-1: a layout given or taken back, or a placeholder taken away, changes the line's widths (`extentOf()`) and no
+    // size it watches.
+    if (changed.has('layout') || changed.has('placeholder')) this.measure();
     if (this.presented) this.reports(changed);
     // CCM-35: what this update changed moves — the glyph in the send button's place, and the strip.
     const was = this.glyphWas;
@@ -2093,10 +2154,11 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
             ${own ? repeat(items, (each) => each, (each) => this.ownItem(each, this.leavingOwn.has(each))) : attaches === 'given' ? html`<slot></slot>` : nothing}
           </div>
         </div>
-        <div class="line" ?data-start=${hasStart} ?data-end=${hasEnd}>
-          ${!stacked ? startGroup : nothing}
-          <div class="typing">
+        <div class="lines">
+          <div class="line" ?data-start=${hasStart} ?data-end=${hasEnd}>
+            ${!stacked ? startGroup : nothing}
             <tanrei-embedded-text-input
+              class="typing"
               part="embedded-text-input"
               exportparts=${INPUT_PARTS.attribute}
               multiline
@@ -2117,15 +2179,17 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
               @focusout=${this.onTypingBlur}
               @paste=${this.onPaste}
             ></tanrei-embedded-text-input>
+            ${!stacked ? end : nothing}
+            <div class="group send">${this.sendPart(disabled, sendable)}</div>
+            ${stacked ? startGroup : nothing}${stacked ? end : nothing}
           </div>
-          ${!stacked ? end : nothing}
-          <div class="group send">${this.sendPart(disabled, sendable)}</div>
-          ${stacked ? startGroup : nothing}${stacked ? end : nothing}
         </div>
+        <span class="extent" aria-hidden="true"></span>
         <span class="width" aria-hidden="true"></span>
         <div class="measures" aria-hidden="true">
           <span class="probe" data-of="inline"></span><span class="probe" data-of="input"></span><span class="probe" data-of="start"></span
-          ><span class="probe" data-of="padding"></span><span class="probe" data-of="gap"></span>${this.counts ? html`<span class="widest">${this.widestCount}</span>` : nothing}<span class="timing"></span>
+          ><span class="probe" data-of="padding"></span><span class="probe" data-of="gap"></span><span class="probe" data-of="edge"></span
+          >${this.counts ? html`<span class="widest">${this.widestCount}</span>` : nothing}<span class="timing"></span>
         </div>
         <div class="announce" aria-live="polite" aria-atomic="true"></div>
       </div>

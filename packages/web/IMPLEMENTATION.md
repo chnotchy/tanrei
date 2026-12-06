@@ -1391,8 +1391,8 @@ The text input's own height routine was not moved onto `auto-height.ts` in this 
   `:focus-within`, which also holds while a Button or a file item's action has focus.
 - **The layouts.** One flex box `.line`, each part placed by its `order`; the element puts the groups in the drawn
   order (the Tab order). The stacked width, measured against probes (the counter at `maxLength` characters), is a
-  container query (`stackedSheet()`), so the turn needs no write in a resize report. The capsule, its query container,
-  has no inline size of its own: in a box as wide as its contents it is as narrow as nothing, as a link card is.
+  container query (`stackedSheet()`), so the turn needs no write in a resize report. Its container, `.lines`, has no
+  width of its own: `extentOf()` writes the parts' least and most widths beside it (`.extent`), never for a width.
 - **No custom property on the capsule**, which every member would inherit; the one written for the members is the hit-
   area cap (`TARGET_CAPS`, `rowTargets()`), on the members and their rows. The corner and glow come from `heldShape()`
   and `heldFocusGlow()`. The one length a stylesheet cannot know, a line of the typing area's text, is written as rules

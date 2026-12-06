@@ -256,6 +256,39 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
+    // As wide as its content, in a box the page watches: the line's widths it writes (CCM-1) set the composer's own
+    // width, which changes when its placeholder, its parts or its layout do, and the box's width then turns its layout.
+    // The changes of the box's width, the direction and the placeholder are drawn with no loop error; the others are
+    // not yet.
+    name: 'chat-composer, as wide as its parts, whose placeholder, parts and layout change, in a box the page watches (CCM-1, CCM-3, CCM-4)',
+    tag: 'tanrei-chat-composer',
+    known:
+      'the line is the query container of its layout and has no width of its own, so the element writes the widths of the line\'s parts as it measures them (`extentOf()`), in the report of the sizes that changed them where it cannot know them before: as the composer is first drawn, when a part is drawn anew (the counter shown, the attach button moved by a layout given) and when a zoom changes their widths. Where the composer is as wide as its content that write changes its width, and the box round it, after the frame has reported them (a placeholder changed is measured in the turn of the change, and passes). Drawn from widths it knows before the frame, it would pass',
+    props: { label: 'Message', sendLabel: 'Send', attachments: 'own', attachLabel: 'Attach', placeholder: 'Write a message' },
+    html: '<tanrei-button slot="leading" variant="text">Ask a question about the photos</tanrei-button>',
+    watchedAround: true,
+    width: 900,
+    height: 400,
+    fill: false,
+    steps: [
+      { props: { placeholder: 'Write what you want every member of the planning group to read' } },
+      { width: 400 },
+      { width: 900 },
+      { props: { placeholder: 'Write' } },
+      { props: { layout: 'stacked' } },
+      { props: { placeholder: 'Write what you want every member of the planning group to read' } },
+      { props: { layout: 'inline' } },
+      { dir: 'rtl' },
+      { props: { counter: true, maxLength: 2000, value: 'Hello' } },
+      { width: 300 },
+      { props: { placeholder: '' } },
+      { width: 900 },
+      { dir: 'ltr' },
+      { zoom: 1.5 },
+      { zoom: 1 },
+    ],
+  },
+  {
     name: 'dialog, with button actions, through the shared resize watch (DLG-7, DLG-10, DLG-12)',
     tag: 'tanrei-dialog',
     props: { open: true, headline: 'Empty the trash?' },
