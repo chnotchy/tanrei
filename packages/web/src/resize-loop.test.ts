@@ -9,8 +9,10 @@
 //
 // Each subject here measures with an observer of its own or a shared one (the snackbar, the chat composer, the dialog,
 // the side sheet and the date-time picker through src/primitives/resize-watch.ts, the popover, the embedded text input
-// and the size transition). Each is put in a box of fixed size and changed in every way that has its observer report:
-// the box's width (or the window's, for a surface in the top layer), the text it holds, the direction, a CSS zoom.
+// and the size transition; the menu and the select's list through the follow loop's, src/primitives/follow.ts, which
+// places a surface again in the report of its size). Each is put in a box of fixed size and changed in every way that
+// has its observer report: the box's width (or the window's, for a surface in the top layer), the text it holds, the
+// direction, a CSS zoom.
 // A change the element hears before the frame (a property; a token written on the root, which its system watch hears)
 // is laid out in a turn of its own, not in the report, so a subject also makes changes that nothing but the report
 // hears: the page's rule on a part or on what the element holds (`sheet`), of a size that changes no box above what it
@@ -426,7 +428,7 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
-    name: 'popover, with a button anchor and button actions, whose labels the page restyles (POP-7, POP-15, POP-30)',
+    name: 'popover, with a button anchor and button actions, whose labels the page restyles, in either direction (POP-7, POP-15, POP-30, POP-33, POP-34)',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor', width: 'anchor', closable: true, closeLabel: 'Close' },
     html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,
@@ -456,12 +458,22 @@ const SUBJECTS: Subject[] = [
       { sheet: `tanrei-popover > tanrei-button { ${tracking('2px')} }` },
       { sheet: `tanrei-popover > tanrei-button { ${tracking('6px')} }` },
       { sheet: '' },
+      // Right to left, the container's start edge stands at the anchor's right edge (POP-34): the actions turn in the
+      // report of the labels, and the direction flips while the popover is shown (POP-33).
+      { dir: 'rtl' },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('4px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('6px')} }` },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { dir: 'ltr' },
     ],
   },
   {
     // Its actions a column (fill: the longer label does not fit half the row), the container as wide as the actions in
     // one row: the content and an action wider in the same frame — the container's width and the actions' own.
-    name: 'popover, as wide as its content, whose content and one button action change size in the same frame (POP-7, POP-15, POP-30)',
+    name: 'popover, as wide as its content, whose content and one button action change size in the same frame, in either direction (POP-7, POP-15, POP-30, POP-34)',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
     html: `<p data-probe-text>Moved to the shared album.</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming data-probe-action>Manage</tanrei-button>`,
@@ -479,12 +491,23 @@ const SUBJECTS: Subject[] = [
       { styles: { '[data-probe-text]': 'font-size: 16px', '[data-probe-action]': 'min-inline-size: 180px' } },
       { styles: { '[data-probe-text]': 'letter-spacing: 1px', '[data-probe-action]': 'letter-spacing: 2px' } },
       { styles: { '[data-probe-text]': '', '[data-probe-action]': '' } },
+      // Right to left, the container's start edge stands at the anchor's right edge (POP-34): the container's width
+      // changes, and its start edge stays where the anchor's is.
+      { dir: 'rtl' },
+      { styles: { '[data-probe-text]': 'font-size: 15px', '[data-probe-action]': `${LABEL}: 22px` } },
+      { styles: { '[data-probe-text]': '', '[data-probe-action]': '' } },
+      { styles: { '[data-probe-text]': 'font-size: 16px', '[data-probe-action]': 'min-inline-size: 180px' } },
+      { styles: { '[data-probe-text]': 'letter-spacing: 1px', '[data-probe-action]': 'letter-spacing: 2px' } },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { styles: { '[data-probe-text]': '', '[data-probe-action]': '' } },
+      { dir: 'ltr' },
     ],
   },
   {
     // Its actions a column: one action's own width changes, and nothing else — the container follows it (POP-7) in the
     // frame of the change, as is a change that turns the actions (popover.ts, `arrangeAs`).
-    name: 'popover, as wide as its content, one of whose button actions changes size alone (POP-7, POP-15)',
+    name: 'popover, as wide as its content, one of whose button actions changes size alone, in either direction (POP-7, POP-15, POP-34)',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
     html: `<p data-probe-text>Moved.</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming data-probe-action>Manage</tanrei-button>`,
@@ -497,13 +520,28 @@ const SUBJECTS: Subject[] = [
       { styles: { '[data-probe-action]': `${LABEL}: 28px` } },
       { styles: { '[data-probe-action]': `${LABEL}: 18px` } },
       { styles: { '[data-probe-action]': '' } },
+      // Right to left (POP-34): the container's width follows the action's, and the page's rule on the actions changes
+      // their labels alone, heard by the report of the labels — its start edge stays where the anchor's is.
+      { dir: 'rtl' },
+      { styles: { '[data-probe-action]': `${LABEL}: 22px` } },
+      { styles: { '[data-probe-action]': '' } },
+      { styles: { '[data-probe-action]': `${LABEL}: 28px` } },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { styles: { '[data-probe-action]': '' } },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('4px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('8px')} }` },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('2px')} }` },
+      { sheet: '' },
+      { dir: 'ltr' },
     ],
   },
   {
     // Its content holds the container at its greatest width, so a change of the actions alone changes no width above
     // them: written on the root, the label size turns the actions (fill: the longer label outgrows its half of the row)
     // to a column and back, and nothing but the actions reports it. The anchor reads no Button token.
-    name: 'popover, as wide as it may be, whose button actions change size alone for a token written on the root or a rule of the page (POP-7, POP-15)',
+    name: 'popover, as wide as it may be, whose button actions change size alone for a token written on the root or a rule of the page, in either direction (POP-7, POP-15, POP-34)',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
     html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,
@@ -524,12 +562,21 @@ const SUBJECTS: Subject[] = [
       { sheet: `tanrei-popover > tanrei-button { ${tracking('8px')} }` },
       { sheet: `tanrei-popover > tanrei-button { ${tracking('1px')} }` },
       { sheet: '' },
+      // Right to left, the same (POP-34).
+      { dir: 'rtl' },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('4px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('8px')} }` },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { dir: 'ltr' },
     ],
   },
   {
     // The same, its actions at their own widths (end, a system's choice): a column is as wide as its widest action, so
     // the label size written on the root changes the column's width, and turns the actions to a row and back.
-    name: 'popover, as wide as it may be, whose button actions at their own widths change size alone for a token written on the root or a rule of the page (POP-7, POP-15)',
+    name: 'popover, as wide as it may be, whose button actions at their own widths change size alone for a token written on the root or a rule of the page, in either direction (POP-7, POP-15, POP-34)',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
     style: '--tanrei-comp-popover-actions-arrangement: end',
@@ -551,6 +598,75 @@ const SUBJECTS: Subject[] = [
       { sheet: `tanrei-popover > tanrei-button { ${labels('12px')} }` },
       { sheet: `tanrei-popover > tanrei-button { ${labels('17px')} }` },
       { sheet: '' },
+      // Right to left, the same (POP-34).
+      { dir: 'rtl' },
+      { sheet: `tanrei-popover > tanrei-button { ${labels('16px')} }` },
+      { sheet: `tanrei-popover > tanrei-button { ${labels('18px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-popover > tanrei-button { ${labels('12px')} }` },
+      { sheet: `tanrei-popover > tanrei-button { ${labels('17px')} }` },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { dir: 'ltr' },
+    ],
+  },
+  {
+    // Below an anchor away from the window's edges, as wide as its items: the page's rule on the items' labels changes
+    // their width alone, and the surface's with them. Right to left, the surface's start edge stands at the anchor's
+    // right edge (MNU-2) and stays there as its width changes; the direction also flips while it is shown (MNU-32).
+    name: 'menu, below its anchor, whose items the page restyles, in either direction (MNU-2, MNU-32)',
+    tag: 'tanrei-menu',
+    props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
+    html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-menu-item label="Copy"></tanrei-menu-item><tanrei-menu-item label="Paste without formatting"></tanrei-menu-item>',
+    before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 200px">Edit</tanrei-button>',
+    width: 480,
+    height: 120,
+    fill: false,
+    steps: [
+      { sheet: 'tanrei-menu-item::part(label) { letter-spacing: 2px }' },
+      { sheet: '' },
+      { dir: 'rtl' },
+      { sheet: 'tanrei-menu-item::part(label) { letter-spacing: 2px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-menu-item::part(label) { letter-spacing: 6px }' },
+      { sheet: 'tanrei-menu-item::part(label) { letter-spacing: 1px }' },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { zoom: 1.5 },
+      { dir: 'rtl' },
+      { sheet: 'tanrei-menu-item::part(label) { letter-spacing: 2px }' },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { zoom: 1 },
+    ],
+  },
+  {
+    // Its list, placed through the same anchored surface as a popover (SEL-24), wider than the field for the page's rule
+    // on the options' labels: right to left, its start edge stands at the field's right edge and stays there (SEL-55,
+    // SEL-56).
+    name: 'select, open, whose options the page restyles, in either direction (SEL-24, SEL-55, SEL-56)',
+    tag: 'tanrei-select',
+    props: { open: true, label: 'Country', value: 'jp' },
+    html: '<tanrei-option label="Canada" value="ca"></tanrei-option><tanrei-option label="Japan" value="jp"></tanrei-option><tanrei-option label="New Zealand" value="nz"></tanrei-option>',
+    style: 'margin-inline-start: 200px; inline-size: 160px',
+    width: 480,
+    height: 120,
+    fill: false,
+    steps: [
+      { sheet: 'tanrei-select::part(option-label) { letter-spacing: 4px }' },
+      { sheet: '' },
+      { dir: 'rtl' },
+      { sheet: 'tanrei-select::part(option-label) { letter-spacing: 4px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-select::part(option-label) { letter-spacing: 10px }' },
+      { sheet: 'tanrei-select::part(option-label) { letter-spacing: 2px }' },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { dir: 'ltr' },
     ],
   },
   {
