@@ -6094,6 +6094,24 @@
             }
           ],
           "description": "CCM-41: the rules of `measured()` for a line of `line` (a length in px), as one constructed stylesheet that every\ncomposer whose typing area has that line adopts — so a page of a hundred composers holds the sheets one holds. Null\nwhere a browser cannot construct a stylesheet: the line of no height then stands."
+        },
+        {
+          "kind": "function",
+          "name": "stackedSheet",
+          "return": {
+            "type": {
+              "text": "CSSStyleSheet | null"
+            }
+          },
+          "parameters": [
+            {
+              "name": "under",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "description": "CCM-4: the stacked layout while the capsule is narrower than `under` (a length in px: the larger of\n`layout.inline-min-width` and what the inline layout needs beside the typing area, as the element measured them), for\na capsule whose layout its width decides (`data-turn=\"auto\"`). A custom property cannot stand in a `@container`\ncondition, so the width is written in the rule as a number; and the layout turns in the layout of the frame the\ncapsule's width changes in, so that nothing is written in a resize observer's report for it. Shared as\n`measuredSheet()` is; null where a browser cannot construct a stylesheet."
         }
       ],
       "exports": [
@@ -6110,6 +6128,14 @@
           "name": "measuredSheet",
           "declaration": {
             "name": "measuredSheet",
+            "module": "src/components/chat-composer/chat-composer.styles.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "stackedSheet",
+          "declaration": {
+            "name": "stackedSheet",
             "module": "src/components/chat-composer/chat-composer.styles.ts"
           }
         }
