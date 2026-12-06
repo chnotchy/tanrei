@@ -43,6 +43,9 @@
             },
             "dev.tanrei.derive": {
               "fixed": "A count of characters, not a distance: it scales with the running text's size by being multiplied by it, and no dial moves it."
+            },
+            "dev.tanrei.range": {
+              "minimum": 0
             }
           }
         },

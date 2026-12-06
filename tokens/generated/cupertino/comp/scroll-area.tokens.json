@@ -79,7 +79,12 @@
           "layers": {
             "$type": "number",
             "$value": "{tanrei.sys.scroll-edge.blur.layers}",
-            "$description": "In how many layers of evenly stepped radius the blur band is drawn."
+            "$description": "In how many layers of evenly stepped radius the blur band is drawn.",
+            "$extensions": {
+              "dev.tanrei.range": {
+                "minimum": 0
+              }
+            }
           }
         },
         "motion": {

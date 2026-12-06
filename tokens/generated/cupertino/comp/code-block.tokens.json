@@ -163,6 +163,9 @@
               "dev.tanrei.derive": {
                 "fixed": "A count of characters, not a distance: it scales with the code's own size, and no dial moves it."
               },
+              "dev.tanrei.range": {
+                "minimum": 0
+              },
               "dev.tanrei.vocabulary": {
                 "rationale": "One product shows code written with tabs — a Makefile, Go, its users' own files — and decides once how deep an indent reads in its interface.",
                 "since": "0.1.0"
@@ -487,6 +490,9 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A count of characters, not a distance or a time: no dial moves it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0
               },
               "dev.tanrei.vocabulary": {
                 "rationale": "One product shows whole files and logs beside short examples and decides once how much code it is willing to color on a person's device.",
