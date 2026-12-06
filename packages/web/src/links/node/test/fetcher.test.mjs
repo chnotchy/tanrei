@@ -13,7 +13,17 @@ import path from 'node:path';
 
 const titled = (title = 'A title') => page(`<title>${title}</title>`);
 const redirect = (to, status = 302, more = {}) => ({ status, headers: { location: to, ...more } });
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * The server's end of a connection, closed: `watch(request)` in a route, `await closed` once the fetcher has answered.
+ * The fetcher has closed its end before it answers, yet the server hears of it only a few turns of the event loop later
+ * — and a wait for a time, on a machine busy enough to take the processor from the test for longer than that time, ends
+ * before them. An event cannot.
+ */
+function serverEnd() {
+  let seen;
+  const closed = new Promise((resolve) => (seen = resolve));
+  return { closed, watch: (request) => request.socket.once('close', seen) };
+}
 
 test('LKD-3: an http address, credentials, another port and a numeric host are refused before anything is resolved or contacted', async (t) => {
   const server = await serve({ '/': titled() });
@@ -265,21 +275,29 @@ test('LKD-10: at most 4 requests at a time, and at most 1 to any one host', asyn
 
 test('LKD-11: an answer that never comes is abandoned when the request\'s time has passed', async (t) => {
   let closed = 0;
-  const server = await serve({ 'site.test/silent': (request) => request.socket.on('close', () => (closed += 1)) });
+  const end = serverEnd();
+  const server = await serve({
+    'site.test/silent': (request) => {
+      request.socket.on('close', () => (closed += 1));
+      end.watch(request);
+    },
+  });
   t.after(() => server.close());
   const started = performance.now();
   const { result } = await ask(t, server, 'https://site.test/silent', { limits: { request: 200, time: 2000 } });
   const took = performance.now() - started;
   assert.deepEqual(result, { ok: false, href: 'https://site.test/silent', reason: 'timeout' });
   assert.ok(took >= 190 && took < 1500, `took ${took} ms`);
-  await wait(50);
+  await end.closed;
   assert.equal(closed, 1, 'the connection was abandoned');
 });
 
 test('LKD-11: an answer that arrives one byte at a time is abandoned too (it never ends a head)', async (t) => {
   let sent = 0;
+  const end = serverEnd();
   const server = await serve({
     'site.test/drip': (request, response) => {
+      end.watch(request);
       response.writeHead(200, { 'content-type': 'text/html' });
       const text = '<html><head><meta name="a" content="';
       const timer = setInterval(() => response.write(sent < text.length ? text[sent++] : (sent++, 'x')), 40);
@@ -291,9 +309,7 @@ test('LKD-11: an answer that arrives one byte at a time is abandoned too (it nev
   const { result } = await ask(t, server, 'https://site.test/drip', { limits: { request: 300, time: 2000 } });
   assert.equal(result.reason, 'timeout');
   assert.ok(performance.now() - started < 1500);
-  const then = sent;
-  await wait(150);
-  assert.ok(sent - then <= 1, 'the server stopped being read');
+  await end.closed; // the server stopped being read: the connection was closed, and its writing with it
 });
 
 test('LKD-11: one address has its time in all — every redirect and the reading together', async (t) => {
@@ -330,7 +346,7 @@ test('LKD-12: only an answer that declares a page of markup is read; a page that
 
 test('LKD-12: an answer without end is stopped at the limit, the connection is closed, and what was read is kept', async (t) => {
   let written = 0;
-  let closed = false;
+  const end = serverEnd();
   const server = await serve({
     'site.test/endless': (request, response) => {
       let over = false;
@@ -340,7 +356,8 @@ test('LKD-12: an answer without end is stopped at the limit, the connection is c
         while (!over && response.write(`<!-- ${'x'.repeat(4000)} -->`)) written += 4009;
       };
       response.on('drain', more);
-      request.socket.on('close', () => (closed = over = true));
+      request.socket.on('close', () => (over = true));
+      end.watch(request);
       more();
     },
   });
@@ -351,8 +368,7 @@ test('LKD-12: an answer without end is stopped at the limit, the connection is c
   assert.equal(read.ok, true);
   assert.equal(read.bytes.length, limit, 'never more than the limit of one answer in memory');
   assert.equal(read.truncated, true);
-  await wait(100);
-  assert.equal(closed, true, 'the connection was closed');
+  await end.closed; // the connection was closed
   assert.ok(written < limit + 2 * 1024 * 1024, `the server wrote ${written} bytes before it was cut off`);
   const { result } = await ask(t, server, 'https://site.test/endless', { limits: { markup: limit }, pictures: 'none' });
   assert.equal(result.ok && result.data.title, 'Endless');
@@ -394,12 +410,12 @@ test('LKD-12: a coding the helper did not ask for, and one that is not what it s
 });
 
 test('LKD-13: nothing after the head is read — the answer is given while the body is still on its way', async (t) => {
-  let closed = false;
+  const end = serverEnd();
   const server = await serve({
     'site.test/long-body': (request, response) => {
       response.writeHead(200, { 'content-type': 'text/html' });
       response.write('<!doctype html><html><head><title>Head only</title></head><body><h1>Start of a body that takes a minute');
-      request.socket.on('close', () => (closed = true));
+      end.watch(request);
     },
   });
   t.after(() => server.close());
@@ -407,8 +423,7 @@ test('LKD-13: nothing after the head is read — the answer is given while the b
   const { result } = await ask(t, server, 'https://site.test/long-body', { pictures: 'none' });
   assert.equal(result.ok && result.data.title, 'Head only');
   assert.ok(performance.now() - started < 1500);
-  await wait(50);
-  assert.equal(closed, true, 'the connection was closed at the head\'s end');
+  await end.closed; // the connection was closed at the head's end
 });
 
 test('LKD-13: no script is run, nothing the page refers to is loaded, and no instruction to go elsewhere is followed', async (t) => {
