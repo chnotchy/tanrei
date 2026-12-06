@@ -41,9 +41,9 @@ export interface AutoHeightOptions {
   /**
    * A copy of the placeholder, laid out in the element's own width and text style and drawn nowhere, whose
    * `scrollHeight` is the height the placeholder's lines need (ETI-22): a browser does not count a placeholder among
-   * what a text area scrolls. Read only while the value is empty. A text style that changes its lines changes no size
-   * of the text area, which is as tall as the lines written: the component watches what the copy holds too, a box as
-   * tall as its lines, and calls `relaid()` from that report as well.
+   * what a text area scrolls. Read only while the value is empty. While the placeholder shows, the component's
+   * stylesheet makes the text area as tall as the copy's lines by the layout alone (bounded by the fewest and the
+   * most), so a text style that changes them changes the text area's size, and its report only reads it.
    */
   placeholder?: () => HTMLElement | null;
   /** The fewest lines it shows; anything below one is one. */
@@ -296,18 +296,18 @@ export class AutoHeight {
 
   /**
    * The element was laid out again: where its width or the line of its text changed — a narrower column, enlarged
-   * text, another text style — or, while the value is empty, the lines of its placeholder (a letter spacing, which
-   * changes no size of the text area), the lines are counted again and the height changes at once (ETI-9, ETI-22). A
-   * layout that changed none of them (the element's own height, which it wrote itself) is left alone. Call it from a
-   * `ResizeObserver` of the native element and of what the placeholder's copy holds.
+   * text, another text style — or, while the value is empty, the lines of its placeholder, the lines are counted again
+   * and the height changes at once (ETI-9, ETI-22). A layout that changed none of them (the element's own height, which
+   * it wrote itself) is left alone. Call it from a `ResizeObserver` of the native element.
    *
    * Where the browser sizes the text area by its text (`field-sizing: content`, which the component's stylesheet gives
-   * it where the browser has it), the browser has already made the height follow, in the layout of the frame of the
-   * change: the lines are only read and said here, and no size is written. A box that changes size in an observer's
-   * report is reported again in that frame only if it lies deeper than every box reported before it, so a height
-   * written here left the text area undelivered whenever nothing above it changed size (a box of fixed size), and the
-   * browser raised "ResizeObserver loop completed with undelivered notifications". Elsewhere the height is still
-   * fitted here, in the frame of the change, as it must be for that frame to show it.
+   * it where the browser has it), and wherever its placeholder shows (the copy's lines, by the component's
+   * stylesheet), the layout has already made the height follow, in the frame of the change: the lines are only read
+   * and said here, and no size is written. A box that changes size in an observer's report is reported again in that
+   * frame only if it lies deeper than every box reported before it: a height written here left the text area
+   * undelivered whenever nothing above it changed size (a box of fixed size), and every box above it that a product's
+   * own observer watches, and the browser raised "ResizeObserver loop completed with undelivered notifications".
+   * Elsewhere the height is still fitted here, in the frame of the change, as it must be for that frame to show it.
    */
   relaid() {
     const input = this.options.input();
@@ -317,7 +317,8 @@ export class AutoHeight {
     const line = Number.parseFloat(style.lineHeight) || 0;
     const copy = this.copyHeight(input);
     if (this.laid && this.laid.width === width && this.laid.line === line && this.laid.copy === copy) return;
-    if (!sizedByContent(style)) {
+    // While the placeholder shows (its copy has a height), the layout has made the height follow too.
+    if (!sizedByContent(style) && !copy) {
       // The height is written in this report, while the text area is held (`hold`).
       this.reported = true;
       this.fit(false);
@@ -329,7 +330,7 @@ export class AutoHeight {
     this.settle(box);
     const { min, max } = this.bounds();
     const rows = Math.max(min, Math.min(wholeLines((Number.parseFloat(style.height) || 0) / line), max));
-    const scrolling = input.scrollHeight > input.clientHeight + 1;
+    const scrolling = Math.max(input.scrollHeight, copy) > input.clientHeight + 1;
     this.tell(rows, scrolling);
     this.laid = { width, line, copy };
     input.style.setProperty('--_rows', String(rows));
