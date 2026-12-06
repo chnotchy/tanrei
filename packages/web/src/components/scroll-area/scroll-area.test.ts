@@ -257,6 +257,25 @@ test.describe('behavior', () => {
     expect(await band(page, 'blur', 'top').evaluate((el) => getComputedStyle(el).display)).toBe('none');
   });
 
+  test('SCA-6: blur.layers is the number the token computes to, however a system writes it — calc(2 * 3) draws six layers, as 6 does', async ({ page }) => {
+    const area = host(page, 'blur');
+    const radius = await resolveToken(page, T('blur-radius'));
+    // The count is read when the area renders: each value is written, and the area rendered again. A count of 3
+    // between the two sixes, so that the second six is drawn anew and never the first one still standing.
+    const drawn = async (value: string, count: number) => {
+      await rootTokens(page, { [T('blur-layers')]: value });
+      await area.evaluate((el) => (el as unknown as { requestUpdate(): void }).requestUpdate());
+      await expect.poll(() => edge(page, 'blur', 'top').locator('.layer').count(), value).toBe(count);
+      // Each layer's blur radius, px.
+      return edge(page, 'blur', 'top').evaluate((el) => [...el.querySelectorAll('.layer')].map((layer) => Number.parseFloat(getComputedStyle(layer).backdropFilter.replace('blur(', ''))));
+    };
+    const plain = await drawn('6', 6);
+    expect(plain).toEqual([1, 2, 3, 4, 5, 6].map((i) => expect.closeTo((radius * i) / 6, 3)));
+    await drawn('3', 3);
+    // A system that writes the token as an expression: the custom property's computed value is the text, not 6.
+    expect(await drawn('calc(2 * 3)', 6)).toEqual(plain);
+  });
+
   test('SCA-7: auto takes comp.scroll-area.scroll-edge, which follows sys.behavior.scroll-edge; a value names its form whatever the tokens say; a change draws the other form at once, keeping the scroll position and focus', async ({ page }) => {
     const area = host(page, 'default');
     expect(await drawnForm(area)).toBe('shadow');

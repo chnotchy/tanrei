@@ -14,8 +14,6 @@ export const SCROLL_EDGES = ['auto', ...FORMS, 'none'] as const;
 const PREFIX = '--tanrei-comp-scroll-area';
 /** The private property the attribute and the component token meet in (as `--_separation` does for separation). */
 export const CHOICE = '--_scroll-edge';
-/** The blur's layer count, read by the script to render that many layers (SCA-6). */
-export const LAYERS = `${PREFIX}-blur-layers`;
 
 const T = (name: string) => `var(${PREFIX}-${name})`;
 
@@ -36,6 +34,7 @@ const beyond = (part: string) => EDGES.map((edge) => `.frame[data-${edge}] .edge
 //   .edge            one per watched edge, over the box and inside its scroll bars: the band (.band) of the shadow and
 //                    the line, and the blur's layers (.layer)
 //   .ring            the focus indicator, over every mark and never masked by the fade
+//   .probe           draws nothing: the blur's layer count, a number, which the script reads through its flex-grow
 export const styles = [
   directionProbeStyles,
   css`
@@ -231,6 +230,13 @@ export const styles = [
       pointer-events: none;
       --tanrei-corner-radius: var(--tanrei-sys-shape-corner-none);
       --tanrei-corner-pill: 0;
+    }
+    /* SCA-6: the blur's layer count, read by script to render that many layers, through a real property — the custom
+       property's own computed value is the text a system wrote, and a calc() stays text. A count that is no number
+       leaves flex-grow at 0, and one layer is drawn. */
+    .probe {
+      display: none;
+      flex-grow: ${unsafeCSS(T('blur-layers'))};
     }
     /* SCA-8: the marks change at once where motion is reduced. */
     ${reducedMotion(css`
