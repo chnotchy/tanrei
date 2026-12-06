@@ -158,14 +158,45 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
-    name: 'chat-composer, with its embedded-text-input, file-picker and button parts (CCM-4, CCM-41)',
+    name: 'chat-composer, with its embedded-text-input, file-picker and button parts (CCM-4, CCM-41, ETI-22)',
     tag: 'tanrei-chat-composer',
     props: { label: 'Message', sendLabel: 'Send', attachments: 'own', attachLabel: 'Attach', value: 'Hello' },
     html: '<tanrei-button slot="leading" variant="text">Ask a question about the photos</tanrei-button>',
     // Drawn first too narrow for the inline layout: the first frame is already stacked.
     width: 200,
     height: 400,
-    steps: boxSteps(640, 200, (long) => ({ props: { value: long ? WORDS : 'Hi' } })),
+    steps: [
+      ...boxSteps(640, 200, (long) => ({ props: { value: long ? WORDS : 'Hi' } })),
+      // Empty, the typing area is as tall as its placeholder's lines (ETI-22), which the embedded text input measures
+      // and writes in its own reports; the width turns the layout too (CCM-4).
+      { props: { value: '', placeholder: LONG } },
+      { width: 200 },
+      { width: 640 },
+      { width: 420 },
+      { width: 200 },
+      { dir: 'rtl' },
+      { width: 640 },
+      { dir: 'ltr' },
+      { zoom: 1.5 },
+      { width: 200 },
+      { zoom: 1 },
+      { width: 640 },
+      // A letter spacing of the typing area's tokens, on this instance or on the root, changes the placeholder's lines
+      // and no other size: the embedded text input writes its height in the report of its placeholder's copy, below the
+      // typing area the chat composer watches, inline (640) and stacked (420).
+      { sheet: 'tanrei-chat-composer { --tanrei-comp-embedded-text-input-input-typescale-letter-spacing: 4px }' },
+      { width: 420 },
+      { sheet: '' },
+      { root: { '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing': '4px' } },
+      { width: 640 },
+      { root: { '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing': '' } },
+      // The product's rule on the input part it exports.
+      { sheet: 'tanrei-chat-composer::part(input-input) { letter-spacing: 4px }' },
+      { width: 420 },
+      { sheet: '' },
+      { props: { value: WORDS } },
+      { width: 640 },
+    ],
   },
   {
     name: 'dialog, with button actions, through the shared resize watch (DLG-7, DLG-10, DLG-12)',
