@@ -204,7 +204,13 @@
           "pulse-floor-opacity": {
             "$type": "number",
             "$value": "{tanrei.comp.loading-indicator.motion.pulse-floor-opacity}",
-            "$description": "The opacity the indeterminate reduced-motion pulse eases down to at the low point of each cycle (PRG-7): the loading indicator's, so that an indicator under way is never drawn as a bare track."
+            "$description": "The opacity the indeterminate reduced-motion pulse eases down to at the low point of each cycle (PRG-7): the loading indicator's, so that an indicator under way is never drawn as a bare track.",
+            "$extensions": {
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
           },
           "show-delay": {
             "$type": "duration",

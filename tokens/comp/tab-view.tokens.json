@@ -58,6 +58,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A proportion of the Tab view's own width; no dial scales it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           },
@@ -68,6 +72,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "An end point of a fade, not a quantity a dial can scale."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           },

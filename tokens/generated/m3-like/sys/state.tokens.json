@@ -21,6 +21,10 @@
           "$extensions": {
             "dev.tanrei.derive": {
               "fixed": "An opacity is a proportion; no dial scales it."
+            },
+            "dev.tanrei.range": {
+              "minimum": 0,
+              "maximum": 1
             }
           }
         },
@@ -29,6 +33,10 @@
           "$extensions": {
             "dev.tanrei.derive": {
               "fixed": "Material 3's value for this token (material-web v0_192)."
+            },
+            "dev.tanrei.range": {
+              "minimum": 0,
+              "maximum": 1
             }
           }
         },
@@ -37,6 +45,10 @@
           "$extensions": {
             "dev.tanrei.derive": {
               "fixed": "Material 3's value for this token (material-web v0_192)."
+            },
+            "dev.tanrei.range": {
+              "minimum": 0,
+              "maximum": 1
             }
           }
         },
@@ -45,6 +57,10 @@
           "$extensions": {
             "dev.tanrei.derive": {
               "fixed": "An opacity is a proportion; no dial scales it."
+            },
+            "dev.tanrei.range": {
+              "minimum": 0,
+              "maximum": 1
             }
           }
         },
@@ -58,6 +74,10 @@
             },
             "dev.tanrei.derive": {
               "fixed": "An opacity is a proportion; no dial scales it."
+            },
+            "dev.tanrei.range": {
+              "minimum": 0,
+              "maximum": 1
             }
           }
         },
@@ -66,6 +86,10 @@
           "$extensions": {
             "dev.tanrei.derive": {
               "fixed": "An opacity is a proportion; no dial scales it."
+            },
+            "dev.tanrei.range": {
+              "minimum": 0,
+              "maximum": 1
             }
           }
         },
@@ -74,6 +98,10 @@
           "$extensions": {
             "dev.tanrei.derive": {
               "fixed": "An opacity is a proportion; no dial scales it."
+            },
+            "dev.tanrei.range": {
+              "minimum": 0,
+              "maximum": 1
             }
           }
         }
