@@ -21,6 +21,7 @@
 // It holds no token and writes no duration: the component's stylesheet says how `[data-resizing]` moves
 // (`transition: block-size <its duration> <its curve>`), and a stylesheet that says none — reduced motion — is a change
 // made at once. It asks for no frame and no layout at rest: it runs when it is called, and reads the layout only then.
+// While the box moves, it reads in each frame's read phase whether a change made at once has arrived (`follow()`).
 //
 // A change made at once (`fit(false)`: a first drawing, a new width, a face that arrived) is read with every other
 // host's of the turn (src/primitives/read-phase.ts), in two steps: the line and the width first; then, every text area
@@ -30,7 +31,7 @@
 // measured there and then: it is one element's, at a keystroke.
 
 import { motionReduced } from './motion.js';
-import { readTogether } from './read-phase.js';
+import { readInPhase, readTogether } from './read-phase.js';
 
 /** What the routine reads and writes; each is asked for when it runs, so an element drawn again is found again. */
 export interface AutoHeightOptions {
@@ -274,6 +275,23 @@ export class AutoHeight {
     // A stylesheet that gives the motion no time (a layer's duration of zero) starts none, and none will end.
     const style = getComputedStyle(box);
     if (!style.transitionDuration.split(',').some((time) => Number.parseFloat(time) > 0)) this.settle(box);
+    else this.follow(box, input);
+  }
+
+  /**
+   * ETI-9: while the box moves, each frame's read phase (src/primitives/read-phase.ts) — after the frame's layout, and
+   * before any other resize observer's report — reads whether the width, the line or the placeholder's lines changed
+   * (as `relaid()` reads them), and if they did, ends the motion there, in the frame of the change. Ended in the text
+   * area's own report, the box changed size after the frame had reported every box above it — a holder that a
+   * product's own observer watches — which was left undelivered, and the browser raised "ResizeObserver loop completed
+   * with undelivered notifications". The report then finds the box at rest, and only reads the lines.
+   */
+  private follow(box: HTMLElement, input: HTMLTextAreaElement) {
+    readInPhase(this, () => {
+      if (!box.hasAttribute('data-resizing') || !box.isConnected) return;
+      this.follow(box, input);
+      if (!this.relaid(input, true)) return () => this.settle(box);
+    });
   }
 
   /** The box is as tall as what it holds again: a motion has ended, or the next change is made at once. */
@@ -308,15 +326,18 @@ export class AutoHeight {
    * undelivered whenever nothing above it changed size (a box of fixed size), and every box above it that a product's
    * own observer watches, and the browser raised "ResizeObserver loop completed with undelivered notifications".
    * Elsewhere the height is still fitted here, in the frame of the change, as it must be for that frame to show it.
+   *
+   * A motion under way was ended in the frame's read phase, before this report (`follow()`). With `peek`, it only
+   * answers whether the width, the line and the placeholder's lines are still those of the last fit.
    */
-  relaid() {
-    const input = this.options.input();
-    if (!input?.isConnected) return;
+  relaid(input = this.options.input(), peek?: boolean): boolean | void {
+    if (!input?.isConnected) return true;
     const style = getComputedStyle(input);
     const width = input.clientWidth;
     const line = Number.parseFloat(style.lineHeight) || 0;
     const copy = this.copyHeight(input);
-    if (this.laid && this.laid.width === width && this.laid.line === line && this.laid.copy === copy) return;
+    if (this.laid && this.laid.width === width && this.laid.line === line && this.laid.copy === copy) return true;
+    if (peek) return false;
     // While the placeholder shows (its copy has a height), the layout has made the height follow too.
     if (!sizedByContent(style) && !copy) {
       // The height is written in this report, while the text area is held (`hold`).
@@ -326,7 +347,8 @@ export class AutoHeight {
     }
     const box = this.options.box();
     if (!box || !line || !width) return;
-    // ETI-9: a motion under way ends where the lines now are, at once.
+    // ETI-9: a motion under way ends where the lines now are, at once — already in this frame's read phase (`follow()`),
+    // so this finds the box at rest, unless that phase has not looked at it yet.
     this.settle(box);
     const { min, max } = this.bounds();
     const rows = Math.max(min, Math.min(wholeLines((Number.parseFloat(style.height) || 0) / line), max));
