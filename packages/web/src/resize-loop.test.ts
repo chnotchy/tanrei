@@ -15,7 +15,8 @@
 // is laid out in a turn of its own, not in the report, so a subject also makes changes that nothing but the report
 // hears: the page's rule on a part or on what the element holds (`sheet`), of a size that changes no box above what it
 // changes (a label's letter spacing, not its height, where the surface around it is watched too). A subject that
-// writes nothing under reduced motion is also run with its motion played (`motion`).
+// writes nothing under reduced motion is also run with its motion played (`motion`), and a change that ends a motion is
+// also made while one runs (`during`).
 // Each change is made in a frame callback of its own, before that frame's layout. The probe counts the loop errors —
 // none is allowed — and the frames in which anything the element draws (its host, what it holds, and what their shadow
 // roots hold) changed size or place, each read in a task after the frame that drew it, at the window size that frame was
@@ -52,6 +53,12 @@ interface Step {
   dir?: 'ltr' | 'rtl';
   zoom?: number;
   window?: { width: number; height: number };
+  /**
+   * A change made while the motion this step starts still runs (a subject whose motion is played): in the frame
+   * callback two frames after the step's, and the frames are counted from it. What it changes — the motion it cuts
+   * short included — is drawn whole in its own frame.
+   */
+  during?: Omit<Step, 'during' | 'window'>;
 }
 
 interface Subject {
@@ -622,6 +629,52 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
+    // Its motion played, in a box the page watches: a value that changes its lines moves its height (ETI-8), and a
+    // width that changes while the height moves ends that motion where the lines now are, at once (ETI-9) — in the
+    // frame of the change, and with no size written in a resize observer's report, which would change the page's box
+    // after the frame had reported it.
+    name: 'embedded-text-input, its motion played, whose width changes while its height moves, in a box the page watches (ETI-8, ETI-9, ETI-22)',
+    tag: 'tanrei-embedded-text-input',
+    props: { label: 'Notes', multiline: true, value: 'a', placeholder: WORDS },
+    motion: true,
+    watchedAround: true,
+    width: 400,
+    height: 400,
+    steps: [
+      { props: { value: WORDS }, during: { width: 260 } },
+      { props: { value: 'a' }, during: { width: 400 } },
+      { props: { value: WORDS }, during: { width: 120 } },
+      { props: { value: 'a' }, during: { width: 260 } },
+      { props: { minRows: 2, maxRows: 4 } },
+      { props: { value: WORDS }, during: { width: 400 } },
+      { props: { value: 'a' }, during: { width: 120 } },
+      // Empty, it is as tall as its placeholder's lines (ETI-22); a value moves it from them.
+      { props: { value: '' } },
+      { props: { value: 'a' }, during: { width: 260 } },
+      { props: { value: '' } },
+      { props: { value: 'a' }, during: { width: 400 } },
+    ],
+  },
+  {
+    // The same in the chat composer, whose typing area it is: the typing area grows or shrinks by lines, and the
+    // capsule's width changes while it does — within its inline layout (CCM-4).
+    name: 'chat-composer, its motion played, whose width changes while its typing area moves, in a box the page watches (CCM-41, ETI-8, ETI-9)',
+    tag: 'tanrei-chat-composer',
+    props: { label: 'Message', sendLabel: 'Send', attachments: 'own', attachLabel: 'Attach', value: 'Hi' },
+    motion: true,
+    watchedAround: true,
+    width: 900,
+    height: 400,
+    steps: [
+      { props: { value: WORDS }, during: { width: 640 } },
+      { props: { value: 'Hi' }, during: { width: 900 } },
+      { props: { value: WORDS }, during: { width: 760 } },
+      { props: { value: 'Hi' }, during: { width: 640 } },
+      { props: { value: WORDS }, during: { width: 900 } },
+      { props: { value: 'Hi' }, during: { width: 760 } },
+    ],
+  },
+  {
     name: 'size-transition (SZT-2, SZT-6)',
     tag: 'tanrei-size-transition',
     props: {},
@@ -765,21 +818,29 @@ function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
 async function apply({ step, reset }: { step: Step | null; reset: boolean }): Promise<{ frames: number; errors: number }> {
   const probe = (window as unknown as { probe: Probe }).probe;
   const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  const make = (change: Step) => {
+    if (change.width !== undefined) probe.holder.style.inlineSize = `${change.width}px`;
+    if (change.props) Object.assign(probe.element, change.props);
+    if (change.text !== undefined) {
+      const text = probe.element.querySelector('[data-probe-text]') ?? probe.holder.querySelector('[data-probe-text]');
+      if (text) text.textContent = change.text;
+    }
+    for (const [selector, style] of Object.entries(change.styles ?? {})) probe.element.querySelector(selector)?.setAttribute('style', style);
+    // The harness's own root write, in the same task as the rest of the step, so they all land in one frame.
+    if (change.sheet !== undefined) probe.sheet.textContent = change.sheet;
+    if (change.root) (window as unknown as { writeRootTokens: (vars: Record<string, string>) => void }).writeRootTokens(change.root);
+    if (change.dir) probe.holder.dir = change.dir;
+    if (change.zoom !== undefined) probe.holder.style.zoom = String(change.zoom);
+  };
   await frame();
   if (reset) probe.changed = 0;
-  if (step) {
-    if (step.width !== undefined) probe.holder.style.inlineSize = `${step.width}px`;
-    if (step.props) Object.assign(probe.element, step.props);
-    if (step.text !== undefined) {
-      const text = probe.element.querySelector('[data-probe-text]') ?? probe.holder.querySelector('[data-probe-text]');
-      if (text) text.textContent = step.text;
-    }
-    for (const [selector, style] of Object.entries(step.styles ?? {})) probe.element.querySelector(selector)?.setAttribute('style', style);
-    // The harness's own root write, in the same task as the rest of the step, so they all land in one frame.
-    if (step.sheet !== undefined) probe.sheet.textContent = step.sheet;
-    if (step.root) (window as unknown as { writeRootTokens: (vars: Record<string, string>) => void }).writeRootTokens(step.root);
-    if (step.dir) probe.holder.dir = step.dir;
-    if (step.zoom !== undefined) probe.holder.style.zoom = String(step.zoom);
+  if (step) make(step);
+  if (step?.during) {
+    // The motion the step started is under way: it has drawn a frame, and has more to draw.
+    await frame();
+    await frame();
+    probe.changed = 0;
+    make(step.during);
   }
   for (let i = 0; i < 8; i++) await frame();
   return { frames: probe.changed, errors: probe.errors.length };
