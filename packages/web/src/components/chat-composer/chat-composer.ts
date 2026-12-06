@@ -26,6 +26,7 @@ import {
 } from '../../primitives/index.js';
 import { ComposedElement, composedHost, exported } from '../../primitives/composed.js';
 import { delegatedAria, delegatesAria } from '../../primitives/delegated-aria.js';
+import { FacesWatch } from '../../primitives/faces.js';
 import { acceptConverter, fileKind } from '../../primitives/file-format.js';
 import { FILE_ITEM_TAKE_FOCUS, FILE_ITEM_UPDATE, type FileItemGiven, giveFileItem } from '../../primitives/file-item-holder.js';
 import { FormDisabledController } from '../../primitives/form-disabled.js';
@@ -567,6 +568,13 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
   private extent = '';
   /** The measures have been asked for and not read yet: a second request of the turn is the same one. */
   private measureAsked = false;
+  /**
+   * CCM-1: the placeholder is measured on a canvas (`placeholderWidths()`), which no resize report follows: a face of the
+   * typing area that arrives after it was measured in the fallback would leave the line as wide as the fallback drew it.
+   * Measured again when a face's load ends, in that event's task — outside any resize report — and once the faces are
+   * ready where it measured while one was loading; one subscription to the page's fonts for every connected watcher.
+   */
+  private readonly faces = new FacesWatch(() => this.measure());
   /** What the shared resize watch observes of this element: its capsule, its typing area, the parts beside it and the probes. */
   private watched: Element[] = [];
   /**
@@ -1695,6 +1703,8 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
     // The same width in both: a capsule narrower than it is drawn stacked by the stylesheet, and put in that order here.
     const under = least > 0 ? `${Math.max(least, needs) - 0.01}px` : '';
     const extent = under && typeface ? this.extentOf(capsule, needs, parseFloat(under), placeholderWidths(this.placeholder, typeface)) : '';
+    // After the layout the reads forced: a face the placeholder first asked for in it is loading now.
+    if (extent && this.placeholder) this.faces.measured();
     return () => {
       if (extent !== this.extent) {
         this.extent = extent;
@@ -1883,12 +1893,14 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
     // CCM-36: a control of its form from the moment it stands in it, before it first draws.
     this.syncForm();
     if (this.hasUpdated) this.watch();
+    this.faces.connect();
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.children$?.disconnect();
     this.unwatch();
+    this.faces.disconnect();
     clearTimeout(this.turn);
     this.turn = undefined;
     this.held = null;
