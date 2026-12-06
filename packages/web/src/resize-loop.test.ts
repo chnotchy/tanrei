@@ -86,6 +86,8 @@ interface Subject {
 
 const LONG = 'Your photos were moved to the shared album, and everyone in the family can now see and comment on them.';
 const SHORT = 'Moved.';
+/** One line of a snackbar at its greatest width, two in a larger text. */
+const MEDIUM = 'Your photos were moved to the shared album.';
 /** The label size of a medium Button (the default size): written on one action, it changes that action's size alone. */
 const LABEL = '--tanrei-comp-button-label-typescale-medium-font-size';
 /** The label size of a Button of every size: given to Buttons whose size their host chooses. */
@@ -131,7 +133,17 @@ const SUBJECTS: Subject[] = [
     props: { message: LONG, title: 'Album updated', action: 'Undo', closable: true, closeLabel: 'Close', expandLabel: 'Show more' },
     width: 600,
     height: 400,
-    steps: boxSteps(600, 220, (long) => ({ props: { message: long ? LONG : SHORT } })),
+    steps: [
+      ...boxSteps(600, 220, (long) => ({ props: { message: long ? LONG : SHORT } })),
+      // The page's rule on the message's part changes the text alone, with nothing to hear it but the report of the
+      // text, which turns the action onto its own row and makes the message expandable.
+      { props: { message: MEDIUM } },
+      { sheet: 'tanrei-snackbar::part(supporting-text) { font-size: 28px; line-height: 36px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-snackbar::part(supporting-text) { letter-spacing: 6px }' },
+      { sheet: 'tanrei-snackbar::part(supporting-text) { font-size: 40px; line-height: 48px }' },
+      { sheet: '' },
+    ],
   },
   {
     name: 'snackbar, shown by a snackbar-host, with its button controls (SNK-13, SNK-16, SNK-23, SNK-25)',
@@ -155,6 +167,12 @@ const SUBJECTS: Subject[] = [
       { zoom: 1.5 },
       { window: { width: 360, height: 640 } },
       { zoom: 1 },
+      // The page's rule on the message's part, heard by the report of the text alone (as above).
+      { window: { width: 1280, height: 720 } },
+      { sheet: 'tanrei-snackbar::part(supporting-text) { font-size: 32px; line-height: 40px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-snackbar::part(supporting-text) { letter-spacing: 12px }' },
+      { sheet: '' },
     ],
   },
   {

@@ -1,5 +1,5 @@
 // One resize observer for every host that lays out when one of its parts changes size (a dialog, a side sheet, a
-// date-time picker): a frame reports every element that changed size in one callback, and the hosts they belong to lay
+// date-time picker, a snackbar): a frame reports every element that changed size in one callback, and the hosts they belong to lay
 // out together. An observer of each host's own reported in callbacks of their own, each laying its host out after the
 // one before had written.
 
