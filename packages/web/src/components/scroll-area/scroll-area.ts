@@ -200,10 +200,10 @@ export class TanreiScrollArea extends TanreiElement {
     if (DEBUG && changed.has('scrollEdge') && !(SCROLL_EDGES as readonly string[]).includes(this.scrollEdge)) {
       report(this, 'SCA-15', `scroll-edge "${this.scrollEdge}" is not a value of the scroll area; it is drawn as "auto"`);
     }
-    if (changed.has('edges')) {
+    if (DEBUG && changed.has('edges')) {
       const given = Array.isArray(this.edges) ? this.edges : parseValues(String(this.edges ?? ''));
       for (const name of given) {
-        if (DEBUG && !(EDGES as readonly string[]).includes(name)) report(this, 'SCA-15', `edges names "${name}", which is not an edge of the scroll area (top, bottom, start, end); it is ignored`);
+        if (!(EDGES as readonly string[]).includes(name)) report(this, 'SCA-15', `edges names "${name}", which is not an edge of the scroll area (top, bottom, start, end); it is ignored`);
       }
     }
     // SCA-6: the blur is drawn in as many layers as the token says, read when the area renders — with every other
