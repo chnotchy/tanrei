@@ -198,7 +198,7 @@ export const styles = css`
     min-inline-size: max(min(${t('container-min-width')}, 100%), min(100%, (${t('breakpoint-medium')} - 100%) * 100000));
   }
 
-  /* SNK-16, SNK-23: the room the layout is decided for, which the script watches (snackbar.ts, TanreiSnackbar.sizes): as
+  /* SNK-16, SNK-23: the room the layout is decided for, which the script watches (snackbar.ts, its resize watch): as
      wide as the bar is with text longer than it may be — between the bar's own least and greatest width — whatever the
      layout decides, and no height. In place, a row of its own below the bar, of no height, across the width the host
      is given; shown by a host, out of the flow, across the window as the host may be at most (its side insets and the
