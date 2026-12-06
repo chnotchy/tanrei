@@ -267,6 +267,14 @@ export function visibleViewport(): ViewportBox {
   return { x, y, width: right - x, height: bottom - y };
 }
 
+/**
+ * How far `right`, an x in the window's coordinates, stands from the right edge of the box a fixed surface is placed in
+ * (the layout viewport, scroll bars left out): the `right` that places a surface's right edge at `right`, in the
+ * window's pixels. A surface placed by its right edge (right to left, its start edge) keeps that edge where it is when
+ * its width changes.
+ */
+export const fromViewportRight = (right: number): number => document.documentElement.clientWidth - right;
+
 /** The visible part of the window as one comparable string: what a placement that depends on it compares. */
 export const viewportKey = (box: ViewportBox = visibleViewport()) => `${box.x},${box.y},${box.width},${box.height}`;
 

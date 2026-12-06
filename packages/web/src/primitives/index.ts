@@ -288,6 +288,7 @@ export {
   anchorOutOfSight,
   choiceAttribute,
   crossOffsetAttribute,
+  fromViewportRight,
   numericAttribute,
   placeAnchored,
   placeAtPoint,
