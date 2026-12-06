@@ -128,6 +128,12 @@ async function placeCustomSheet(theme: Kept | null, key: string): Promise<void> 
   try {
     if (document.getElementById(LOOK_SHEET_ID)?.getAttribute('data-key') === key) return;
     const css = await sheetOf(theme);
+    // Put in after the frame that answers the press that asked for it (the header's choice of the theme), as the worker
+    // is started: whatever the sheet holds, the root's tokens change with it, and every element of the page is styled
+    // again — in WebKit, on a long page, for about half a second, measured the same for a sheet of one custom property
+    // and for one held in the document and switched on by its `disabled` or by an attribute on the root. Put in before
+    // that frame, a sheet storage keeps held the press's answer back by as long.
+    await afterFrame();
     // Still asked for: the look, or the theme, may have changed meanwhile.
     if (root.getAttribute(LOOK_ATTR) !== CUSTOM_LOOK || kept()?.hash !== theme.hash) return;
     // In the place of the look's sheet before it (a gallery example's link, where one was chosen before).
