@@ -667,6 +667,8 @@ export class TanreiDateTimePicker extends TanreiElement {
   private readonly actionWatch = new ActionWatch(this.resizes);
   /** The surface and the body this picker watches now. */
   private watched: Element[] = [];
+  /** DTM-36: whether the last arrangement had the whole surface scroll (`whole`), as drawn. */
+  private whole = false;
   /** The arrangement that runs now: one asked again before it ended stops it, and runs in its place. */
   private arrangement: object | null = null;
   /** The arrangement has been asked for and not read yet: a second request of the turn is the same one. */
@@ -2421,14 +2423,17 @@ export class TanreiDateTimePicker extends TanreiElement {
       this.step(
         run,
         () => {
-          // TODO: `--_line` is not a registered property, so its computed value is the expression it is written as
-          // (`max(…)`), never a length: read as 0, the body is never found cramped and `whole` is never drawn. Read the
-          // line through a real property (a probe's block-size), and then hold what is watched when `whole` turns, as
-          // the dialog's `fitScroll` does: turned in a report of the body alone, it would leave that report undelivered.
-          const line = Number.parseFloat(getComputedStyle(body).getPropertyValue('--_line')) || 0;
+          // DTM-36: a line read through a real property of the `.line` probe, so it is a length (a custom property's
+          // computed value is the expression it is written as, `max(…)`, which reads as no number).
+          const probe = body.querySelector<HTMLElement>(':scope > .line');
+          const line = probe ? Number.parseFloat(getComputedStyle(probe).blockSize) || 0 : 0;
           return body.scrollHeight > body.clientHeight + 0.5 && body.clientHeight < line;
         },
         (whole) => {
+          // Scrolled whole or no longer, the body changes size: in a report of the body alone, what is watched is let go
+          // of until the next frame, as when the actions turn, so that this frame draws it laid out.
+          if (whole !== this.whole) this.actionWatch.hold(this.resizes.elements());
+          this.whole = whole;
           surface.classList.toggle('whole', whole);
           this.arrangement = null;
         },
@@ -2468,6 +2473,7 @@ export class TanreiDateTimePicker extends TanreiElement {
     this.resizes.stop();
     this.actionWatch.clear();
     this.watched = [];
+    this.whole = false;
   }
 
   /** DTM-1, DTM-2, DTM-3: the overlay is presented and focus moves in — when it opens, not when its motion ends. */
@@ -3360,7 +3366,7 @@ export class TanreiDateTimePicker extends TanreiElement {
     const error = this.session && this.rangeError;
     const content = this.session
       ? html`${this.renderHeader()}
-          <div class="body" @wheel=${containedWheel}>${this.hasDate ? this.renderCalendar() : nothing}${this.hasTime ? this.renderTime() : nothing}</div>
+          <div class="body" @wheel=${containedWheel}>${this.hasDate ? this.renderCalendar() : nothing}${this.hasTime ? this.renderTime() : nothing}<span class="line" aria-hidden="true"></span></div>
           ${error ? html`<div part="error" class="error" id="range-error">${this.say.rangeErrorText || HOLDS_A_LINE}</div>` : nothing} ${this.renderActions()}`
       : nothing;
     const extras = html`<span class="hold" aria-hidden="true"></span><div class="announce" aria-live="polite"></div>`;

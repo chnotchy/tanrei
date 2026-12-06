@@ -2542,6 +2542,41 @@ test.describe('ranges, actions, motion, overflow and semantics', () => {
     await expect.poll(async () => (await bounds(surface(page, 'v'))).width).toBeLessThanOrEqual(320 - 2 * margin + 0.5);
   });
 
+  test('DTM-36: in a window so short that the header and the actions leave the body less than a line, all the parts scroll together — the header scrolls away and the actions come into view — and in a taller one the header and the actions stay again while the body scrolls between them', async ({ page }) => {
+    await mount(page, [opened('v', { mode: 'date-time', value: '2026-09-17T19:30', layout: 'vertical' })], { window: { width: 480, height: 560 } });
+    const margin = await resolveToken(page, T('modal-container-margin'));
+    const read = () =>
+      host(page, 'v').evaluate((el) => {
+        const root = el.shadowRoot!;
+        const surface = root.querySelector<HTMLElement>('.surface')!;
+        const body = root.querySelector<HTMLElement>('.body')!;
+        return {
+          surfaceScrolls: surface.scrollHeight > surface.clientHeight + 0.5,
+          bodyScrolls: body.scrollHeight > body.clientHeight + 0.5,
+          height: surface.getBoundingClientRect().height,
+        };
+      });
+    // The body scrolls between the header and the actions, which stay.
+    expect(await read(), 'a window 560 tall: the body scrolls, the surface does not').toEqual(expect.objectContaining({ surfaceScrolls: false, bodyScrolls: true }));
+
+    await page.setViewportSize({ width: 480, height: 240 });
+    await expect.poll(read, 'a window 240 tall: the surface scrolls as one, the body within it does not').toEqual(expect.objectContaining({ surfaceScrolls: true, bodyScrolls: false }));
+    expect((await read()).height, 'never taller than the window less the margins').toBeLessThanOrEqual(240 - 2 * margin + 0.5);
+    // Scrolled to its end, the header has gone up out of view and the actions stand whole inside the surface.
+    await surface(page, 'v').evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    const [s, h, a] = [await bounds(surface(page, 'v')), await bounds(host(page, 'v').locator('.header')), await bounds(host(page, 'v').locator('.actions'))];
+    expect(h.y + h.height, 'the header scrolled away with the rest').toBeLessThanOrEqual(s.y + 0.5);
+    expect(a.y, 'the actions inside the surface').toBeGreaterThanOrEqual(s.y - 0.5);
+    expect(a.y + a.height, 'the actions inside the surface').toBeLessThanOrEqual(s.y + s.height + 0.5);
+
+    await page.setViewportSize({ width: 480, height: 560 });
+    await expect.poll(read, 'a window 560 tall again: the body scrolls, the surface does not').toEqual(expect.objectContaining({ surfaceScrolls: false, bodyScrolls: true }));
+    const [s2, h2] = [await bounds(surface(page, 'v')), await bounds(host(page, 'v').locator('.header'))];
+    expect(h2.y, 'the header stands at the top again').toBeGreaterThanOrEqual(s2.y - 0.5);
+  });
+
   test('DTM-1, DTM-36: a picker drawn in place (the inline test attribute) takes the room of the box it stands in, not that box less the modal margins: in a box just as wide as its parts, nothing of the dial’s time display is cut', async ({ page }) => {
     await mount(page, [f('m', { open: true, inline: true, mode: 'time', value: '19:30', hourCycle: 'h12', entryMode: 'dial' }), inline('d', { mode: 'time', value: '19:30', hourCycle: 'h12', entryMode: 'dial' })]);
     for (const id of ['m', 'd']) {
