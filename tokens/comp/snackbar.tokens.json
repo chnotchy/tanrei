@@ -227,6 +227,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A count of lines, not a size; no dial scales it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "multipleOf": 1
               }
             }
           },
@@ -252,6 +256,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A count of lines, not a size; no dial scales it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "multipleOf": 1
               }
             }
           },
@@ -269,6 +277,10 @@
               "$extensions": {
                 "dev.tanrei.derive": {
                   "fixed": "An opacity is a proportion; no dial scales it. sys.state holds the state-layer and disabled opacities, which are other decisions."
+                },
+                "dev.tanrei.range": {
+                  "minimum": 0,
+                  "maximum": 1
                 }
               }
             }
@@ -302,6 +314,10 @@
               },
               "dev.tanrei.derive": {
                 "fixed": "An opacity is a proportion; no dial scales it. sys.state holds the state-layer and disabled opacities, which are other decisions."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           }
@@ -338,6 +354,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "An opacity is a proportion; no dial scales it. sys.state holds the state-layer and disabled opacities, which are other decisions."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           }
@@ -837,6 +857,10 @@
               "$extensions": {
                 "dev.tanrei.derive": {
                   "fixed": "An opacity is a proportion; no dial scales it. sys.state holds the state-layer and disabled opacities, which are other decisions."
+                },
+                "dev.tanrei.range": {
+                  "minimum": 0,
+                  "maximum": 1
                 }
               }
             }

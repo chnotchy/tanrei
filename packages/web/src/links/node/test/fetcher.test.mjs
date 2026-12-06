@@ -2,18 +2,59 @@
 // through the tests' seam (helpers/server.mjs). The check of an address is the production's own in every test here.
 import './helpers/network.mjs';
 import assert from 'node:assert/strict';
+import diagnostics from 'node:diagnostics_channel';
 import fs from 'node:fs';
 import test from 'node:test';
 import zlib from 'node:zlib';
 import { asked } from './helpers/network.mjs';
-import { fetcher, links, source } from './helpers/module.mjs';
+import { fetcher, head as pageHead, links, source } from './helpers/module.mjs';
 import { selfSigned } from './helpers/certificate.mjs';
 import { NAMES, PUBLIC, ask, optionsIn, page, scratch, serve } from './helpers/server.mjs';
 import path from 'node:path';
 
 const titled = (title = 'A title') => page(`<title>${title}</title>`);
 const redirect = (to, status = 302, more = {}) => ({ status, headers: { location: to, ...more } });
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Both ends of the fetcher's connection: `watch(request)` in a route, `await closed()` once the fetcher has answered.
+ *
+ * The fetcher closes its end before it answers, so that end is looked at first, at once: every request it has made
+ * since `connection(t)` (seen on Node's own diagnostics channel, which the fetcher does not know of) must have its
+ * socket destroyed when the answer is in the test's hands. A fetcher that leaves one open fails here, with the address
+ * — not by keeping the event loop alive until the runner cancels the file.
+ *
+ * The server hears of the close only a few turns of the event loop later, so its end is awaited as an event: a wait for
+ * a time, on a machine busy enough to take the processor from the test for longer than that time, ends before them.
+ * Once the client's end is destroyed, that event comes.
+ */
+function connection(t) {
+  const made = [];
+  const seen = ({ request }) => made.push(request);
+  diagnostics.subscribe('http.client.request.start', seen);
+  t.after(() => diagnostics.unsubscribe('http.client.request.start', seen));
+  let heard;
+  const serverClosed = new Promise((resolve) => (heard = resolve));
+  return {
+    watch: (request) => request.socket.once('close', heard),
+    async closed() {
+      assert.ok(made.length > 0, 'the fetcher made no request');
+      for (const request of made) {
+        const open = request.socket ? !request.socket.destroyed : !request.destroyed;
+        assert.equal(open, false, `the fetcher answered with its connection for ${request.host}${request.path} still open`);
+      }
+      await serverClosed;
+    },
+  };
+}
+
+/** What a promise has settled to by the end of the current turn of the event loop, or `PENDING`. */
+const PENDING = Symbol('pending');
+const settledNow = (promise) => Promise.race([promise, new Promise((resolve) => setImmediate(() => resolve(PENDING)))]);
+
+/** The fetcher's own arguments for a test that calls it directly. */
+const envFor = (t, server, limits = {}) => ({
+  options: { ...optionsIn(scratch(t)).options, limits: { ...fetcher.DEFAULT_LIMITS, ...limits }, userAgent: 'test', deny: [], redirects: [] },
+  internals: server.seam(),
+});
 
 test('LKD-3: an http address, credentials, another port and a numeric host are refused before anything is resolved or contacted', async (t) => {
   const server = await serve({ '/': titled() });
@@ -263,37 +304,59 @@ test('LKD-10: at most 4 requests at a time, and at most 1 to any one host', asyn
   assert.equal(fetcher.AT_ONCE_PER_HOST, 1);
 });
 
+// The two tests below hold the fetcher's clock (its timers; the server's are its own): the request's time passes when
+// the test says, so they show that it is abandoned at that time and not a moment before, on a machine of any speed.
+// The address's time in all is left at its default, which a test's run never comes near.
 test('LKD-11: an answer that never comes is abandoned when the request\'s time has passed', async (t) => {
   let closed = 0;
-  const server = await serve({ 'site.test/silent': (request) => request.socket.on('close', () => (closed += 1)) });
+  let reached;
+  const atServer = new Promise((resolve) => (reached = resolve));
+  const end = connection(t);
+  const server = await serve({
+    'site.test/silent': (request) => {
+      request.socket.on('close', () => (closed += 1));
+      end.watch(request);
+      reached();
+    },
+  });
   t.after(() => server.close());
-  const started = performance.now();
-  const { result } = await ask(t, server, 'https://site.test/silent', { limits: { request: 200, time: 2000 } });
-  const took = performance.now() - started;
-  assert.deepEqual(result, { ok: false, href: 'https://site.test/silent', reason: 'timeout' });
-  assert.ok(took >= 190 && took < 1500, `took ${took} ms`);
-  await wait(50);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const read = fetcher.readAddress('https://site.test/silent', { kind: 'page', limit: 1024 }, envFor(t, server, { request: 200 }));
+  await atServer;
+  t.mock.timers.tick(199);
+  assert.equal(await settledNow(read), PENDING, 'abandoned before the request\'s time had passed');
+  t.mock.timers.tick(1);
+  assert.deepEqual(await settledNow(read), { ok: false, reason: 'timeout' }, 'not abandoned when the request\'s time had passed');
+  await end.closed();
   assert.equal(closed, 1, 'the connection was abandoned');
 });
 
 test('LKD-11: an answer that arrives one byte at a time is abandoned too (it never ends a head)', async (t) => {
   let sent = 0;
+  let dripping;
+  const someSent = new Promise((resolve) => (dripping = resolve));
+  const end = connection(t);
   const server = await serve({
     'site.test/drip': (request, response) => {
+      end.watch(request);
       response.writeHead(200, { 'content-type': 'text/html' });
       const text = '<html><head><meta name="a" content="';
-      const timer = setInterval(() => response.write(sent < text.length ? text[sent++] : (sent++, 'x')), 40);
+      const timer = setInterval(() => {
+        response.write(sent < text.length ? text[sent++] : (sent++, 'x'));
+        if (sent === 3) dripping();
+      }, 40);
       request.socket.on('close', () => clearInterval(timer));
     },
   });
   t.after(() => server.close());
-  const started = performance.now();
-  const { result } = await ask(t, server, 'https://site.test/drip', { limits: { request: 300, time: 2000 } });
-  assert.equal(result.reason, 'timeout');
-  assert.ok(performance.now() - started < 1500);
-  const then = sent;
-  await wait(150);
-  assert.ok(sent - then <= 1, 'the server stopped being read');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const read = fetcher.readAddress('https://site.test/drip', { kind: 'page', limit: 1024, complete: pageHead.headIsComplete }, envFor(t, server, { request: 300 }));
+  await someSent;
+  t.mock.timers.tick(299);
+  assert.equal(await settledNow(read), PENDING, 'abandoned before the request\'s time had passed');
+  t.mock.timers.tick(1);
+  assert.deepEqual(await settledNow(read), { ok: false, reason: 'timeout' }, 'what keeps arriving kept the request past its time');
+  await end.closed(); // the server stopped being read: the connection was closed, and its writing with it
 });
 
 test('LKD-11: one address has its time in all — every redirect and the reading together', async (t) => {
@@ -330,7 +393,7 @@ test('LKD-12: only an answer that declares a page of markup is read; a page that
 
 test('LKD-12: an answer without end is stopped at the limit, the connection is closed, and what was read is kept', async (t) => {
   let written = 0;
-  let closed = false;
+  const end = connection(t);
   const server = await serve({
     'site.test/endless': (request, response) => {
       let over = false;
@@ -340,19 +403,19 @@ test('LKD-12: an answer without end is stopped at the limit, the connection is c
         while (!over && response.write(`<!-- ${'x'.repeat(4000)} -->`)) written += 4009;
       };
       response.on('drain', more);
-      request.socket.on('close', () => (closed = over = true));
+      request.socket.on('close', () => (over = true));
+      end.watch(request);
       more();
     },
   });
   t.after(() => server.close());
   const limit = 64 * 1024;
-  const env = { options: { ...optionsIn(scratch(t)).options, limits: { ...fetcher.DEFAULT_LIMITS, markup: limit }, userAgent: 'test', deny: [], redirects: [] }, internals: server.seam() };
+  const env = envFor(t, server, { markup: limit });
   const read = await fetcher.readAddress('https://site.test/endless', { kind: 'page', limit }, env);
   assert.equal(read.ok, true);
   assert.equal(read.bytes.length, limit, 'never more than the limit of one answer in memory');
   assert.equal(read.truncated, true);
-  await wait(100);
-  assert.equal(closed, true, 'the connection was closed');
+  await end.closed(); // the connection was closed
   assert.ok(written < limit + 2 * 1024 * 1024, `the server wrote ${written} bytes before it was cut off`);
   const { result } = await ask(t, server, 'https://site.test/endless', { limits: { markup: limit }, pictures: 'none' });
   assert.equal(result.ok && result.data.title, 'Endless');
@@ -365,7 +428,7 @@ for (const [name, pack] of [['gzip', zlib.gzipSync], ['deflate', zlib.deflateSyn
     const server = await serve({ 'site.test/bomb': { headers: { 'content-type': 'text/html', 'content-encoding': name }, body: bomb } });
     t.after(() => server.close());
     const limit = 128 * 1024;
-    const env = { options: { ...optionsIn(scratch(t)).options, limits: { ...fetcher.DEFAULT_LIMITS, markup: limit }, userAgent: 'test', deny: [], redirects: [] }, internals: server.seam() };
+    const env = envFor(t, server, { markup: limit });
     const heap = process.memoryUsage().arrayBuffers;
     const read = await fetcher.readAddress('https://site.test/bomb', { kind: 'page', limit }, env);
     assert.equal(read.ok, true);
@@ -394,21 +457,22 @@ test('LKD-12: a coding the helper did not ask for, and one that is not what it s
 });
 
 test('LKD-13: nothing after the head is read — the answer is given while the body is still on its way', async (t) => {
-  let closed = false;
+  let answer;
+  const end = connection(t);
   const server = await serve({
     'site.test/long-body': (request, response) => {
+      answer = response;
       response.writeHead(200, { 'content-type': 'text/html' });
       response.write('<!doctype html><html><head><title>Head only</title></head><body><h1>Start of a body that takes a minute');
-      request.socket.on('close', () => (closed = true));
+      end.watch(request);
     },
   });
   t.after(() => server.close());
-  const started = performance.now();
   const { result } = await ask(t, server, 'https://site.test/long-body', { pictures: 'none' });
   assert.equal(result.ok && result.data.title, 'Head only');
-  assert.ok(performance.now() - started < 1500);
-  await wait(50);
-  assert.equal(closed, true, 'the connection was closed at the head\'s end');
+  // The server never ends this answer, and a request that waited for its end would have run out of time (`timeout`).
+  assert.equal(answer.writableEnded, false, 'the body was no longer on its way');
+  await end.closed(); // the connection was closed at the head's end
 });
 
 test('LKD-13: no script is run, nothing the page refers to is loaded, and no instruction to go elsewhere is followed', async (t) => {

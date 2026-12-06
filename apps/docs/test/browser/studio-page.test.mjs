@@ -381,6 +381,43 @@ for (const engine of ENGINES) {
       }
     });
 
+    test('the address is the last step’s: the layer of a step before, packed only after the next step’s is written, is not written over it', LIMIT, async () => {
+      const { page, problems, close } = await open(browser);
+      try {
+        // The next layer packed for the address is held until it is let go: as a busy runner's page may take longer to
+        // pack it than the person takes to the next step. (The pack reads its compressed text back through a Response
+        // made of the stream, which has no URL; a fetched one has one.) `packReturned` is set as the held read returns,
+        // so a later task that sees it comes after whatever the Studio did with the layer.
+        await page.evaluate(() => {
+          const read = Response.prototype.arrayBuffer;
+          let release;
+          const held = new Promise((resolve) => (release = resolve));
+          Object.assign(window, { packHeld: false, packReturned: false, releasePack: release });
+          Response.prototype.arrayBuffer = async function () {
+            if (this.url !== '' || window.packHeld) return read.call(this);
+            window.packHeld = true;
+            const bytes = await read.call(this);
+            await held;
+            window.packReturned = true;
+            return bytes;
+          };
+        });
+        await chooseBase(page, 'cupertino');
+        await page.waitForFunction(() => window.packHeld);
+        // The next step, written while the step before is still being packed.
+        await chooseBase(page, 'm3-like');
+        assert.equal((await layer(page)).extends, 'm3-like');
+        await page.waitForFunction(() => location.hash.includes('layer='));
+        const written = await param(page);
+        await page.evaluate(() => window.releasePack());
+        await page.waitForFunction(() => window.packReturned);
+        assert.equal(await param(page), written, 'the address still holds the last step’s layer');
+        assert.deepEqual(problems, []);
+      } finally {
+        await close();
+      }
+    });
+
     test('the start point: an example of the theme gallery, undone; the root listed and not offered; a layer file loaded, and one refused with the reason in the panel', LIMIT, async () => {
       const { page, problems, close } = await open(browser);
       try {

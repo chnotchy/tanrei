@@ -9,9 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
-import { type Fixture, acmeSystemCss, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, setWords, tab, tabTo, warnings } from '../../../test/harness.js';
+import { type Fixture, acmeSystemCss, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, rootTokens, setWords, tab, tabTo, warnings } from '../../../test/harness.js';
 import { expectBaseline } from '../../../test/baseline.js';
 import { restyle } from '../../../test/restyle.js';
+import { askForFrame } from '../../../test/frame-asked.js';
 
 const spec = loadSpec('embedded-text-input');
 const fieldSpec = loadSpec('field');
@@ -1221,6 +1222,58 @@ test.describe('behavior', () => {
     await page.waitForFunction((h) => Math.abs(document.querySelector('[data-fixture="long"] tanrei-embedded-text-input')!.getBoundingClientRect().height - h) < 1, one);
     // The name is the label.
     await expect(host(page, 'placeholder').getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(1);
+  });
+
+  /**
+   * The lines the placeholder is drawn on, and the lines the input is tall: the placeholder's text measured as a value
+   * of a copy of the native element, in the text style the element computes and its width, with no height. The copy is
+   * put in and taken out: a frame is asked for after it (test/frame-asked.ts says why).
+   */
+  const placeholderLines = (page: P, id: string) =>
+    native(page, id).evaluate(async (el: HTMLTextAreaElement) => {
+      const style = getComputedStyle(el);
+      const one = Number.parseFloat(style.lineHeight);
+      const copy = el.cloneNode() as HTMLTextAreaElement;
+      copy.removeAttribute('placeholder');
+      copy.value = el.placeholder;
+      copy.style.cssText = `position: absolute; visibility: hidden; field-sizing: fixed; block-size: 0; inline-size: ${el.clientWidth}px; font: ${style.font}; line-height: ${style.lineHeight}; letter-spacing: ${style.letterSpacing}; word-spacing: ${style.wordSpacing}`;
+      el.after(copy);
+      const drawn = Math.ceil(copy.scrollHeight / one - 0.05);
+      copy.remove();
+      const tall = Math.round(el.getBoundingClientRect().height / one);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return { drawn, tall };
+    });
+
+  test('ETI-22, ETI-9: while a multi-line input shows its placeholder, a text style that changes the placeholder’s lines and no height — a letter spacing given to the instance, or to the product’s root — changes the height to the placeholder’s lines, never cutting it; and back', async ({ page }) => {
+    const LONG = 'Write what you want every member of the planning group to read before the meeting on Thursday';
+    await mount(page, [fx('long', { multiline: true, placeholder: LONG })]);
+    const at = await placeholderLines(page, 'long');
+    expect(at.drawn, 'the placeholder wraps').toBeGreaterThanOrEqual(3);
+    expect(at.tall).toBe(at.drawn);
+    const SPACING = T('input-typescale-letter-spacing');
+    for (const [where, give] of [
+      ['the instance', (value: string) => restyle(host(page, 'long'), { [SPACING]: value })],
+      ['the root', (value: string) => rootTokens(page, { [SPACING]: value })],
+    ] as const) {
+      await give('4px');
+      await expect.poll(async () => (await placeholderLines(page, 'long')).drawn, `${where}: the spacing gives the placeholder more lines`).toBeGreaterThan(at.drawn);
+      await expect.poll(async () => { const now = await placeholderLines(page, 'long'); return now.tall - now.drawn; }, `${where}: as tall as the placeholder's lines`).toBe(0);
+      await give('');
+      await expect.poll(() => placeholderLines(page, 'long'), `${where}: back`).toEqual(at);
+    }
+  });
+
+  test('ETI-22, ETI-9: while a multi-line input shows its placeholder, a letter spacing the product gives the input part changes the height to the placeholder’s lines, never cutting it', async ({ page }) => {
+    test.fail(true, 'The placeholder is measured on a copy of it that the input part’s rules do not reach, and nothing hears a text style that changes the placeholder’s lines and no size of the native element: the input keeps the height of the lines before, and the placeholder is cut. Fixing it needs the copy to follow the part’s text style and to be heard when it changes.');
+    const LONG = 'Write what you want every member of the planning group to read before the meeting on Thursday';
+    await mount(page, [fx('long', { multiline: true, placeholder: LONG })]);
+    const at = await placeholderLines(page, 'long');
+    expect(at.tall).toBe(at.drawn);
+    await page.addStyleTag({ content: `${TAG}::part(input) { letter-spacing: 4px }` });
+    await askForFrame(page);
+    await expect.poll(async () => (await placeholderLines(page, 'long')).drawn, 'the spacing gives the placeholder more lines').toBeGreaterThan(at.drawn);
+    await expect.poll(async () => { const now = await placeholderLines(page, 'long'); return now.tall - now.drawn; }, "as tall as the placeholder's lines").toBe(0);
   });
 
   test('ETI-23: with a person’s own forced colors the value is the platform’s text color, the placeholder and a disabled value its color for text that is not available, the selection its highlight, the caret the platform’s — and still nothing else is drawn', async ({ page }) => {

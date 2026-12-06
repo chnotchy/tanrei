@@ -228,6 +228,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A count of lines, not a size; no dial scales it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "multipleOf": 1
               }
             }
           },
@@ -253,6 +257,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A count of lines, not a size; no dial scales it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "multipleOf": 1
               }
             }
           },
@@ -270,6 +278,10 @@
               "$extensions": {
                 "dev.tanrei.derive": {
                   "fixed": "The message under a title is drawn whole in this preset."
+                },
+                "dev.tanrei.range": {
+                  "minimum": 0,
+                  "maximum": 1
                 }
               }
             }
@@ -303,6 +315,10 @@
               },
               "dev.tanrei.derive": {
                 "fixed": "The status glyph is drawn whole in this preset."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           }
@@ -339,6 +355,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "No status edge. This preset's status bars keep the ring of their elevation alone."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           }
@@ -856,6 +876,10 @@
               "$extensions": {
                 "dev.tanrei.derive": {
                   "fixed": "No tonal layer. This preset's action keeps the container its own tokens give it."
+                },
+                "dev.tanrei.range": {
+                  "minimum": 0,
+                  "maximum": 1
                 }
               }
             }

@@ -40,6 +40,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A count of drawing steps, chosen for the cost of drawing; no dial scales it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "multipleOf": 1
               }
             }
           }

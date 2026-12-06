@@ -257,6 +257,10 @@
               "dev.tanrei.vocabulary": {
                 "rationale": "One product bounds the times a person can choose (opening hours, not before now) and shows the times out of reach in place, faded, so that the clock keeps its shape; how faint they are is that product's call, as it is for every unavailable thing it shows.",
                 "since": "0.1.0"
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           }

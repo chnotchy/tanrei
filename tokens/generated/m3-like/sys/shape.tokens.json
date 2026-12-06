@@ -160,6 +160,10 @@
             },
             "dev.tanrei.derive": {
               "fixed": "A choice of how a curve eases; no dial scales it."
+            },
+            "dev.tanrei.range": {
+              "minimum": 0,
+              "maximum": 1
             }
           }
         }
