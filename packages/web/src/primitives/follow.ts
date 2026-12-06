@@ -20,7 +20,9 @@ import { cancelPhaseRead, readInPhase } from './read-phase.js';
 //                             host rendered again
 //
 // Any of them starts a run of frames that lasts for as long as `check` keeps finding a change, and for QUIET frames
-// after the last one. At rest no frame is asked for.
+// after the last one. At rest no frame is asked for. A size, a place and an attribute the component did not write are
+// also checked at once, in their observer's report: a report of a size or of an attribute can come after the frame's
+// callbacks have begun, and the frame asked for then is the next one (`onMutation`).
 //
 // The component keeps what it compares and how it places: `check()` reads what the placement depends on, places again
 // if that differs from what it placed for, and says whether it did. A component that can say whether it differs with
@@ -90,7 +92,7 @@ export interface FollowOptions {
  */
 export function anchorDrawn(element: Element, box: DOMRectReadOnly = element.getBoundingClientRect()): boolean {
   if (!element.isConnected) return false;
-  if (box.width === 0 && box.height === 0 && element.getClientRects().length === 0) return false;
+  if (!box.width && !box.height && !element.getClientRects().length) return false;
   return typeof element.checkVisibility !== 'function' || element.checkVisibility({ visibilityProperty: true });
 }
 
@@ -102,7 +104,7 @@ export function anchorDrawn(element: Element, box: DOMRectReadOnly = element.get
 export function anchorUndrawn(element: Element): boolean {
   if (!element.isConnected) return true;
   if (typeof element.checkVisibility === 'function') return !element.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true });
-  return element.getClientRects().length === 0;
+  return !element.getClientRects().length;
 }
 
 /** The size a ResizeObserver last reported, as one comparable string. */
@@ -186,7 +188,7 @@ export class FollowController implements ReactiveController {
     this.scheme = window.matchMedia?.('(prefers-color-scheme: dark)') ?? null;
     this.scheme?.addEventListener('change', this.request);
     if (typeof ResizeObserver !== 'undefined') this.resizes = new ResizeObserver(this.onResize);
-    if (typeof MutationObserver !== 'undefined') this.attributes = new MutationObserver(this.request);
+    if (typeof MutationObserver !== 'undefined') this.attributes = new MutationObserver(this.onMutation);
     this.watch();
     this.request();
   }
@@ -274,9 +276,8 @@ export class FollowController implements ReactiveController {
    */
   private readGone(): Gone {
     if (!this.options.undrawn) return false;
-    const found = this.options.anchor?.() ?? null;
-    if (found) this.lastAnchor = found;
-    const anchor = found ?? this.lastAnchor;
+    // The one found now, else the last one found: one taken out of the page is no longer found by its id.
+    const anchor = (this.lastAnchor = this.options.anchor?.() ?? this.lastAnchor);
     if (this.awaiting && anchor?.isConnected && !anchorDrawn(anchor)) return 'waiting';
     return !!anchor && anchorUndrawn(anchor);
   }
@@ -375,6 +376,28 @@ export class FollowController implements ReactiveController {
     this.places.clear();
   }
 
+  /**
+   * An attribute changed on what is watched or on an ancestor of it. The frames' checks are asked for (`request`), and
+   * one that is not the component's own — anywhere but on the host and in its shadow root — is also checked at once,
+   * here, before the frame it was written for is drawn. A product writes one in a frame callback as often as in a task
+   * (a framework's batched render, a direction switched before the next paint): the record comes after that frame's
+   * callbacks have begun, and a check asked for in a frame callback, or in the read phase one starts, is the next
+   * frame's. The anchor moved in the frame of the change, and the surface stayed where it was for that frame (a docked
+   * picker's holder turned right-to-left: its anchor at x 1156, its surface at x 8). Nor can the root element be given
+   * to an observer here to be told after this frame's layout, as the read phase is: a record written in another
+   * observer's report (a toolbar's, on what holds its items) comes in the middle of a frame's reports, where an element
+   * given to an observer no deeper than the last one reported is left for the next frame with the error
+   * "ResizeObserver loop completed with undelivered notifications" (src/primitives/first-observer.ts). Checked here, it
+   * styles and lays the page out for its read — once, after every write the change made, and what the frame then lays
+   * out is only what was written after it — with the sized elements let go of as in a report of a size (`holdSized`).
+   * The component's own records (its render) are left to the frames: its update already asked for them
+   * (`hostUpdated`).
+   */
+  private readonly onMutation = (records: MutationRecord[]) => {
+    this.request();
+    if (records.some(({ target }) => target !== this.host && !this.host.shadowRoot?.contains(target))) this.holdSized(() => this.now());
+  };
+
   /** A transition or an animation beginning on what is watched or on an ancestor of it: it may move it. */
   private readonly onMotion = (event: Event) => {
     const target = event.composedPath()[0];
@@ -447,20 +470,15 @@ export class FollowController implements ReactiveController {
       if (first) {
         first = false;
         // Clipped (by the viewport, by a scroll container): watched at the ratio it is seen at; out of sight, for coming in.
-        if (ratio !== threshold && !adjusted) this.arm(element, ratio === 0 ? Number.MIN_VALUE : ratio, true);
+        if (ratio !== threshold && !adjusted) this.arm(element, ratio || Number.MIN_VALUE, true);
         return;
       }
       if (!this.active) return;
       this.arm(element);
       this.now();
     };
-    let observer: IntersectionObserver;
-    try {
-      observer = new IntersectionObserver(report, { root: element.ownerDocument, rootMargin, threshold: Math.min(1, Math.max(0, threshold)) });
-    } catch {
-      // A document as the root is not everywhere: the top-level viewport then (right for a page that is not framed).
-      observer = new IntersectionObserver(report, { rootMargin, threshold: Math.min(1, Math.max(0, threshold)) });
-    }
+    // The element's document as the root (every engine of the package's floor takes one): its viewport, framed or not.
+    const observer = new IntersectionObserver(report, { root: element.ownerDocument, rootMargin, threshold: Math.min(1, Math.max(0, threshold)) });
     observer.observe(element);
     this.places.set(element, observer);
   }

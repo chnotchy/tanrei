@@ -139,3 +139,36 @@ for (const subject of SUBJECTS) {
     expect(await checksAtRest(page), 'checks while nothing moves, after the resize').toBe(0);
   });
 }
+
+// An attribute written on an ancestor of the anchor in a frame callback (a direction switched before the next paint)
+// is heard by the controller's mutation observer after that frame's callbacks have begun: a frame asked for there is
+// the next one, so the anchor moved in the frame of the change and the surface a frame later. It is checked in the
+// observer's report instead. What the frame drew is read where it is painted, after its layout and the page's own
+// resize observers, by an observer made in that callback (the newest, so told last).
+test('TIP-9, MNU-2, MNU-46, FBM-13, SRC-7, DTM-2: an anchor that an attribute written on an ancestor in a frame callback moves has the surface placed against it in that frame, not the next', async ({ page }) => {
+  await open(page, { name: 'a plain surface', attributes: '' });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { checks: number }).checks)).toBeGreaterThan(0);
+  expect(await checksAtRest(page), 'checks while nothing moves').toBe(0);
+  let last = await page.locator('#anchor').evaluate((el) => el.getBoundingClientRect().left);
+  for (const dir of ['rtl', 'ltr']) {
+    const drawn = await page.evaluate(
+      (to) =>
+        new Promise<{ anchor: number; surface: number }>((resolve) => {
+          requestAnimationFrame(() => {
+            document.body.dir = to;
+            const painted = new ResizeObserver(() => {
+              painted.disconnect();
+              const surface = document.querySelector('x-overlay')!.shadowRoot!.querySelector('.surface')!;
+              resolve({ anchor: document.getElementById('anchor')!.getBoundingClientRect().left, surface: surface.getBoundingClientRect().left });
+            });
+            painted.observe(document.documentElement);
+          });
+        }),
+      dir,
+    );
+    expect(drawn.anchor, `the anchor moved when the page turned ${dir}`).not.toBe(last);
+    last = drawn.anchor;
+    expect(drawn.surface, `the surface's left edge in the frame that turned the page ${dir}`).toBe(drawn.anchor);
+    expect(await checksAtRest(page), `checks while nothing moves, after the page turned ${dir}`).toBe(0);
+  }
+});
