@@ -9,8 +9,6 @@ export const LOOPS = ['repeat', 'bounce'] as const;
 
 const PREFIX = '--tanrei-comp-marquee-text';
 const T = (name: string) => `var(${PREFIX}-${name})`;
-/** The component token of the speed, in pixels per second, read by the script (MRQ-4). */
-export const SPEED = `${PREFIX}-speed`;
 /** The component token of the fade's depth, read by the script for the fade's keyframes (MRQ-6). */
 export const FADE = `${PREFIX}-fade-extent`;
 /** The component token of the copy's gap, read by the script for the distance of a pass (MRQ-4). */
@@ -26,7 +24,8 @@ export const GAP = `${PREFIX}-gap`;
 //                    copy, moved by the motion (MRQ-4, MRQ-5)
 //   .copy            the copy that follows the text a gap behind, while it repeats; hidden from assistive technology
 //   .control         the playback control, a small text Button (MRQ-10)
-//   .timing          probes whose transition timing the script reads the duration tokens through
+//   .timing          probes whose transition timing the script reads the duration tokens through, and (.pass) the
+//                    speed, a number, through flex-grow
 export const styles = [
   directionProbeStyles,
   css`
@@ -110,8 +109,12 @@ export const styles = [
     .timing.start-delay {
       transition-delay: ${unsafeCSS(T('motion-start-delay'))};
     }
+    /* MRQ-4: the speed, a number, read by script through a real property that draws nothing here (the probe is no
+       flex item: it is placed absolutely) — the custom property's own computed value is the text a system wrote, and a
+       calc() stays text. */
     .timing.pass {
       transition-timing-function: ${unsafeCSS(T('motion-easing'))};
+      flex-grow: ${unsafeCSS(T('speed'))};
     }
     .timing.return {
       transition-delay: ${unsafeCSS(T('motion-return-duration'))};
