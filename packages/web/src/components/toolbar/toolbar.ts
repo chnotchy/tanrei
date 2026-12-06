@@ -468,10 +468,13 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
 
   protected override firstUpdated() {
     void this.settle();
-    // An empty toolbar has nothing to settle: the content is checked once the element's children had a frame to arrive.
-    requestAnimationFrame(() => {
-      if (this.isConnected) this.checkContent();
-    });
+    // An empty toolbar has nothing to settle: a debug build checks the content once the element's children had a frame
+    // to arrive.
+    if (DEBUG) {
+      requestAnimationFrame(() => {
+        if (this.isConnected) this.checkContent();
+      });
+    }
   }
 
   protected override updated(changed: PropertyValues<this>) {
@@ -522,7 +525,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     }
     if (this.isConnected) {
       this.fit();
-      this.checkContent();
+      if (DEBUG) this.checkContent();
     }
   }
 
@@ -1251,33 +1254,39 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
 
   // ── Content ──
 
-  /** TBR-12: a toolbar with no item, or with an element that is none of its kinds, still lays it out, and says so; it says so of text of its own too, which is not drawn. */
+  /**
+   * TBR-12: a toolbar with no item, or with an element that is none of its kinds, still lays it out, and a debug build
+   * says so; it says so of text of its own too, which is not drawn. The check only reports, so the whole of it is
+   * guarded: a production bundle keeps none of its reads or its messages.
+   */
   private checkContent() {
-    const children = [...this.children];
-    const kinds = (child: Element) => !!this.roleOf(child) || child.localName === GROUP || child.localName === SEPARATOR || this.isAnchoredMenu(child);
-    const items = [...children, ...this.groups().flatMap((group) => [...group.children])].filter((child) => this.roleOf(child));
-    if (DEBUG && !items.length) report(this, 'TBR-12', 'it holds no item; a toolbar holds <tanrei-button> and <tanrei-button-with-menu> elements, alone or in <tanrei-toolbar-group>s');
-    // TBR-29: why a field is none of its kinds here.
-    const why = (child: Element) =>
-      this.axis === 'block' && [...FIELDS, ...TAILS].includes(child.localName)
-        ? 'a vertical toolbar takes no field, because Up and Down Arrow are the keys it moves focus with'
-        : TAILS.includes(child.localName)
-          ? 'a Text input or a Slider is its last item only, and one at most, because it keeps every arrow key'
-          : 'a control that uses the arrow keys would take the keys the toolbar moves focus with';
-    for (const child of children.filter((c) => !kinds(c))) {
-      if (DEBUG) report(this, 'TBR-12', `it holds <${child.localName}>, which is none of its item kinds here; it is laid out, but ${why(child)}`);
-    }
-    for (const group of this.groups()) {
-      for (const child of [...group.children].filter((c) => !this.roleOf(c) && !this.isAnchoredMenu(c))) {
-        if (DEBUG) report(this, 'TBR-12', `a group holds <${child.localName}>, which is none of its item kinds here; it is laid out, but ${why(child)}`);
+    if (DEBUG) {
+      const children = [...this.children];
+      const kinds = (child: Element) => !!this.roleOf(child) || child.localName === GROUP || child.localName === SEPARATOR || this.isAnchoredMenu(child);
+      const items = [...children, ...this.groups().flatMap((group) => [...group.children])].filter((child) => this.roleOf(child));
+      if (!items.length) report(this, 'TBR-12', 'it holds no item; a toolbar holds <tanrei-button> and <tanrei-button-with-menu> elements, alone or in <tanrei-toolbar-group>s');
+      // TBR-29: why a field is none of its kinds here.
+      const why = (child: Element) =>
+        this.axis === 'block' && [...FIELDS, ...TAILS].includes(child.localName)
+          ? 'a vertical toolbar takes no field, because Up and Down Arrow are the keys it moves focus with'
+          : TAILS.includes(child.localName)
+            ? 'a Text input or a Slider is its last item only, and one at most, because it keeps every arrow key'
+            : 'a control that uses the arrow keys would take the keys the toolbar moves focus with';
+      for (const child of children.filter((c) => !kinds(c))) {
+        report(this, 'TBR-12', `it holds <${child.localName}>, which is none of its item kinds here; it is laid out, but ${why(child)}`);
       }
-    }
-    // Text written directly in the toolbar or a group is assigned to no slot (each slot takes one element), so it is
-    // not drawn; the white space between the items is not text of its own. Each text is reported once, by what it says.
-    const words = (parent: Element) => [...parent.childNodes].flatMap((node) => (node.nodeType === Node.TEXT_NODE && node.textContent?.trim() ? [node.textContent.trim()] : []));
-    for (const text of words(this)) DEBUG && report(this, 'TBR-12', `it holds the text "${text}", which is none of its item kinds; it is not drawn: a word belongs in an item's label`);
-    for (const group of this.groups()) {
-      for (const text of words(group)) DEBUG && report(this, 'TBR-12', `a group holds the text "${text}", which is none of its item kinds; it is not drawn: a word belongs in an item's label`);
+      for (const group of this.groups()) {
+        for (const child of [...group.children].filter((c) => !this.roleOf(c) && !this.isAnchoredMenu(c))) {
+          report(this, 'TBR-12', `a group holds <${child.localName}>, which is none of its item kinds here; it is laid out, but ${why(child)}`);
+        }
+      }
+      // Text written directly in the toolbar or a group is assigned to no slot (each slot takes one element), so it is
+      // not drawn; the white space between the items is not text of its own. Each text is reported once, by what it says.
+      const words = (parent: Element) => [...parent.childNodes].flatMap((node) => (node.nodeType === Node.TEXT_NODE && node.textContent?.trim() ? [node.textContent.trim()] : []));
+      for (const text of words(this)) report(this, 'TBR-12', `it holds the text "${text}", which is none of its item kinds; it is not drawn: a word belongs in an item's label`);
+      for (const group of this.groups()) {
+        for (const text of words(group)) report(this, 'TBR-12', `a group holds the text "${text}", which is none of its item kinds; it is not drawn: a word belongs in an item's label`);
+      }
     }
   }
 

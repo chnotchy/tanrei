@@ -341,8 +341,11 @@ export interface DelegatesAriaOptions {
  */
 export function delegatesAria(
   element: { prototype: HTMLElement; observedAttributes?: string[] },
-  { owns = [], sentence, instead = {}, unexposed = "is the component's own to say", when }: DelegatesAriaOptions,
+  options: DelegatesAriaOptions,
 ): void {
+  // `sentence`, `instead` and `unexposed` are read where a debug build reports, so a production bundle keeps none of
+  // them (nor the default wording).
+  const { owns = [], when } = options;
   const exposed = ALL.filter((name) => !owns.includes(name));
   const moved = new Set<string>(ALL);
   const owned = new Set<string>(owns);
@@ -380,9 +383,10 @@ export function delegatesAria(
   /** Moves what the product wrote (`aria-X` = `value`) to `data-aria-X`, reporting it where the component owns it. */
   const move = (host: Delegating, name: DelegatedName, value: string) => {
     // What the component says itself, set on it: moved like the rest, and not exposed — which the developer is told.
-    if (owned.has(name) && !componentWriting) {
+    if (DEBUG && owned.has(name) && !componentWriting) {
+      const { sentence, instead = {}, unexposed = "is the component's own to say" } = options;
       const hint = instead[name];
-      if (DEBUG) report(host, sentence, `${name} on the element ${unexposed}, so it is moved to data-${name} and not exposed${hint ? `; ${hint}` : ''}`);
+      report(host, sentence, `${name} on the element ${unexposed}, so it is moved to data-${name} and not exposed${hint ? `; ${hint}` : ''}`);
     }
     if (isRelation(name)) {
       // Set by the property (`ariaDescribedByElements = […]`), the attribute is empty: the elements are those its setter

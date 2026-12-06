@@ -532,7 +532,7 @@ export class TanreiButton extends TanreiElement {
 
   #onLabelSlotChange(event: Event) {
     this.hasLabel = (event.target as HTMLSlotElement).assignedNodes({ flatten: true }).some((node) => node.nodeType === Node.ELEMENT_NODE || !!node.textContent?.trim());
-    this.reportName();
+    if (DEBUG) this.reportName();
   }
 
   constructor() {
@@ -687,44 +687,43 @@ export class TanreiButton extends TanreiElement {
     }
     if (changed.has('type') || changed.has('toggle') || changed.has('href')) {
       this.watch();
-      this.reportType();
+      if (DEBUG) this.reportType();
     }
-    if (changed.has('label') || changed.has('hasLabel')) this.reportName();
-    if (!changed.has('label') && !changed.has('hasLabel') && !changed.has('hasIcon')) return;
+    if (DEBUG && (changed.has('label') || changed.has('hasLabel'))) this.reportName();
     // BTN-16, BTN-17: an icon alone is not a name, and a button with neither label nor icon shows nothing. It still renders.
-    if (!this.hasLabel && !this.hasIcon) DEBUG && report(this, 'BTN-17', 'it has neither a label nor an icon; give it one');
-    // A button its host keeps from assistive technology needs no name there (a number field's unnamed stepper, NUM-44).
-    else if (DEBUG && !this.hasLabel && !this.label && !namedByProduct(this) && this.getAttribute('aria-hidden') !== 'true') report(this, 'BTN-16', 'it is icon-only and label is empty, so it has no accessible name; give it a label');
-  }
-
-  /** BTN-33: a type the button does not define, and a type a toggle or a link ignores. Each once. */
-  private reportType() {
-    const { type } = this;
-    if (!TYPES.includes(type)) {
-      if (DEBUG) report(this, 'BTN-33', `type "${type}" is not button, submit or reset; it behaves as "button" and submits nothing`);
-      return;
+    if (DEBUG && (changed.has('label') || changed.has('hasLabel') || changed.has('hasIcon'))) {
+      if (!this.hasLabel && !this.hasIcon) report(this, 'BTN-17', 'it has neither a label nor an icon; give it one');
+      // A button its host keeps from assistive technology needs no name there (a number field's unnamed stepper, NUM-44).
+      else if (!this.hasLabel && !this.label && !namedByProduct(this) && this.getAttribute('aria-hidden') !== 'true') report(this, 'BTN-16', 'it is icon-only and label is empty, so it has no accessible name; give it a label');
     }
-    if (type === 'button') return;
-    if (this.toggle) DEBUG && report(this, 'BTN-33', `a toggle cannot ${type} a form; type "${type}" is ignored`);
-    else if (DEBUG && this.link.form) report(this, 'BTN-33', `a link cannot ${type} a form; type "${type}" is ignored`);
   }
 
-  /** The text the default slot draws. */
-  private get drawnText(): string {
-    const slot = this.renderRoot?.querySelector<HTMLSlotElement>('slot:not([name])');
-    const nodes = slot ? slot.assignedNodes({ flatten: true }) : [...this.childNodes].filter((node) => !(node instanceof Element && node.slot));
-    return nodes.map((node) => node.textContent ?? '').join('');
+  /**
+   * BTN-33: a type the button does not define, and a type a toggle or a link ignores. Each once. A report is all the
+   * button does about it, so the whole check is guarded: a production bundle keeps none of it.
+   */
+  private reportType() {
+    if (DEBUG) {
+      const { type } = this;
+      if (!TYPES.includes(type)) report(this, 'BTN-33', `type "${type}" is not button, submit or reset; it behaves as "button" and submits nothing`);
+      else if (type !== 'button' && this.toggle) report(this, 'BTN-33', `a toggle cannot ${type} a form; type "${type}" is ignored`);
+      else if (type !== 'button' && this.link.form) report(this, 'BTN-33', `a link cannot ${type} a form; type "${type}" is ignored`);
+    }
   }
 
   /**
    * BTN-16: a name beside a drawn label must contain the drawn text, so that a person who says the word they see is
-   * heard. The report is all the button does about it: `label` stays the whole name.
+   * heard. The report is all the button does about it: `label` stays the whole name. So the whole check, the read of
+   * the text the default slot draws among it, is guarded: a production bundle keeps none of it.
    */
   private reportName() {
-    if (!this.label || !this.hasLabel) return;
-    const drawn = spoken(this.drawnText);
-    if (DEBUG && drawn && !spoken(this.label).includes(drawn)) {
-      report(this, 'BTN-16', `label "${this.label}" does not contain the text the button draws ("${drawn}"), so a person who says what they see is not heard; label is still its whole name`);
+    if (DEBUG && this.label && this.hasLabel) {
+      const slot = this.renderRoot?.querySelector<HTMLSlotElement>('slot:not([name])');
+      const nodes = slot ? slot.assignedNodes({ flatten: true }) : [...this.childNodes].filter((node) => !(node instanceof Element && node.slot));
+      const drawn = spoken(nodes.map((node) => node.textContent ?? '').join(''));
+      if (drawn && !spoken(this.label).includes(drawn)) {
+        report(this, 'BTN-16', `label "${this.label}" does not contain the text the button draws ("${drawn}"), so a person who says what they see is not heard; label is still its whole name`);
+      }
     }
   }
 
