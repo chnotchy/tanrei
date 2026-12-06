@@ -28,11 +28,39 @@
 # committed is included), made a repository of one commit there, installed and built from scratch: the Mac's
 # node_modules never enter the container. pnpm's store is kept in a Docker volume (tanrei-ci-like-pnpm-store), so a
 # second run does not download it again. The container is removed when the run ends, whatever its result.
+#
+# The docs site's browser tests (apps/docs/test/browser, node:test driving Playwright) run the same way with `--docs`
+# first, as a docs-browser job of ci.yml runs them, in the same container setup:
+#
+#   bash scripts/ci-like.sh --docs [test files…] [node --test flags…]
+#   bash scripts/ci-like.sh --docs test/browser/appearance.test.mjs
+#   DOCS_ENGINES=webkit bash scripts/ci-like.sh --docs test/browser/appearance.test.mjs     # one engine of a file that runs in each
+#   TEST_SHARD=3/14 bash scripts/ci-like.sh --docs                                          # one CI job's share of every file
+#   pnpm --filter @tanrei/docs test:ci-like test/browser/appearance.test.mjs                # the same, from the app
+#
+# Paths are relative to apps/docs; with no file named, every file of test/browser runs. A node --test flag is written
+# `--flag=value` (`--test-name-pattern=<regex>` runs some of a file's tests). There it installs the docs app and what it
+# depends on, builds the web package and its gallery and then the site (`pnpm --filter @tanrei/docs build`, as the
+# docs-build job does: a few minutes; the Mac's apps/docs/dist never enters the container, as the tests refuse a site
+# older than its sources), checks the site is built (test/browser/site-built.mjs), and runs the files through
+# packages/tools/src/run-node-tests.js with `--test-force-exit` and the weights of test/browser/durations.json, as
+# `test:browser` does. Settings, besides CI_LIKE_CPUS, CI_LIKE_OUT, CI_LIKE_KEEP and CI_LIKE_ALWAYS_COPY above:
+#   CI_LIKE_WORKERS  the files run at once (`--test-concurrency`), default the CPUs less one — node --test's default on
+#                    a runner's four cores, which a container capped with --cpus does not see (it counts the VM's).
+#   DOCS_ENGINES, TEST_SHARD, TANREI_*, PLAYWRIGHT_*   passed in as given. TEST_SHARD splits the named files (or all of
+#                    them) by the weights, as CI's matrix does: TEST_SHARD=<n>/14 runs the files CI's job n ran.
+# The report is test-results/docs-browser.tap (a TAP report of every test, beside the spec output printed), copied out
+# as test-results/ is above. What differs from CI besides the above: the copy is a repository of one commit, where CI
+# builds and tests with the whole history (the sitemap and the pages' "last updated" dates come from git), and the
+# site is built by the same container that tests it, where CI builds it once, in another job.
 set -euo pipefail
+
+mode=web
+if [ "${1:-}" = --docs ]; then mode=docs; shift; fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cpus="${CI_LIKE_CPUS:-4}"
-workers="${CI_LIKE_WORKERS:-2}"
+if [ "$mode" = docs ]; then workers="${CI_LIKE_WORKERS:-$((cpus > 1 ? cpus - 1 : 1))}"; else workers="${CI_LIKE_WORKERS:-2}"; fi
 image="$(grep -oE 'mcr\.microsoft\.com/playwright:v[0-9.]+-[a-z]+' "$root/.github/workflows/ci.yml" | head -n 1)"
 pnpm_version="$(node -p "require('$root/package.json').packageManager.split('@')[1]")"
 [ -n "$image" ] || { echo "ci-like: no Playwright image named in .github/workflows/ci.yml" >&2; exit 2; }
@@ -47,7 +75,7 @@ cleanup() {
 trap cleanup EXIT
 
 step() { echo "ci-like: $(date +%H:%M:%S) $*"; }
-step "$image, --cpus=$cpus, $workers workers${TANREI_HARSH:+, harsh mode}"
+step "$mode: $image, --cpus=$cpus, $workers workers${TANREI_HARSH:+, harsh mode}${TEST_SHARD:+, shard $TEST_SHARD}${DOCS_ENGINES:+, $DOCS_ENGINES}"
 # --ipc=host: Chromium runs out of shared memory in a container without it (as ci.yml runs it).
 docker run -d --name "$name" --cpus "$cpus" --ipc=host --init \
   -v tanrei-ci-like-pnpm-store:/pnpm-store "$image" sleep infinity >/dev/null
@@ -63,22 +91,41 @@ rm -f "$archive"
 docker exec "$name" sh -c "mkdir -p $repo && tar -xf /tmp/repo.tar -C $repo && rm /tmp/repo.tar && chown -R pwuser:pwuser $repo /pnpm-store && npm install -g --silent pnpm@$pnpm_version >/dev/null"
 
 as_user=(docker exec -u pwuser -e HOME="$home" -e CI=1)
-for var in $(compgen -e | grep -E '^(TANREI_HARSH|PLAYWRIGHT_)' || true); do as_user+=(-e "$var=${!var}"); done
+passed='^(TANREI_HARSH|PLAYWRIGHT_)'
+[ "$mode" = docs ] && passed='^(TANREI_|PLAYWRIGHT_|DOCS_ENGINES$|TEST_SHARD$)'
+for var in $(compgen -e | grep -E "$passed" || true); do as_user+=(-e "$var=${!var}"); done
 
 "${as_user[@]}" -w "$repo" "$name" sh -c 'git init -q && git add -A && git -c user.name=ci-like -c user.email=ci-like@localhost commit -qm "ci-like copy" --no-gpg-sign'
-# Only the web package, the gallery package (the presets' stylesheets the tests draw under) and what they depend on (CI installs
-# every package; the others change nothing these tests run).
-step "installing and building @tanrei/web and @tanrei/web-gallery"
-"${as_user[@]}" -w "$repo" "$name" sh -c 'pnpm config set store-dir /pnpm-store >/dev/null && pnpm install --frozen-lockfile --reporter=silent --filter "@tanrei/web..." --filter "@tanrei/web-gallery..." && pnpm --filter @tanrei/web --filter @tanrei/web-gallery build >/dev/null'
+if [ "$mode" = web ]; then
+  # Only the web package, the gallery package (the presets' stylesheets the tests draw under) and what they depend on (CI installs
+  # every package; the others change nothing these tests run).
+  step "installing and building @tanrei/web and @tanrei/web-gallery"
+  "${as_user[@]}" -w "$repo" "$name" sh -c 'pnpm config set store-dir /pnpm-store >/dev/null && pnpm install --frozen-lockfile --reporter=silent --filter "@tanrei/web..." --filter "@tanrei/web-gallery..." && pnpm --filter @tanrei/web --filter @tanrei/web-gallery build >/dev/null'
 
-step "running Playwright"
-status=0
-"${as_user[@]}" -w "$repo/packages/web" "$name" pnpm exec playwright test --workers="$workers" --reporter=list "$@" || status=$?
+  step "running Playwright"
+  status=0
+  "${as_user[@]}" -w "$repo/packages/web" "$name" pnpm exec playwright test --workers="$workers" --reporter=list "$@" || status=$?
+  results="$repo/packages/web/test-results"
+else
+  # The docs app and what it depends on (CI installs every package; the others change nothing these tests run), then
+  # the docs-build job's builds: the web package and its gallery, whose builds the site loads, and the site.
+  step "installing @tanrei/docs and building the web package, its gallery and the site"
+  "${as_user[@]}" -w "$repo" "$name" sh -c 'pnpm config set store-dir /pnpm-store >/dev/null && pnpm install --frozen-lockfile --reporter=silent --filter "@tanrei/docs..." && pnpm --filter @tanrei/web --filter @tanrei/web-gallery build >/dev/null && pnpm --filter @tanrei/docs build >/dev/null'
+  step "running the docs browser tests"
+  files=() flags=()
+  for arg in "$@"; do case "$arg" in -*) flags+=("$arg") ;; *) files+=("$arg") ;; esac; done
+  [ "${#files[@]}" -gt 0 ] || files=("test/browser/*.test.mjs")
+  results="$repo/apps/docs/test-results"
+  status=0
+  "${as_user[@]}" -w "$repo/apps/docs" "$name" sh -c 'mkdir -p test-results && node test/browser/site-built.mjs && exec node ../../packages/tools/src/run-node-tests.js --shard-weights=test/browser/durations.json --test-force-exit "$@"' sh \
+    "--test-concurrency=$workers" --test-reporter=spec --test-reporter-destination=stdout \
+    --test-reporter=tap --test-reporter-destination=test-results/docs-browser.tap "${flags[@]+"${flags[@]}"}" "${files[@]}" || status=$?
+fi
 
 if [ "$status" != 0 ] || [ "${CI_LIKE_ALWAYS_COPY:-}" = 1 ]; then
   out="${CI_LIKE_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/ci-like.XXXXXX")}"
   mkdir -p "$out"
-  docker cp "$name:$repo/packages/web/test-results" "$out/" >/dev/null 2>&1 && echo "ci-like: test-results copied to $out/test-results"
+  docker cp "$name:$results" "$out/" >/dev/null 2>&1 && echo "ci-like: test-results copied to $out/test-results"
 fi
 step "done (exit $status)"
 exit "$status"
