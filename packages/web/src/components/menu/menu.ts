@@ -659,9 +659,9 @@ export abstract class TanreiMenuRowBase extends TanreiElement {
     if (this.hadFocus && !this.focused) this.focus({ preventScroll: true });
     this.hadFocus = false;
     // MNU-57: a kind that holds a state, or opens another level, takes no destination; one written on it is ignored.
-    const held = this.holds;
-    if (DEBUG && held && this.getAttribute('href')?.trim()) {
-      report(this, 'MNU-57', `${held} cannot be a link: a control that holds a state, or a second action, is not a destination; href, target and targetLabel are ignored`);
+    if (DEBUG) {
+      const held = this.holds;
+      if (held && this.getAttribute('href')?.trim()) report(this, 'MNU-57', `${held} cannot be a link: a control that holds a state, or a second action, is not a destination; href, target and targetLabel are ignored`);
     }
     this.syncMark();
     // MNU-26: an item without a label still renders; a debug build says it has no name.
@@ -1803,23 +1803,26 @@ export class TanreiMenu extends TanreiElement {
       }
       // MNU-55: a link item's mark reserves the column as a trailing icon does.
       const trailingIconColumn = rows.some((row) => row instanceof TanreiSubmenu || (row instanceof TanreiMenuItemBase && !!row.trailingIcon) || row.linkMarked);
-      // MNU-29: which radio items each group checks, and what a debug build reports about them.
-      const radios = new Map<TanreiMenuGroup | null, TanreiMenuRadioItem[]>();
-      for (const row of rows) {
-        if (!(row instanceof TanreiMenuRadioItem)) continue;
-        const group = this.groupOf(row);
-        const members = radios.get(group);
-        if (members) members.push(row);
-        else radios.set(group, [row]);
-      }
-      for (const [group, members] of radios) {
-        if (!group) {
-          for (const radio of members) DEBUG && report(this, 'MNU-29', `the radio item "${radio.label}" is not inside a group, so it is never checked`);
-          continue;
+      // MNU-29: what a debug build reports about the radio items each group checks. The grouping is read for the
+      // reports alone, so the whole of it is guarded: a production bundle keeps none of it.
+      if (DEBUG) {
+        const radios = new Map<TanreiMenuGroup | null, TanreiMenuRadioItem[]>();
+        for (const row of rows) {
+          if (!(row instanceof TanreiMenuRadioItem)) continue;
+          const group = this.groupOf(row);
+          const members = radios.get(group);
+          if (members) members.push(row);
+          else radios.set(group, [row]);
         }
-        const values = members.map((radio) => radio.value);
-        if (DEBUG && group.value !== null && group.value !== undefined && !values.includes(group.value)) report(this, 'MNU-29', `the group "${group.label}" has the value "${group.value}", which none of its radio items has`);
-        for (const value of new Set(values)) if (DEBUG && values.filter((each) => each === value).length > 1) report(this, 'MNU-29', `two radio items of the group "${group.label}" share the value "${value}"`);
+        for (const [group, members] of radios) {
+          if (!group) {
+            for (const radio of members) report(this, 'MNU-29', `the radio item "${radio.label}" is not inside a group, so it is never checked`);
+            continue;
+          }
+          const values = members.map((radio) => radio.value);
+          if (group.value !== null && group.value !== undefined && !values.includes(group.value)) report(this, 'MNU-29', `the group "${group.label}" has the value "${group.value}", which none of its radio items has`);
+          for (const value of new Set(values)) if (values.filter((each) => each === value).length > 1) report(this, 'MNU-29', `two radio items of the group "${group.label}" share the value "${value}"`);
+        }
       }
       rows.forEach((row, index) => {
         const group = this.groupOf(row);

@@ -985,23 +985,30 @@ export class TanreiTooltip extends TanreiElement {
     if (DEBUG && (changed.has('headline') || changed.has('variant')) && this.variant !== 'rich' && this.headline.trim()) {
       report(this, 'TIP-16', `a plain tooltip ignores its headline "${this.headline}"; use variant="rich" to draw it`);
     }
-    for (const { prop, attribute, token } of WAITS) {
-      const value: unknown = this[prop];
-      if (!changed.has(prop) || value === null || value === undefined || usable(value)) continue;
-      const why = typeof value === 'number' && Number.isFinite(value) ? 'is negative' : 'is not a finite number';
-      if (DEBUG) report(this, 'TIP-17', `${attribute} ${JSON.stringify(String(value))} ${why}; ${token} is used in its place`);
+    // TIP-17: a wait the tooltip does not take is reported, and its token used in its place. The check only reports, so
+    // the whole of it is guarded: a production bundle keeps none of it.
+    if (DEBUG) {
+      for (const { prop, attribute, token } of WAITS) {
+        const value: unknown = this[prop];
+        if (!changed.has(prop) || value === null || value === undefined || usable(value)) continue;
+        const why = typeof value === 'number' && Number.isFinite(value) ? 'is negative' : 'is not a finite number';
+        report(this, 'TIP-17', `${attribute} ${JSON.stringify(String(value))} ${why}; ${token} is used in its place`);
+      }
     }
     if (DEBUG && changed.has('placement') && !PLACEMENTS.includes(this.placement)) {
       report(this, 'TIP-22', `placement "${String(this.placement)}" is not one of ${PLACEMENTS.join(', ')}; the tooltip is placed as "top"`);
     }
-    const offset: unknown = this.offset;
-    if (changed.has('offset') && offset !== null && offset !== undefined && !usable(offset)) {
-      const why = typeof offset === 'number' && Number.isFinite(offset) ? 'is negative' : 'is not a finite number';
-      if (DEBUG) report(this, 'TIP-24', `offset ${JSON.stringify(String(offset))} ${why}; comp.tooltip.offset is used in its place`);
-    }
-    const cross: unknown = this.crossOffset;
-    if (DEBUG && changed.has('crossOffset') && cross !== null && cross !== undefined && !Number.isFinite(cross)) {
-      report(this, 'TIP-24', `cross-offset ${JSON.stringify(String(cross))} is not a finite number; 0 is used in its place`);
+    // TIP-24: an offset the tooltip does not take is reported, and its token (or 0) used in its place; guarded whole too.
+    if (DEBUG) {
+      const offset: unknown = this.offset;
+      if (changed.has('offset') && offset !== null && offset !== undefined && !usable(offset)) {
+        const why = typeof offset === 'number' && Number.isFinite(offset) ? 'is negative' : 'is not a finite number';
+        report(this, 'TIP-24', `offset ${JSON.stringify(String(offset))} ${why}; comp.tooltip.offset is used in its place`);
+      }
+      const cross: unknown = this.crossOffset;
+      if (changed.has('crossOffset') && cross !== null && cross !== undefined && !Number.isFinite(cross)) {
+        report(this, 'TIP-24', `cross-offset ${JSON.stringify(String(cross))} is not a finite number; 0 is used in its place`);
+      }
     }
     if (DEBUG && (changed.has('shortcut') || changed.has('variant')) && this.variant === 'rich' && chordsOf(this.shortcut).length) {
       report(this, 'TIP-27', `a rich tooltip ignores its shortcut "${chordsOf(this.shortcut).join(' ')}"; a plain tooltip draws it`);

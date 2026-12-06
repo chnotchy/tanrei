@@ -248,22 +248,24 @@ export class LinkController implements ReactiveController {
 
   hostUpdated() {
     const { host } = this;
-    const { refused, newContext } = this.options.ids;
     const held = this.options.holds?.() ?? null;
-    const { href, refusal } = readDestination(host.href);
-    if (held) {
+    // What a debug build says of the destination it was given. The address is read again here for the reports alone (the
+    // link's form reads its own), so the whole of it is guarded: a production build parses no address in an update.
+    if (DEBUG) {
+      const { refused } = this.options.ids;
+      const { href, refusal } = readDestination(host.href);
       // D10: said once per control and kind, and only where a destination was actually given.
-      if (DEBUG && (href !== null || refusal)) report(host, refused, `${held} cannot be a link: a control that holds a state, or a second action, is not a destination; href, target and targetLabel are ignored`);
-      return;
+      if (held && (href !== null || refusal)) report(host, refused, `${held} cannot be a link: a control that holds a state, or a second action, is not a destination; href, target and targetLabel are ignored`);
+      if (!held && refusal === 'script') report(host, refused, 'href names a script to run, not a place to go; it is ignored and the control has no destination');
+      if (!held && refusal === 'unreadable') report(host, refused, `href "${host.href}" cannot be read as an address; it is ignored and the control has no destination`);
+      if (!held && !readTarget(host.target).known) report(host, refused, `target "${host.target}" is not a value it defines ("same" or "new"); it opens as "same"`);
     }
-    if (DEBUG && refusal === 'script') report(host, refused, 'href names a script to run, not a place to go; it is ignored and the control has no destination');
-    if (DEBUG && refusal === 'unreadable') report(host, refused, `href "${host.href}" cannot be read as an address; it is ignored and the control has no destination`);
-    if (DEBUG && !readTarget(host.target).known) report(host, refused, `target "${host.target}" is not a value it defines ("same" or "new"); it opens as "same"`);
+    if (held) return;
     const form = this.form;
     if (form?.opensNew && !form.targetLabel) {
       // Neither the control nor the product's words gave it: recorded for `missingWords()`, and said for this control.
       this.words.lacks('targetLabel', host.targetLabel);
-      if (DEBUG) report(host, newContext, 'it opens a new context and targetLabel is empty, so nothing says so to people who cannot see the mark; give it the words ("opens in a new tab")');
+      if (DEBUG) report(host, this.options.ids.newContext, 'it opens a new context and targetLabel is empty, so nothing says so to people who cannot see the mark; give it the words ("opens in a new tab")');
     }
   }
 }

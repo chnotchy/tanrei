@@ -752,9 +752,10 @@ export class TanreiDateTimePicker extends TanreiElement {
       const t = parseClockTime(time);
       moment = d && t && !rest.length ? { date: d, time: t } : null;
     }
-    if (!moment) {
+    // The form is named for the report alone, so it is named inside the guard: a production bundle keeps none of it.
+    if (DEBUG && !moment) {
       const form = mode === 'date' ? 'YYYY-MM-DD' : mode === 'time' ? 'HH:MM' : 'YYYY-MM-DDTHH:MM';
-      if (DEBUG) report(this, 'DTM-40', `${name} "${text}" is not in the ${mode} mode's form (${form}); it is ignored`);
+      report(this, 'DTM-40', `${name} "${text}" is not in the ${mode} mode's form (${form}); it is ignored`);
     }
     return moment;
   }
@@ -828,8 +829,10 @@ export class TanreiDateTimePicker extends TanreiElement {
         const clock = parseClockTime(time);
         if (parseIsoDate(date) && clock && !rest.length) return { date, minutes: minutesOf(clock) };
       }
-      const form = mode === 'time' ? 'a time of day (HH:MM)' : 'a date and time (YYYY-MM-DDTHH:MM) or a calendar date (YYYY-MM-DD)';
-      if (DEBUG) report(this, 'DTM-40', `${name} "${text}" is not ${form}, the ${mode} mode's form; it is ignored`);
+      if (DEBUG) {
+        const form = mode === 'time' ? 'a time of day (HH:MM)' : 'a date and time (YYYY-MM-DDTHH:MM) or a calendar date (YYYY-MM-DD)';
+        report(this, 'DTM-40', `${name} "${text}" is not ${form}, the ${mode} mode's form; it is ignored`);
+      }
       return null;
     };
     // A bound's place in time; a calendar date's min is its first minute and its max its last.
