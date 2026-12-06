@@ -700,6 +700,10 @@
                   "blur-slide": 0,
                   "unfold": 0
                 }
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           },

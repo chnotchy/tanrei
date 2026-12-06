@@ -211,6 +211,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "An opacity is a proportion; no dial scales it, and the motion dial scales durations, not depths. sys.state holds the state-layer and disabled opacities, which are other decisions."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           },

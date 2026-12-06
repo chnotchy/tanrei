@@ -299,7 +299,8 @@ export function resolveNumericTokens(sources, system) {
     return rule && !('fixed' in rule) && entry.type !== 'typography' ? { rule, type: entry.type } : { value: resolve(id), reference: entry.token.$extensions?.[REFERENCE] };
   });
   for (const id of index.keys()) resolve(id);
-  // A token whose meaning has a bound (`RANGE`: a count or a limit is never below zero) is held to it in every
+  // A token whose meaning has a bound (`RANGE`: a count is a whole number never below zero, an opacity is between 0
+  // and 1) is held to it in every
   // system, whoever wrote the value. The finding names the token, the value, and where the value at the end of its
   // alias chain was written: the layer and its file, or the document.
   const outside = [];

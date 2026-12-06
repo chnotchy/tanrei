@@ -137,6 +137,10 @@
               },
               "dev.tanrei.derive": {
                 "fixed": "A proportion of the item's own size; no dial scales it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           }

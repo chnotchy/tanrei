@@ -172,7 +172,8 @@
                 "fixed": "A count of lines, not a size; no dial scales it."
               },
               "dev.tanrei.range": {
-                "minimum": 0
+                "minimum": 0,
+                "multipleOf": 1
               }
             }
           },
@@ -197,7 +198,8 @@
                 "fixed": "A count of lines, not a size; no dial scales it."
               },
               "dev.tanrei.range": {
-                "minimum": 0
+                "minimum": 0,
+                "multipleOf": 1
               }
             }
           }

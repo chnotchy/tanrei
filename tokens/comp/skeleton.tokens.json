@@ -60,6 +60,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A fraction of the placeholder's own inline size, not a distance; no dial moves it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           },
@@ -70,6 +74,10 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A fraction of the fill's own opacity; no dial moves it, and the motion dial scales durations, not depths."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
               }
             }
           }

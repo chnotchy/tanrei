@@ -772,7 +772,13 @@
           "busy-pulse-floor-opacity": {
             "$type": "number",
             "$value": "{tanrei.comp.button.motion.busy-pulse-floor-opacity}",
-            "$description": "The opacity the busy leading half's circle eases down to at the low point of each pulse under reduced motion (SPB-39): a busy Button's, so that the two components agree."
+            "$description": "The opacity the busy leading half's circle eases down to at the low point of each pulse under reduced motion (SPB-39): a busy Button's, so that the two components agree.",
+            "$extensions": {
+              "dev.tanrei.range": {
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
           },
           "busy-fade-duration": {
             "$type": "duration",

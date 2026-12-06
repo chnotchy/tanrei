@@ -45,21 +45,41 @@ export const ENUM = 'dev.tanrei.enum';
  */
 export const REFERENCE = 'dev.tanrei.reference';
 /**
- * The values a `number` token may take where its meaning has a bound: `{ "minimum": n }` or
- * `{ "exclusiveMinimum": n }`, with JSON Schema's meaning. A count or a limit (lines, characters, layers) is never
- * below zero; a speed that must move is above it. It is part of the vocabulary — no layer changes it — and every
- * system that values the token is held to it (`resolveNumericTokens`), whichever layer or document wrote the value.
+ * The values a `number` token may take where its meaning has a bound, with JSON Schema's meaning of each key: at most
+ * one lower bound (`minimum` or `exclusiveMinimum`), at most one upper bound (`maximum` or `exclusiveMaximum`), and
+ * `multipleOf`. A count or a limit (lines, characters, layers) is a whole number never below zero
+ * (`{ "minimum": 0, "multipleOf": 1 }`); an opacity, a fraction or a share of something is between 0 and 1
+ * (`{ "minimum": 0, "maximum": 1 }`); a speed that must move is above zero. It is part of the vocabulary — no layer
+ * changes it — and every system that values the token is held to it (`resolveNumericTokens`), whichever layer or
+ * document wrote the value.
+ *
+ * `multipleOf` takes only 1, a whole number: that is the one step a meaning fixes (a count), and a fractional step
+ * cannot be held exactly in binary floating point (0.3 is not a multiple of 0.1 there), so a general step would refuse
+ * values it means to allow. A step of a scale is a derive rule's (`roundToStep`), not a bound.
  */
 export const RANGE = 'dev.tanrei.range';
-const RANGE_BOUNDS = ['minimum', 'exclusiveMinimum'];
+const LOWER = ['minimum', 'exclusiveMinimum'];
+const UPPER = ['maximum', 'exclusiveMaximum'];
+const RANGE_KEYS = [...LOWER, ...UPPER, 'multipleOf'];
 /** What is wrong with a token's range declaration itself, or null. */
 export function rangeShapeProblem(range, type) {
   if (range === undefined) return null;
-  if (type !== 'number') return `$extensions["${RANGE}"] applies to a number token, not to a ${type ?? 'token without a $type'}`;
-  if (!range || typeof range !== 'object' || Array.isArray(range)) return `$extensions["${RANGE}"] must be { "minimum": <number> } or { "exclusiveMinimum": <number> }`;
-  const keys = Object.keys(range);
-  if (keys.length !== 1 || !RANGE_BOUNDS.includes(keys[0])) return `$extensions["${RANGE}"] holds one bound, "minimum" or "exclusiveMinimum", not ${JSON.stringify(range)}`;
-  if (typeof range[keys[0]] !== 'number' || !Number.isFinite(range[keys[0]])) return `$extensions["${RANGE}"]: a bound is a finite number, not ${JSON.stringify(range[keys[0]])}`;
+  const at = `$extensions["${RANGE}"]`;
+  if (type !== 'number') return `${at} applies to a number token, not to a ${type ?? 'token without a $type'}`;
+  if (!range || typeof range !== 'object' || Array.isArray(range) || !Object.keys(range).length) return `${at} must be an object of bounds: "minimum" or "exclusiveMinimum", "maximum" or "exclusiveMaximum", "multipleOf"`;
+  const unknown = Object.keys(range).filter((key) => !RANGE_KEYS.includes(key));
+  if (unknown.length) return `${at} knows "minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum" and "multipleOf", not ${unknown.map((key) => JSON.stringify(key)).join(', ')}`;
+  for (const [key, bound] of Object.entries(range)) if (typeof bound !== 'number' || !Number.isFinite(bound)) return `${at}: "${key}" is a finite number, not ${JSON.stringify(bound)}`;
+  const lower = LOWER.filter((key) => key in range);
+  const upper = UPPER.filter((key) => key in range);
+  if (lower.length > 1) return `${at} holds one lower bound, "minimum" or "exclusiveMinimum", not both`;
+  if (upper.length > 1) return `${at} holds one upper bound, "maximum" or "exclusiveMaximum", not both`;
+  if ('multipleOf' in range && range.multipleOf !== 1) return `${at}: "multipleOf" is 1 (a whole number), not ${range.multipleOf}`;
+  if (lower.length && upper.length) {
+    const [low, high] = [range[lower[0]], range[upper[0]]];
+    const exclusive = lower[0] === 'exclusiveMinimum' || upper[0] === 'exclusiveMaximum';
+    if (low > high || (exclusive && low === high)) return `${at} leaves no value: "${lower[0]}" ${low} and "${upper[0]}" ${high}`;
+  }
   return null;
 }
 /** How a value falls outside a token's range ("is below its minimum 0"), or null when it is inside or there is no range. */
@@ -68,6 +88,9 @@ export function outOfRange(range, value) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return `is not a finite number`;
   if ('minimum' in range && value < range.minimum) return `is below its minimum ${range.minimum}`;
   if ('exclusiveMinimum' in range && value <= range.exclusiveMinimum) return `is not above ${range.exclusiveMinimum}`;
+  if ('maximum' in range && value > range.maximum) return `is above its maximum ${range.maximum}`;
+  if ('exclusiveMaximum' in range && value >= range.exclusiveMaximum) return `is not below ${range.exclusiveMaximum}`;
+  if ('multipleOf' in range && !Number.isInteger(value)) return `is not a whole number`;
   return null;
 }
 /** The name a choice-of-kind token currently has, or undefined when the token is not one. */

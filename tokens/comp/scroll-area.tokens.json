@@ -82,7 +82,8 @@
             "$description": "In how many layers of evenly stepped radius the blur band is drawn.",
             "$extensions": {
               "dev.tanrei.range": {
-                "minimum": 0
+                "minimum": 0,
+                "multipleOf": 1
               }
             }
           }
