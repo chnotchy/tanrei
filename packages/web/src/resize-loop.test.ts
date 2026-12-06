@@ -225,6 +225,37 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
+    // A box of the page's around it, as tall as it, is watched by the page: the layout turns between inline (640) and
+    // stacked (300, and 420 for the leading action beside the typing area) in both directions, in either direction
+    // of the text, and the capsule's height that the turn changes must not change that box after the frame has
+    // reported it (CCM-4: the turn is drawn in the frame of the width's change).
+    name: 'chat-composer, whose layout turns between inline and stacked, in a box the page watches (CCM-3, CCM-4)',
+    tag: 'tanrei-chat-composer',
+    props: { label: 'Message', sendLabel: 'Send', attachments: 'own', attachLabel: 'Attach', value: 'Hello' },
+    html: '<tanrei-button slot="leading" variant="text">Ask a question about the photos</tanrei-button>',
+    watchedAround: true,
+    width: 640,
+    height: 400,
+    steps: [
+      { width: 300 },
+      { width: 420 },
+      { width: 640 },
+      { width: 300 },
+      { width: 640 },
+      { width: 420 },
+      { dir: 'rtl' },
+      { width: 640 },
+      { width: 300 },
+      { width: 640 },
+      { width: 420 },
+      { width: 640 },
+      { dir: 'ltr' },
+      { props: { value: WORDS } },
+      { width: 300 },
+      { width: 640 },
+    ],
+  },
+  {
     name: 'dialog, with button actions, through the shared resize watch (DLG-7, DLG-10, DLG-12)',
     tag: 'tanrei-dialog',
     props: { open: true, headline: 'Empty the trash?' },

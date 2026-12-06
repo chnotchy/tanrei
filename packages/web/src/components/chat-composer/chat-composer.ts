@@ -34,7 +34,7 @@ import { TanreiButton } from '../button/button.js';
 import { TanreiEmbeddedTextInput } from '../embedded-text-input/embedded-text-input.js';
 import { TanreiFileItem, type TanreiFileItemDetail, type TanreiFileItemForm, type TanreiFileItemStatus } from '../file-item/file-item.js';
 import { TanreiFilePicker, type TanreiFilePickerRefused, type TanreiFilePickerRejectDetail, type TanreiFilePickerRejectReason, type TanreiFilePickerSelectDetail } from '../file-picker/file-picker.js';
-import { measuredSheet, styles } from './chat-composer.styles.js';
+import { measuredSheet, stackedSheet, styles } from './chat-composer.styles.js';
 import { disabledWaitsWhileFocused } from '../../primitives/disabled-while-focused.js';
 import { DEBUG } from '../../primitives/debug.js';
 
@@ -540,6 +540,9 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
   /** CCM-41: one line of the typing area's text, as its native element computes it, and the shared rules written from it. */
   private line = '';
   private lineSheet: CSSStyleSheet | null = null;
+  /** CCM-4: the width under which it is stacked, as a CSS length ('' while not yet measured), and the shared rules written from it. */
+  private under = '';
+  private underSheet: CSSStyleSheet | null = null;
   /** The measures have been asked for and not read yet: a second request of the turn is the same one. */
   private measureAsked = false;
   /** What the shared resize watch observes of this element: its capsule, its typing area, the parts beside it and the probes. */
@@ -1638,8 +1641,10 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
    * CCM-41: one line of the typing area's text — the member's computed line height, never its token — from which the
    * capsule's corners and the least height of its groups are drawn, by the stylesheet of that line, which every
    * instance that measured it shares (`measuredSheet()`), adopted after the element's stylesheet and in no cascade
-   * layer. CCM-4: whether the capsule is narrower than `layout.inline-min-width`, by its own width, or than the inline
-   * layout needs to leave the typing area `layout.input-min-width` (`inlineNeeds()`).
+   * layer. CCM-4: the width under which the capsule is stacked — `layout.inline-min-width`, or what the inline layout
+   * needs to leave the typing area `layout.input-min-width` (`inlineNeeds()`), the larger — written as the stylesheet
+   * of that width (`stackedSheet()`), shared and adopted as the line's is, whose container query draws the layout from
+   * the capsule's own width; and whether the capsule is narrower, which puts the parts in the order that draws.
    *
    * Read with every other host's of the turn (src/primitives/read-phase.ts), after the renders, before any of them
    * writes: a chat composer that measured in its own turn had the browser style and lay the page out for it, once per
@@ -1664,21 +1669,30 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
     const width = probe ? this.sizes.get(probe) : undefined;
     const least = this.sizeOf(capsule.querySelector('.probe[data-of="inline"]'));
     const needs = this.inlineNeeds(capsule);
+    // The same width in both: a capsule narrower than it is drawn stacked by the stylesheet, and put in that order here.
+    const under = least > 0 ? `${Math.max(least, needs) - 0.01}px` : '';
     return () => {
       if (/^[\d.]+px$/.test(line) && line !== this.line) {
         this.line = line;
-        const root = this.renderRoot;
-        const sheet = measuredSheet(line);
-        if (sheet && root instanceof ShadowRoot && 'adoptedStyleSheets' in root) {
-          root.adoptedStyleSheets = [...root.adoptedStyleSheets.filter((adopted) => adopted !== this.lineSheet), sheet];
-          this.lineSheet = sheet;
-        }
+        this.lineSheet = this.adoptShared(this.lineSheet, measuredSheet(line));
+      }
+      if (under !== this.under) {
+        this.under = under;
+        this.underSheet = this.adoptShared(this.underSheet, under ? stackedSheet(under) : null);
       }
       // Not yet reported, the capsule keeps the layout it has.
       if (width === undefined) return;
-      const narrow = width > 0 && least > 0 && (width < least - 0.01 || width < needs - 0.01);
+      const narrow = width > 0 && !!under && width < parseFloat(under);
       if (narrow !== this.narrow) this.narrow = narrow;
     };
+  }
+
+  /** One of the shared stylesheets adopted in place of the one it replaces, after the element's stylesheet; what is adopted. */
+  private adoptShared(was: CSSStyleSheet | null, sheet: CSSStyleSheet | null): CSSStyleSheet | null {
+    const root = this.renderRoot;
+    if (!(root instanceof ShadowRoot) || !('adoptedStyleSheets' in root)) return null;
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets.filter((adopted) => adopted !== was), ...(sheet ? [sheet] : [])];
+    return sheet;
   }
 
   /**
@@ -1710,14 +1724,17 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
    * CCM-4, CCM-41: one observer watches the capsule's width, the typing area and the parts beside it of every chat composer, so that a frame reports
    * all that were resized in one callback, all of them read before any writes (`measure()`).
    *
-   * The layout is decided in the report, so that the frame of the change draws it, and what it watches makes that
-   * write one the browser delivers in the same frame. A box that changes size in a report is reported again in that
-   * frame only if it lies deeper than every box reported before it; else the browser raises "ResizeObserver loop
-   * completed with undelivered notifications". So the capsule's width is watched on `.width`, a child of the capsule
-   * that takes no room and is as wide as the capsule and never taller: the layout changes the capsule's height, not its
-   * width, so `.width` keeps its size, and it lies above every other box watched here — the typing area, the parts and
-   * the probes, whose change is delivered again in the same frame. (Watched itself, the capsule was left undelivered
-   * whenever its layout changed in a box that changes the size of nothing above it.)
+   * The layout is drawn from the capsule's width by the stylesheet of the width it measured (`stackedSheet()`), in the
+   * layout of the frame the width changes in; the report of that width only puts the parts in the order drawn, which
+   * changes no size. A box that changes size in a report is reported again in that frame only if it lies deeper than
+   * every box reported before it; else the browser raises "ResizeObserver loop completed with undelivered
+   * notifications" — and a box of the page's around the composer, which the page watches, is reported before any of
+   * them: a turn decided in the report changed its height, and it was left undelivered. What is still written in a
+   * report is the width itself, when a part or a token changes it, so the capsule's width is watched on `.width`, a
+   * child of the capsule that takes no room and is as wide as the capsule and never taller: the layout changes the
+   * capsule's height, not its width, so `.width` keeps its size, and it lies above every other box watched here — the
+   * typing area, the parts and the probes, whose change is delivered again in the same frame. (Watched itself, the
+   * capsule was left undelivered whenever its layout changed in a box that changes the size of nothing above it.)
    */
   private static sizeWatch: ResizeObserver | null = null;
   /** The chat composer each watched element belongs to. */
@@ -2049,8 +2066,10 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
     const leaving = own ? this.leavingOwn.size : attaches === 'given' ? this.leavingGiven.size : 0;
     const hasStart = this.attachShown || this.slotted('leading').length > 0;
     const hasEnd = this.counts || this.slotted('trailing').length > 0;
-    // CCM-2, CCM-3: what stands before the typing area, or at the start of the row beneath — and what stands after it, or at that row's end.
-    const start = hasStart ? html`${this.attachShown ? this.attachPart(disabled) : nothing}<slot name="leading"></slot>` : nothing;
+    // CCM-2, CCM-3: what stands before the typing area, or at the start of the row beneath — and what stands after it, or
+    // at that row's end. Both stand in the line's one box, in the order of the layout this element decided, which is the
+    // focus order; the stylesheet places each by its order whatever order they stand in (`stackedRules()`).
+    const startGroup = hasStart ? html`<div class="group start">${this.attachShown ? this.attachPart(disabled) : nothing}<slot name="leading"></slot></div>` : nothing;
     const end = hasEnd
       ? html`<div class="group end">${this.counts ? html`<span part="counter" class="counter" ?data-over=${this.over}>${this.counterText}</span>` : nothing}<slot name="trailing"></slot></div>`
       : nothing;
@@ -2061,6 +2080,7 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
         role="group"
         ${delegatedAria(this, { 'aria-label': name, 'aria-busy': this.sending && 'true', 'aria-disabled': disabled && 'true' })}
         data-layout=${stacked ? 'stacked' : 'inline'}
+        data-turn=${!this.rowHolds ? 'inline' : this.layout === 'stacked' ? 'stacked' : 'auto'}
         ?data-error=${this.isError}
         ?data-focused=${this.typing && !disabled}
         ?data-receiving=${this.receiving && !disabled}
@@ -2073,8 +2093,8 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
             ${own ? repeat(items, (each) => each, (each) => this.ownItem(each, this.leavingOwn.has(each))) : attaches === 'given' ? html`<slot></slot>` : nothing}
           </div>
         </div>
-        <div class="line" ?data-start=${!stacked && hasStart}>
-          ${!stacked && hasStart ? html`<div class="group start">${start}</div>` : nothing}
+        <div class="line" ?data-start=${hasStart} ?data-end=${hasEnd}>
+          ${!stacked ? startGroup : nothing}
           <div class="typing">
             <tanrei-embedded-text-input
               part="embedded-text-input"
@@ -2100,8 +2120,8 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
           </div>
           ${!stacked ? end : nothing}
           <div class="group send">${this.sendPart(disabled, sendable)}</div>
+          ${stacked ? startGroup : nothing}${stacked ? end : nothing}
         </div>
-        ${stacked ? html`<div class="row">${start}${end}</div>` : nothing}
         <span class="width" aria-hidden="true"></span>
         <div class="measures" aria-hidden="true">
           <span class="probe" data-of="inline"></span><span class="probe" data-of="input"></span><span class="probe" data-of="start"></span

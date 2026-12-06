@@ -163,7 +163,15 @@ const places = (page: P, id: string) =>
       counter: at(root.querySelector('.counter')),
       trailing: [...el.querySelectorAll('[slot="trailing"]')].map((each) => at(each)!),
       send: at(root.querySelector('.send > tanrei-button') ?? el.querySelector('[slot="send"], [slot="stop"]')),
-      row: at(root.querySelector('.row')),
+      // The row beneath, stacked: the box round what it holds — the attach button, the leading Buttons and the end group.
+      row: (() => {
+        const parts = root.querySelector('.capsule[data-layout="stacked"]') ? [...root.querySelectorAll('.line > .start > tanrei-file-picker, .line > .end'), ...el.querySelectorAll('[slot="leading"]')] : [];
+        const boxes = parts.map((part) => at(part)!).filter((box) => box.width > 0);
+        if (!boxes.length) return null;
+        const [top, left] = [Math.min(...boxes.map((box) => box.top)), Math.min(...boxes.map((box) => box.left))];
+        const [right, bottom] = [Math.min(...boxes.map((box) => box.right)), Math.min(...boxes.map((box) => box.bottom))];
+        return { left, top, right, bottom, width: c.width - left - right, height: c.height - top - bottom };
+      })(),
     };
   });
 /** The path of focus: the focused element at each level, by a name a test can read. */
@@ -206,7 +214,7 @@ test.describe('behavior', () => {
       // Everything it holds is inside its box.
       expect(await host(page, id).evaluate((el) => {
         const c = el.shadowRoot!.querySelector('.capsule')!.getBoundingClientRect();
-        return [...el.shadowRoot!.querySelectorAll('.strip:not([hidden]), .line, .row'), ...el.children].every((part) => {
+        return [...el.shadowRoot!.querySelectorAll('.strip:not([hidden]), .line'), ...el.children].every((part) => {
           const r = part.getBoundingClientRect();
           return r.width === 0 || (r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5);
         });
@@ -317,10 +325,22 @@ test.describe('behavior', () => {
       await stage(page, 'a').evaluate((el, w) => ((el as HTMLElement).style.inlineSize = `${w}px`), width);
       await settle(page);
     };
+    // What is drawn and the order the parts stand in, which is the focus order: the attach button beside the typing
+    // area and before it, or beneath it and after the send button.
+    const drawn = () =>
+      host(page, 'a').evaluate((el) => {
+        const root = el.shadowRoot!;
+        const [input, button, sent] = ['tanrei-embedded-text-input', 'tanrei-file-picker', '.send'].map((selector) => root.querySelector(selector)!);
+        const [i, b] = [input.getBoundingClientRect(), button.getBoundingClientRect()];
+        const after = (a: Element, z: Element) => !!(a.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING);
+        return { beneath: b.top >= i.bottom, attachAfterSend: after(sent, button), attachBeforeTyping: after(button, input) };
+      });
     await wide(least - 2);
     await expect.poll(() => layout('a')).toBe('stacked');
+    expect(await drawn()).toEqual({ beneath: true, attachAfterSend: true, attachBeforeTyping: false });
     await wide(least + 2);
     await expect.poll(() => layout('a')).toBe('inline');
+    expect(await drawn()).toEqual({ beneath: false, attachAfterSend: false, attachBeforeTyping: true });
     // The window is not what is read.
     await page.setViewportSize({ width: 300, height: 700 });
     await settle(page);
@@ -1295,12 +1315,17 @@ test.describe('behavior', () => {
     [...new Set(seen.motions.map((motion) => JSON.stringify([motion.kind === 'transition' && /^(block-size|height)$/.test(motion.name) ? 'height' : motion.name, motion.on.split('.').slice(0, 2).join('.'), motion.duration, motion.easing])))]
       .map((each) => JSON.parse(each) as [string, string, number, string])
       .sort((a, b) => a[0].localeCompare(b[0]));
-  /** CCM-35: the fixture's composer at the foot of a column of a fixed height, as at the bottom of a conversation; moved there, it settles again (MOT-3). */
+  /**
+   * CCM-35: the fixture's composer at the foot of a column of a fixed height, as at the bottom of a conversation; moved
+   * there, it settles again (MOT-3). The column is as wide as the staging makes the stage of a composer it holds (480):
+   * a chat composer is as wide as its container gives it, with no width of its own (CCM-1, CCM-4: the capsule is the
+   * container of its layout's query), and the stage, which no longer holds it, would be as narrow as nothing.
+   */
   const dock = async (page: P, id: string) => {
     await stage(page, id).evaluate((el) => {
       const composer = el.querySelector('tanrei-chat-composer')!;
       const column = document.createElement('div');
-      column.style.cssText = 'display: flex; flex-direction: column; justify-content: flex-end; block-size: 360px';
+      column.style.cssText = 'display: flex; flex-direction: column; justify-content: flex-end; inline-size: 480px; block-size: 360px';
       composer.replaceWith(column);
       column.append(composer);
     });
