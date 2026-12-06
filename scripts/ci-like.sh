@@ -27,7 +27,12 @@
 # The repository is copied in without .git (tracked and untracked files that git does not ignore, so work not yet
 # committed is included), made a repository of one commit there, installed and built from scratch: the Mac's
 # node_modules never enter the container. pnpm's store is kept in a Docker volume (tanrei-ci-like-pnpm-store), so a
-# second run does not download it again. The container is removed when the run ends, whatever its result.
+# second run does not download it again. The container is removed when the run ends, whatever its result, and when
+# the run is stopped: on SIGINT, SIGTERM or SIGHUP at once (the long steps are waited on so that a signal is not held
+# until they end), and on a kill no shell can trap (SIGKILL of the script or of its process group, as a tool that
+# stops a command may send) by a watchdog in a process group of its own, which removes the container once the
+# script's process is gone. Only this run's container is removed: by its name while the script runs, and by the id
+# `docker run` gave it once the script is gone (a later run could be given the same process id, and so the same name).
 #
 # The docs site's browser tests (apps/docs/test/browser, node:test driving Playwright) run the same way with `--docs`
 # first, as a docs-browser job of ci.yml runs them, in the same container setup:
@@ -69,16 +74,41 @@ command -v docker >/dev/null || { echo "ci-like: docker is not installed" >&2; e
 name="tanrei-ci-like-$$"
 home=/home/pwuser
 repo="$home/repo"
+archive=
 cleanup() {
+  [ -z "$archive" ] || rm -f "$archive"
   if [ "${CI_LIKE_KEEP:-}" = 1 ]; then echo "ci-like: kept the container $name"; else docker rm -f "$name" >/dev/null 2>&1 || true; fi
 }
 trap cleanup EXIT
+# A trapped signal ends the run through the EXIT trap. Bash runs a trap only once the foreground command has ended,
+# so the long steps go through `waited`: started in the background and waited on, a wait a signal interrupts.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+waited() {
+  "$@" &
+  wait "$!"
+}
 
 step() { echo "ci-like: $(date +%H:%M:%S) $*"; }
 step "$mode: $image, --cpus=$cpus, $workers workers${TANREI_HARSH:+, harsh mode}${TEST_SHARD:+, shard $TEST_SHARD}${DOCS_ENGINES:+, $DOCS_ENGINES}"
 # --ipc=host: Chromium runs out of shared memory in a container without it (as ci.yml runs it).
-docker run -d --name "$name" --cpus "$cpus" --ipc=host --init \
-  -v tanrei-ci-like-pnpm-store:/pnpm-store "$image" sleep infinity >/dev/null
+id="$(docker run -d --name "$name" --cpus "$cpus" --ipc=host --init \
+  -v tanrei-ci-like-pnpm-store:/pnpm-store "$image" sleep infinity)"
+# The watchdog: SIGKILL cannot be trapped, so a process outside the script's process group (`set -m` gives the
+# background job one of its own; the subshell's exit leaves it to init, outside the script's process tree) polls the
+# script's process and removes this run's container, by id, once it is gone.
+if [ "${CI_LIKE_KEEP:-}" != 1 ]; then
+  launcher=$$
+  (
+    set -m
+    (
+      trap '' INT HUP
+      while kill -0 "$launcher" 2>/dev/null; do sleep 2; done
+      docker rm -f "$id" >/dev/null 2>&1 || true
+    ) </dev/null >/dev/null 2>&1 &
+  )
+fi
 
 step "copying the repository in"
 # The files git would commit (tracked, and untracked ones it does not ignore), as one tar file; not .git.
@@ -86,11 +116,11 @@ archive="$(mktemp "${TMPDIR:-/tmp}/ci-like.XXXXXX")"
 (cd "$root" && git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' file; do
   [ -e "$file" ] && printf '%s\0' "$file"
 done | COPYFILE_DISABLE=1 tar --no-xattrs --null -T - -cf "$archive")
-docker cp "$archive" "$name:/tmp/repo.tar" >/dev/null
+waited docker cp "$archive" "$name:/tmp/repo.tar" >/dev/null
 rm -f "$archive"
-docker exec "$name" sh -c "mkdir -p $repo && tar -xf /tmp/repo.tar -C $repo && rm /tmp/repo.tar && chown -R pwuser:pwuser $repo /pnpm-store && npm install -g --silent pnpm@$pnpm_version >/dev/null"
+waited docker exec "$name" sh -c "mkdir -p $repo && tar -xf /tmp/repo.tar -C $repo && rm /tmp/repo.tar && chown -R pwuser:pwuser $repo /pnpm-store && npm install -g --silent pnpm@$pnpm_version >/dev/null"
 
-as_user=(docker exec -u pwuser -e HOME="$home" -e CI=1)
+as_user=(waited docker exec -u pwuser -e HOME="$home" -e CI=1)
 passed='^(TANREI_HARSH|PLAYWRIGHT_)'
 [ "$mode" = docs ] && passed='^(TANREI_|PLAYWRIGHT_|DOCS_ENGINES$|TEST_SHARD$)'
 for var in $(compgen -e | grep -E "$passed" || true); do as_user+=(-e "$var=${!var}"); done
@@ -125,7 +155,7 @@ fi
 if [ "$status" != 0 ] || [ "${CI_LIKE_ALWAYS_COPY:-}" = 1 ]; then
   out="${CI_LIKE_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/ci-like.XXXXXX")}"
   mkdir -p "$out"
-  docker cp "$name:$results" "$out/" >/dev/null 2>&1 && echo "ci-like: test-results copied to $out/test-results"
+  waited docker cp "$name:$results" "$out/" >/dev/null 2>&1 && echo "ci-like: test-results copied to $out/test-results"
 fi
 step "done (exit $status)"
 exit "$status"
