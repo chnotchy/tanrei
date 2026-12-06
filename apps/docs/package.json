@@ -17,7 +17,8 @@
     "test": "pnpm test:node && node ../../packages/tools/src/font-faces.js src/styles/fonts.generated.css --icon-glyphs ../../packages/web/src/generated/glyphs.json,src/generated/glyphs.json --full-icons src/styles/icons-full.generated.css --text-cut 'Noto Sans JP:ja' --text-from ../../specs,src/content/docs,!src/content/docs/ja,!src/content/docs/zh-cn,src/content/blog,!src/content/blog/ja,!src/content/blog/zh-cn --check-systems && astro build && pnpm test:browser",
     "fonts": "node ../../packages/tools/src/font-faces.js src/styles/fonts.generated.css --icon-glyphs ../../packages/web/src/generated/glyphs.json,src/generated/glyphs.json --full-icons src/styles/icons-full.generated.css --text-cut 'Noto Sans JP:ja' --text-from ../../specs,src/content/docs,!src/content/docs/ja,!src/content/docs/zh-cn,src/content/blog,!src/content/blog/ja,!src/content/blog/zh-cn",
     "links": "tanrei-links update",
-    "fixtures": "node scripts/fixture-documents.mjs"
+    "fixtures": "node scripts/fixture-documents.mjs",
+    "test:ci-like": "bash ../../scripts/ci-like.sh --docs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
