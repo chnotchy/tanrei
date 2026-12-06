@@ -1389,10 +1389,10 @@ The text input's own height routine was not moved onto `auto-height.ts` in this 
 - **Focus** is not delegated; a `mousedown` on the capsule's own ground is passed on with `focusAt()`, its default
   prevented. Focus on the capsule is `data-focused`, from the typing area's `focusin` / `focusout` — not
   `:focus-within`, which also holds while a Button or a file item's action has focus.
-- **The layouts.** The typing area and the send button never move in the DOM; the attach button and the counter are
-  drawn before and after it (`inline`) or in `.row` beneath (`stacked`), so the Tab order is the drawn order. Which one
-  is read by a ResizeObserver of the capsule and its parts against probes of the lengths (the counter measured at
-  `maxLength` characters, so no count moves the layout): a CSS container query could not move the focus order.
+- **The layouts.** One flex box `.line`, each part placed by its `order`; the element puts the groups in the drawn
+  order (the Tab order). The stacked width, measured against probes (the counter at `maxLength` characters), is a
+  container query (`stackedSheet()`), so the turn needs no write in a resize report. Its container, `.lines`, has no
+  width of its own: `extentOf()` writes the parts' least and most widths beside it (`.extent`), never for a width.
 - **No custom property on the capsule**, which every member would inherit; the one written for the members is the hit-
   area cap (`TARGET_CAPS`, `rowTargets()`), on the members and their rows. The corner and glow come from `heldShape()`
   and `heldFocusGlow()`. The one length a stylesheet cannot know, a line of the typing area's text, is written as rules

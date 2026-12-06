@@ -67,6 +67,58 @@ const state = (on: string, condition: 'standard' | 'error', name: '' | 'hovered'
   }`;
 };
 
+/**
+ * CCM-3: the stacked layout, wherever `on` (a selector of the capsule) holds: the typing area and the send button on the
+ * first line, and a break that puts everything else on the lines beneath — the attach button and the leading Buttons
+ * from the row's start, wrapping actions.gap apart, the end group at the end of the last line. One box holds both, and
+ * each part is placed by its order, so the same rules draw it whatever order the parts stand in. The line and the row
+ * stand container.row-gap apart: actions.gap above and below the break's empty line, less what the first line's parts
+ * give back below them. The typing area stands container.padding-inline from the start edge, inside the row's padding.
+ * The line's parts reach toward the row no further than the middle of container.row-gap, and the row's toward the line.
+ */
+const stackedRules = (on: string): string => {
+  const half = `calc(${T('container-row-gap')} / 2)`;
+  return `
+  ${on} .line {
+    flex-wrap: wrap;
+    gap: ${T('actions-gap')};
+    padding-inline-start: ${T('container-padding-inline-with-button')};
+  }
+  ${on} .line::after {
+    content: '';
+    order: 2;
+    flex-basis: 100%;
+  }
+  ${on} .line > .typing {
+    order: 0;
+    margin-inline-start: calc(${T('container-padding-inline')} - ${T('container-padding-inline-with-button')});
+    margin-block-end: calc(${T('input-padding-block')} + ${T('container-row-gap')} - 2 * ${T('actions-gap')});
+  }
+  ${on} .line > .send {
+    order: 1;
+    margin-block-end: calc(${T('container-row-gap')} - 2 * ${T('actions-gap')});
+    margin-inline-start: calc(${T('container-gap')} - ${T('actions-gap')});
+    ${TARGET_CAPS.bottom}: ${half};
+  }
+  ${on} .line > .start {
+    display: contents;
+    ${TARGET_CAPS.top}: ${half};
+  }
+  ${on} .line > .start > tanrei-file-picker,
+  ${on} .line > .start ::slotted([slot='leading']) {
+    order: 3;
+    align-self: center;
+  }
+  ${on} .line > .end {
+    order: 4;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-self: center;
+    margin-inline-start: auto;
+    ${TARGET_CAPS.top}: ${half};
+  }`;
+};
+
 /** What is drawn nowhere and still read: the live region (CCM-30). It names its place, so it widens nothing (src/scroll-box.test.ts). */
 const unseen = `
     position: absolute;
@@ -216,9 +268,28 @@ export const styles = css`
     display: none !important;
   }
 
+  /* CCM-4: the query container of the layout — the capsule's inline size, never the window's (stackedSheet()). A box
+     inside the capsule, so that the strip is as wide as its items make it, and the capsule as wide as both (.extent). */
+  .lines {
+    container-type: inline-size;
+  }
+  /* CCM-1: as wide as the line's parts, where the capsule is as wide as what it holds (a box as wide as its content): a
+     query container has no width of its own, so the element writes the line's least and most widths, as it measured
+     them, as this grid's one track, which takes no room and draws nothing. */
+  .extent {
+    display: grid;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   /* ── The line being written (CCM-2, CCM-3) ── the typing area takes the room the others leave, with
      input.padding-block above its first line and below its last. Inline it stands between its two groups; stacked,
-     before the send button alone. Everything beside it stays at the bottom edge of the line as the text grows. */
+     before the send button alone, with the row beneath in the same box (stackedRules()). Everything beside it stays
+     at the bottom edge of the line as the text grows. Each part is placed by its order, never by where it stands among
+     the others: the layout is drawn from the capsule's width by the stylesheet, in the frame the width changes, and the
+     element puts the parts in the order of what is drawn, for the focus order, after that frame's layout (CCM-4). */
   .line {
     display: flex;
     align-items: flex-end;
@@ -228,10 +299,13 @@ export const styles = css`
   .line[data-start] {
     padding-inline-start: ${t('container-padding-inline-with-button')};
   }
+  /* The typing area is the embedded text input itself, its input.padding-block a margin of its own here: a box round it
+     would be one more box above it that settling reads (src/primitives/motion.ts) for each composer. */
   .typing {
+    order: 1;
     flex: 1 1 0;
     min-inline-size: 0;
-    padding-block: ${t('input-padding-block')};
+    margin-block: ${t('input-padding-block')};
   }
   /* A group of Buttons, and the counter among them: centred on one line, actions.gap apart. */
   .group {
@@ -246,35 +320,19 @@ export const styles = css`
   .line > .start {
     margin-inline-end: ${t('container-gap')};
   }
-  .line > .end,
-  .line > .typing + .send {
+  .line > .end {
+    order: 2;
     margin-inline-start: ${t('container-gap')};
   }
-  .line > .end + .send {
+  .line > .send {
+    order: 3;
+    margin-inline-start: ${t('container-gap')};
+  }
+  .line[data-end] > .send {
     margin-inline-start: ${t('actions-gap')};
-  }
-
-  /* ── The row beneath (CCM-3) ── stacked: everything but the send button, container.row-gap below the line. The
-     attach button and the leading actions from its start, wrapping onto further lines where the row is too short;
-     the counter and the trailing actions together at the end of the last line. Nothing is cut, shrunk or hidden. */
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: ${t('actions-gap')};
-    min-inline-size: 0;
-    margin-block-start: ${t('container-row-gap')};
-    padding-inline: ${t('container-padding-inline-with-button')};
-    cursor: default;
-  }
-  .row > .end {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    margin-inline-start: auto;
   }
   /* CCM-7, CCM-8: a Button keeps the size, the variant and the width the product gave it; none shrinks. */
   .group > tanrei-file-picker,
-  .row > tanrei-file-picker,
   ::slotted([slot='leading']),
   ::slotted([slot='trailing']),
   ::slotted([slot='send']),
@@ -285,16 +343,11 @@ export const styles = css`
   /* BTN-5: each Button of a group, or of the row beneath, reaches its target toward the next no further than the middle
      of actions.gap. They stand in several slots and groups, so every one takes the half gap on both sides; toward the
      typing area and the capsule's edge that is less than the room there. */
-  ${rowTargets(':is(.group, .row) > :is(tanrei-file-picker, tanrei-button)', `${t('actions-gap')}`)}
+  ${rowTargets('.group > :is(tanrei-file-picker, tanrei-button)', `${t('actions-gap')}`)}
   ${rowTargets('::slotted([slot])', `${t('actions-gap')}`)}
-  /* Stacked, the line and the row beneath stand container.row-gap apart: what each holds reaches toward the other no
-     further than the middle of it (the line's and the row's caps, inherited by every Button in them). */
-  .line:has(+ .row) {
-    ${unsafeCSS(TARGET_CAPS.bottom)}: calc(${t('container-row-gap')} / 2);
-  }
-  .row {
-    ${unsafeCSS(TARGET_CAPS.top)}: calc(${t('container-row-gap')} / 2);
-  }
+  /* CCM-3: stacked by layout="stacked" (data-turn), or by the capsule's width (the element's stylesheet of the width,
+     stackedSheet()). */
+  ${unsafeCSS(stackedRules(".capsule[data-turn='stacked']"))}
   /* CCM-35: the glyph that goes out while the send and the stop button change places, drawn in place over the one that
      comes in (the Button centres both in its icon box) until its fade has ended. */
   .send > tanrei-button > [data-leaving] {
@@ -361,6 +414,9 @@ export const styles = css`
   .probe[data-of='gap'] {
     inline-size: ${t('actions-gap')};
   }
+  .probe[data-of='edge'] {
+    inline-size: ${t('container-padding-inline-with-button')};
+  }
   .widest {
     position: absolute;
     inset-block-start: 0;
@@ -422,21 +478,35 @@ export const styles = css`
   }
 `;
 
-/** The stylesheet of each line measured, shared by every instance that measured it. */
-const measuredSheets = new Map<string, CSSStyleSheet>();
+/** The stylesheets constructed from what instances measured, by their text, each shared by every instance that measured the same. */
+const sharedSheets = new Map<string, CSSStyleSheet>();
+
+/** One constructed stylesheet of `text`, shared; null where a browser cannot construct one. */
+const sharedSheet = (text: string): CSSStyleSheet | null => {
+  if (typeof CSSStyleSheet === 'undefined') return null;
+  let sheet = sharedSheets.get(text);
+  if (!sheet) {
+    sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    sharedSheets.set(text, sheet);
+  }
+  return sheet;
+};
 
 /**
  * CCM-41: the rules of `measured()` for a line of `line` (a length in px), as one constructed stylesheet that every
  * composer whose typing area has that line adopts — so a page of a hundred composers holds the sheets one holds. Null
  * where a browser cannot construct a stylesheet: the line of no height then stands.
  */
-export const measuredSheet = (line: string): CSSStyleSheet | null => {
-  if (typeof CSSStyleSheet === 'undefined') return null;
-  let sheet = measuredSheets.get(line);
-  if (!sheet) {
-    sheet = new CSSStyleSheet();
-    sheet.replaceSync(measured(line));
-    measuredSheets.set(line, sheet);
-  }
-  return sheet;
-};
+export const measuredSheet = (line: string): CSSStyleSheet | null => sharedSheet(measured(line));
+
+/**
+ * CCM-4: the stacked layout while the capsule is narrower than `under` (a length in px: the larger of
+ * `layout.inline-min-width` and what the inline layout needs beside the typing area, as the element measured them), for
+ * a capsule whose layout its width decides (`data-turn="auto"`). A custom property cannot stand in a `@container`
+ * condition, so the width is written in the rule as a number; and the layout turns in the layout of the frame the
+ * capsule's width changes in, so that nothing is written in a resize observer's report for it. Shared as
+ * `measuredSheet()` is; null where a browser cannot construct a stylesheet.
+ */
+export const stackedSheet = (under: string): CSSStyleSheet | null =>
+  sharedSheet(`@container (inline-size < ${under}) {${stackedRules(".capsule[data-turn='auto']")}\n}`);
