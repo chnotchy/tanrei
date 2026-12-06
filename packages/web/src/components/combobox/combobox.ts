@@ -1599,9 +1599,9 @@ export class TanreiCombobox extends TanreiElement {
     if (this.hasEntries && !this.readOnly && !this.inert_) {
       const sentence = this.words.get('entryRemoveLabel', this.removeLabel);
       if (!sentence) this.words.missing('entryRemoveLabel', DEBUG && { prop: 'removeLabel', id: 'CMB-79', effect: 'each chosen value\'s remove action is drawn and works, and has no accessible name' });
-      else {
-        if (DEBUG) reportPlaces(this, 'CMB-79', 'removeLabel', sentence, wordPlaces.entryRemoveLabel ?? [], 'each remove action is named with it as it is written');
-        for (const place of placeFaults(sentence, wordPlaces.entryRemoveLabel ?? []).absent) DEBUG && report(this, 'CMB-79', `removeLabel has no place {${place}}, so every remove action has the same name; write it as "Remove {${place}}"`);
+      else if (DEBUG) {
+        reportPlaces(this, 'CMB-79', 'removeLabel', sentence, wordPlaces.entryRemoveLabel ?? [], 'each remove action is named with it as it is written');
+        for (const place of placeFaults(sentence, wordPlaces.entryRemoveLabel ?? []).absent) report(this, 'CMB-79', `removeLabel has no place {${place}}, so every remove action has the same name; write it as "Remove {${place}}"`);
       }
     }
     if (DEBUG && changed.has('filter') && !FILTERS.includes(this.filter)) report(this, 'CMB-56', `filter "${this.filter}" is not contains or none; it behaves as "contains"`);
