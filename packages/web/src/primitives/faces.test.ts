@@ -199,4 +199,42 @@ test.describe('FacesWatch', () => {
     expect(deleted.marquee.drawn, 'the fallback draws the marquee text again').toBe(fallback.marquee.drawn);
     expectMeasuredAsDrawn(deleted, 'once the face was taken out');
   });
+
+  test('the set of fonts has its own methods back once no component that measures text is connected', async ({ page }) => {
+    await page.route(PAGE, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: pageHtml(interFile()) }));
+    await page.goto(PAGE);
+    const methods = await page.evaluate(async (markup) => {
+      await Promise.all(['tanrei-marquee-text', 'tanrei-description-list', 'tanrei-breadcrumbs'].map((tag) => customElements.whenDefined(tag)));
+      const own = () => ['add', 'delete', 'clear'].filter((name) => Object.prototype.hasOwnProperty.call(document.fonts, name));
+      const host = document.getElementById('host')!;
+      const before = own();
+      host.innerHTML = markup;
+      const connected = own();
+      host.replaceChildren();
+      const disconnected = own();
+      // A script that stands in front of `add` while the components are connected keeps its method when they leave,
+      // and still reaches the set's own.
+      host.innerHTML = markup;
+      const theirs = document.fonts.add;
+      let called = 0;
+      document.fonts.add = function (this: FontFaceSet, face: FontFace) {
+        called++;
+        return theirs.call(this, face);
+      };
+      const stoodInFront = document.fonts.add;
+      host.replaceChildren();
+      const kept = document.fonts.add === stoodInFront;
+      const face = new FontFace('Tanrei Unused', 'local(Tanrei Unused)');
+      document.fonts.add(face);
+      return { before, connected, disconnected, kept, called, added: document.fonts.has(face) };
+    }, MARKUP);
+    expect(methods).toEqual({
+      before: [],
+      connected: ['add', 'delete', 'clear'],
+      disconnected: [],
+      kept: true,
+      called: 1,
+      added: true,
+    });
+  });
 });
