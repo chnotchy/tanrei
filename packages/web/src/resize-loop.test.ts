@@ -40,6 +40,8 @@ interface Step {
    * that a mutation observer hears (a text size set on one of them, a token written on it).
    */
   styles?: Record<string, string>;
+  /** The properties of elements in the element, by selector, set together: a submenu the product opens or closes. */
+  set?: Record<string, Record<string, unknown>>;
   /**
    * Tokens written on the document's root, an empty value taking one off: what changes the size of every element that
    * reads them with no change of the DOM below the root.
@@ -840,6 +842,78 @@ const SUBJECTS: Subject[] = [
     fill: false,
     steps: boxSteps(400, 120, (long) => ({ text: long ? `${LONG} ${LONG}` : SHORT })),
   },
+  {
+    // Below an anchor that moves with the box's width, a submenu open from the first frame: its surface is placed
+    // against its item by the follow loop (src/primitives/follow.ts), which watches both surfaces' sizes, in the menu's
+    // report of them or in the frame's read phase. The page's rule on the submenu's items changes their labels alone,
+    // and the submenu's surface with them, heard by nothing but the report of that surface; a narrow window turns the
+    // submenu to the other side, or narrows it over the menu (MNU-47), where it is placed at the height its narrowed
+    // items take.
+    name: 'menu, below its anchor, with a submenu open from the first frame, in either direction (MNU-2, MNU-32, MNU-43, MNU-46, MNU-47)',
+    tag: 'tanrei-menu',
+    props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
+    html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="Share" open><tanrei-menu-item label="Copy the link"></tanrei-menu-item><tanrei-menu-item label="Send the photos to everyone in the family"></tanrei-menu-item></tanrei-submenu><tanrei-menu-item label="Paste"></tanrei-menu-item>',
+    before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
+    width: 480,
+    height: 120,
+    fill: false,
+    steps: [
+      { width: 320 },
+      { width: 640 },
+      { width: 480 },
+      { sheet: 'tanrei-submenu > tanrei-menu-item::part(label) { letter-spacing: 2px }' },
+      { sheet: '' },
+      { dir: 'rtl' },
+      { width: 320 },
+      { width: 640 },
+      { sheet: 'tanrei-submenu > tanrei-menu-item::part(label) { letter-spacing: 2px }' },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { zoom: 1.5 },
+      { width: 320 },
+      { dir: 'rtl' },
+      { dir: 'ltr' },
+      { zoom: 1 },
+      { window: { width: 520, height: 600 } },
+      { window: { width: 360, height: 640 } },
+      { dir: 'rtl' },
+      { window: { width: 520, height: 600 } },
+      { dir: 'ltr' },
+      { window: { width: 1280, height: 720 } },
+    ],
+  },
+  {
+    // The same, its submenu opened and closed by the product (MNU-43, MNU-48) once the menu is drawn: the submenu's
+    // surface is placed in the frame of the change, as the box's width changes, the direction flips and a zoom applies
+    // while it is open.
+    name: 'menu, below its anchor, whose submenu the product opens after the menu is drawn, in either direction (MNU-2, MNU-32, MNU-43, MNU-46, MNU-48)',
+    tag: 'tanrei-menu',
+    props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
+    html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="Share"><tanrei-menu-item label="Copy the link"></tanrei-menu-item><tanrei-menu-item label="Send the photos to everyone in the family"></tanrei-menu-item></tanrei-submenu><tanrei-menu-item label="Paste"></tanrei-menu-item>',
+    before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
+    width: 480,
+    height: 120,
+    fill: false,
+    steps: [
+      { set: { 'tanrei-submenu': { open: true } } },
+      { width: 320 },
+      { width: 640 },
+      { set: { 'tanrei-submenu': { open: false } } },
+      { dir: 'rtl' },
+      { set: { 'tanrei-submenu': { open: true } } },
+      { width: 320 },
+      { dir: 'ltr' },
+      { zoom: 1.5 },
+      { set: { 'tanrei-submenu': { open: false } } },
+      { set: { 'tanrei-submenu': { open: true } } },
+      { width: 640 },
+      { zoom: 1 },
+      { window: { width: 420, height: 600 } },
+      { set: { 'tanrei-submenu': { open: false } } },
+      { set: { 'tanrei-submenu': { open: true } } },
+      { window: { width: 1280, height: 720 } },
+    ],
+  },
 ];
 
 /** What a run saw: the loop errors, and the frames in which what the element draws changed — as it was drawn first, and after each change. */
@@ -945,6 +1019,7 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
       if (text) text.textContent = change.text;
     }
     for (const [selector, style] of Object.entries(change.styles ?? {})) probe.element.querySelector(selector)?.setAttribute('style', style);
+    for (const [selector, props] of Object.entries(change.set ?? {})) Object.assign(probe.element.querySelector(selector) ?? {}, props);
     // The harness's own root write, in the same task as the rest of the step, so they all land in one frame.
     if (change.sheet !== undefined) probe.sheet.textContent = change.sheet;
     if (change.root) (window as unknown as { writeRootTokens: (vars: Record<string, string>) => void }).writeRootTokens(change.root);
