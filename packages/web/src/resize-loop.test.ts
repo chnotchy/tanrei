@@ -316,7 +316,7 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
-    name: 'popover, with a button anchor and button actions (POP-7, POP-30)',
+    name: 'popover, with a button anchor and button actions, whose labels the page restyles (POP-7, POP-15, POP-30)',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor', width: 'anchor', closable: true, closeLabel: 'Close' },
     html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,
@@ -338,6 +338,14 @@ const SUBJECTS: Subject[] = [
       { zoom: 1 },
       { window: { width: 900, height: 500 } },
       { window: { width: 1280, height: 720 } },
+      // The page's rule on the actions changes their labels alone, heard by the report of the labels: at the anchor's
+      // width, they turn to a column and back (POP-15).
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('4px')} }` },
+      { sheet: '' },
+      { width: 300 },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('2px')} }` },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('6px')} }` },
+      { sheet: '' },
     ],
   },
   {
@@ -385,7 +393,7 @@ const SUBJECTS: Subject[] = [
     // Its content holds the container at its greatest width, so a change of the actions alone changes no width above
     // them: written on the root, the label size turns the actions (fill: the longer label outgrows its half of the row)
     // to a column and back, and nothing but the actions reports it. The anchor reads no Button token.
-    name: 'popover, as wide as it may be, whose button actions change size alone for a token written on the root (POP-7, POP-15)',
+    name: 'popover, as wide as it may be, whose button actions change size alone for a token written on the root or a rule of the page (POP-7, POP-15)',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
     html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,
@@ -398,12 +406,20 @@ const SUBJECTS: Subject[] = [
       { root: { [LABEL]: '24px' } },
       { root: { [LABEL]: '15px' } },
       { root: { [LABEL]: '' } },
+      // A token written on the root re-renders the popover (the system watch hears the root's style), so it turns the
+      // actions in a turn of its own; the page's rule on the actions changes their labels alone, with nothing to hear it
+      // but the report of the labels, so it turns them in that report.
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('4px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('8px')} }` },
+      { sheet: `tanrei-popover > tanrei-button { ${tracking('1px')} }` },
+      { sheet: '' },
     ],
   },
   {
     // The same, its actions at their own widths (end, a system's choice): a column is as wide as its widest action, so
     // the label size written on the root changes the column's width, and turns the actions to a row and back.
-    name: 'popover, as wide as it may be, whose button actions at their own widths change size alone for a token written on the root (POP-7, POP-15)',
+    name: 'popover, as wide as it may be, whose button actions at their own widths change size alone for a token written on the root or a rule of the page (POP-7, POP-15)',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
     style: '--tanrei-comp-popover-actions-arrangement: end',
@@ -418,6 +434,13 @@ const SUBJECTS: Subject[] = [
       { root: { [LABEL]: '12px' } },
       { root: { [LABEL]: '17px' } },
       { root: { [LABEL]: '' } },
+      // The page's rule on the actions, heard by the report of the labels alone (as above).
+      { sheet: `tanrei-popover > tanrei-button { ${labels('16px')} }` },
+      { sheet: `tanrei-popover > tanrei-button { ${labels('18px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-popover > tanrei-button { ${labels('12px')} }` },
+      { sheet: `tanrei-popover > tanrei-button { ${labels('17px')} }` },
+      { sheet: '' },
     ],
   },
   {

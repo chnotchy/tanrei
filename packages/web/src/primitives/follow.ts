@@ -400,16 +400,30 @@ export class FollowController implements ReactiveController {
       if (this.sizes.get(entry.target) !== size) changed = true;
       this.sizes.set(entry.target, size);
     }
-    if (!changed || !this.active) return;
+    if (changed) this.holdSized(() => this.now());
+  };
+
+  /**
+   * Lets go of the sized elements until the next frame, and runs `during` meanwhile: a report of this observer's own
+   * (`onResize`) checks in it, and a component calls it alone for a write it makes in ANOTHER observer's report that
+   * changes their size (a popover that turns its actions to a column in the report of their labels,
+   * src/primitives/actions.ts `ActionWatch.hold`). A frame reports a box that changed size only if it lies deeper than
+   * every box reported before it in that frame, by any observer of the page: the surface lies above what that report
+   * heard, so a change of its size there would be left undelivered, and the browser would raise "ResizeObserver loop
+   * completed with undelivered notifications". Observed again in the next frame callback, each is reported there once,
+   * as it is, and checked like any other change of size. Called in the report, before its microtasks end.
+   */
+  holdSized(during?: () => void) {
+    if (!this.active) return;
     for (const element of this.sized) this.resizes?.unobserve(element);
-    this.now();
+    during?.();
     if (!this.active || this.reobserve) return;
     this.reobserve = requestAnimationFrame(() => {
       this.reobserve = 0;
       if (!this.active) return;
       for (const element of this.sized) this.resizes?.observe(element);
     });
-  };
+  }
 
   /**
    * Watches one followed element's place: an IntersectionObserver whose root is the viewport cut down to the element's
