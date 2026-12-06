@@ -992,10 +992,12 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
    * style or a token written on it or on an ancestor) — in which an action or a label may be the shallowest box
    * reported, so turning the actions to a column or back, or changing the width of a packed column, would change its
    * size and leave its report undelivered. The popover then lets go of its actions and their labels before it lays them
-   * out (`ActionWatch.hold`), and the frame of the change draws them laid out. The container's width is never written: it
-   * counts the actions in one row by layout alone (`.actions.stacked`, popover.styles.ts), so a change of an action's
-   * own width that keeps the orientation is drawn in the frame of the change, and what is decided in a report of the
-   * container's width (`.width`) changes no width that was reported.
+   * out (`ActionWatch.hold`), and of the surface, which the placement's own observer watches (`holdSize`): the depth a
+   * frame reports at is every observer's, and the surface, whose height the actions turned change, lies above them. The
+   * frame of the change draws them laid out. The container's width is never written: it counts the actions in one row
+   * by layout alone (`.actions.stacked`, popover.styles.ts), so a change of an action's own width that keeps the
+   * orientation is drawn in the frame of the change, and what is decided in a report of the container's width
+   * (`.width`) changes no width that was reported.
    */
   private arrangeAs(container: HTMLElement, close: string, closeSize: ButtonSize, variant: string, arrangement: (typeof ARRANGEMENTS)[number], mayArrange = true) {
     // POP-13: the close button's size, as its token names it; kept for the next render, which writes the same.
@@ -1015,7 +1017,12 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
       // POP-15, end: a column is as wide as its widest action.
       const widest = arrangement === 'end' && measured.stacked ? `${measured.widest}px` : '';
       const drawn = actions.style.getPropertyValue('--_widest');
-      if (!mayArrange && (measured.changed || widest !== drawn)) this.actionWatch.hold([...this.placement$.actions, ...this.actionWatch.labelBoxes]);
+      if (!mayArrange && (measured.changed || widest !== drawn)) {
+        this.actionWatch.hold([...this.placement$.actions, ...this.actionWatch.labelBoxes]);
+        // The surface too, whose size the placement watches with an observer of its own (src/primitives/anchored.ts):
+        // the actions turned change its height, and it lies above the labels the report heard.
+        this.anchored.holdSize();
+      }
       // Turned to a column or back to a row, the actions are assigned again — which WebKit draws the surface anew for.
       if (measured.changed) this.anchored.keep(() => this.assign());
       if (widest) actions.style.setProperty('--_widest', widest);
