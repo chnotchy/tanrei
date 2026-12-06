@@ -227,6 +227,9 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A count of lines, not a size; no dial scales it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0
               }
             }
           },
@@ -252,6 +255,9 @@
             "$extensions": {
               "dev.tanrei.derive": {
                 "fixed": "A count of lines, not a size; no dial scales it."
+              },
+              "dev.tanrei.range": {
+                "minimum": 0
               }
             }
           },

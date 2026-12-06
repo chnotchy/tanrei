@@ -9,7 +9,7 @@
 //   (a value that follows a choice of kind — a `pick` rule — follows the choice the chain makes; a `$value` pins it)
 //   { "scale": n }                           n × whatever was inherited, without restating it (still dial-driven)
 import { SystemError } from './errors.js';
-import { DERIVE, ENUM, REFERENCE, evaluateNumeric, ruleDependencies, unscaledLookup, walkTokens } from './rules.js';
+import { DERIVE, ENUM, RANGE, REFERENCE, VOCABULARY, evaluateNumeric, outOfRange, rangeShapeProblem, ruleDependencies, unscaledLookup, walkTokens } from './rules.js';
 import { expandStateVocabulary, isColorRule } from './states.js';
 import { collectVocabulary, isHeldDocument, materializeVocabulary } from './vocabulary.js';
 
@@ -186,7 +186,7 @@ export function resolveNumericTokens(sources, system) {
   // The documents the layers hold are no part of the system as such: the ones it has are its component documents now.
   for (const name of Object.keys(docs)) if (isHeldDocument(name)) delete docs[name];
   const index = new Map();
-  for (const doc of Object.values(docs)) for (const entry of walkTokens(doc)) index.set(entry.id, entry);
+  for (const [document, doc] of Object.entries(docs)) for (const entry of walkTokens(doc)) index.set(entry.id, { ...entry, document });
   const stateIds = stateIdsOf(docs);
 
   for (const [id, op] of Object.entries(work.tokens)) {
@@ -299,6 +299,25 @@ export function resolveNumericTokens(sources, system) {
     return rule && !('fixed' in rule) && entry.type !== 'typography' ? { rule, type: entry.type } : { value: resolve(id), reference: entry.token.$extensions?.[REFERENCE] };
   });
   for (const id of index.keys()) resolve(id);
+  // A token whose meaning has a bound (`RANGE`: a count or a limit is never below zero) is held to it in every
+  // system, whoever wrote the value. The finding names the token, the value, and where the value at the end of its
+  // alias chain was written: the layer and its file, or the document.
+  const outside = [];
+  for (const [id, { token, type }] of index) {
+    const range = token.$extensions?.[RANGE];
+    const shape = rangeShapeProblem(range, type);
+    if (shape) throw new SystemError(`${id}: ${shape}`);
+    if (!range) continue;
+    const { value } = resolve(id);
+    const how = outOfRange(range, value);
+    if (!how) continue;
+    let end = id;
+    while (isRef(index.get(end).token.$value)) end = refId(index.get(end).token.$value);
+    const layer = work.tokens[end]?.layer ?? index.get(end).token.$extensions?.[VOCABULARY]?.declaredBy;
+    const where = layer ? `layer "${layer}" (${layer}.system.json)` : `the document ${index.get(end).document}`;
+    outside.push(`${id}: ${JSON.stringify(value)} ${how}${end === id ? '' : ` (through {${end}})`}, set in ${where}. The bound is the token's $extensions["${RANGE}"], part of its meaning.`);
+  }
+  if (outside.length) throw new SystemError(outside.join('\n'));
   // Touch ruleDependencies so unknown references inside unused fields still surface.
   for (const [id, { token }] of index) for (const dep of ruleDependencies(token.$extensions?.[DERIVE])) if (!index.has(dep) && !isColorRef(dep)) throw new SystemError(`${id}: rule references unknown token {${dep}}`);
   return docs;

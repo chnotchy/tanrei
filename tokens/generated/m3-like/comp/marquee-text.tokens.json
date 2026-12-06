@@ -27,6 +27,9 @@
             },
             "dev.tanrei.derive": {
               "fixed": "A speed, not a time: the motion dial scales durations, and multiplying a speed by it would slow the text where the dial asks for faster motion."
+            },
+            "dev.tanrei.range": {
+              "exclusiveMinimum": 0
             }
           }
         },
