@@ -77,6 +77,12 @@ interface Subject {
   motion?: boolean;
   /** Markup of the holder's own, before the element (an anchor). */
   before?: string;
+  /**
+   * The page's own resize observer watches a box of the page's around the element, as tall as the element: a product
+   * that lays out by the size of what holds the element. A size the element writes in its report changes that box after
+   * the frame has reported it, or after a deeper box was reported, and leaves it undelivered.
+   */
+  watchedAround?: boolean;
   /** The holder's size; the element fills its width unless `fill` is false. */
   width: number;
   height: number;
@@ -104,6 +110,8 @@ const HEADLINE_LINE = '--tanrei-comp-dialog-headline-typescale-line-height';
 /** The size and line height of the date-time picker's header value (the date or time chosen, drawn large). */
 const HEADER_SIZE = '--tanrei-comp-date-time-picker-header-value-typescale-font-size';
 const HEADER_LINE = '--tanrei-comp-date-time-picker-header-value-typescale-line-height';
+/** The embedded text input's letter spacing: it changes the lines of its placeholder and no size of its text area. */
+const ETI_TRACKING = '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing';
 const WORDS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty';
 /** Changes every subject in a box goes through: narrower and wider, its text, the direction and a zoom. */
 const boxSteps = (wide: number, narrow: number, text: (long: boolean) => Step): Step[] => [
@@ -565,21 +573,52 @@ const SUBJECTS: Subject[] = [
     height: 400,
     steps: [
       ...boxSteps(400, 120, (long) => ({ props: { value: long ? WORDS : 'a' } })),
-      // Empty, it is as tall as its placeholder's lines (ETI-22), which the routine measures and writes.
+      // Empty, it is as tall as its placeholder's lines (ETI-22), by the layout of its placeholder's copy.
       { props: { value: '', placeholder: WORDS } },
       { width: 400 },
       { width: 120 },
       { width: 260 },
       { sheet: 'tanrei-embedded-text-input::part(input) { letter-spacing: 4px }' },
       { sheet: '' },
-      // Its letter spacing, which changes the placeholder's lines and no size of the text area: heard by the report of
-      // the placeholder's copy, which then writes the height.
+      // Its letter spacing, which changes the placeholder's lines: the copy's, which the text area is as tall as.
       { root: { '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing': '4px' } },
       { width: 120 },
       { root: { '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing': '' } },
       { props: { value: WORDS } },
       { sheet: 'tanrei-embedded-text-input::part(input) { letter-spacing: 4px }' },
       { sheet: '' },
+    ],
+  },
+  {
+    // Empty, it is as tall as its placeholder's lines (ETI-22), and a box of the page's around it is watched by the
+    // page: a change of its height must not change that box after the frame has reported it, or a box below it. Its
+    // letter spacing, on the root or on the instance, changes the placeholder's lines and no size of the text area.
+    name: 'embedded-text-input, empty, showing its placeholder, in a box the page watches (ETI-9, ETI-22)',
+    tag: 'tanrei-embedded-text-input',
+    props: { label: 'Notes', multiline: true, value: '', placeholder: WORDS },
+    watchedAround: true,
+    width: 400,
+    height: 400,
+    steps: [
+      { root: { [ETI_TRACKING]: '4px' } },
+      { root: { [ETI_TRACKING]: '' } },
+      { width: 260 },
+      { root: { [ETI_TRACKING]: '4px' } },
+      { width: 120 },
+      { root: { [ETI_TRACKING]: '' } },
+      { width: 400 },
+      { sheet: `tanrei-embedded-text-input { ${ETI_TRACKING}: 4px }` },
+      { width: 260 },
+      { sheet: '' },
+      { dir: 'rtl' },
+      { zoom: 1.5 },
+      { width: 120 },
+      { zoom: 1 },
+      { dir: 'ltr' },
+      { props: { minRows: 2, maxRows: 3 } },
+      { root: { [ETI_TRACKING]: '4px' } },
+      { width: 400 },
+      { root: { [ETI_TRACKING]: '' } },
     ],
   },
   {
@@ -657,7 +696,12 @@ function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
   Object.assign(element, subject.props);
   element.innerHTML = subject.html ?? '';
   if (subject.style) element.setAttribute('style', subject.style);
-  holder.append(element);
+  if (subject.watchedAround) {
+    const around = document.createElement('div');
+    around.append(element);
+    holder.append(around);
+    new ResizeObserver(() => {}).observe(around);
+  } else holder.append(element);
   const sheet = document.createElement('style');
   document.head.append(sheet);
   const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, sheet, append: true, window: null, framed: '' };
