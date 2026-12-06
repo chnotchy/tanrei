@@ -44,6 +44,32 @@ export const ENUM = 'dev.tanrei.enum';
  * values, so a taller control has room for more air inside it.
  */
 export const REFERENCE = 'dev.tanrei.reference';
+/**
+ * The values a `number` token may take where its meaning has a bound: `{ "minimum": n }` or
+ * `{ "exclusiveMinimum": n }`, with JSON Schema's meaning. A count or a limit (lines, characters, layers) is never
+ * below zero; a speed that must move is above it. It is part of the vocabulary — no layer changes it — and every
+ * system that values the token is held to it (`resolveNumericTokens`), whichever layer or document wrote the value.
+ */
+export const RANGE = 'dev.tanrei.range';
+const RANGE_BOUNDS = ['minimum', 'exclusiveMinimum'];
+/** What is wrong with a token's range declaration itself, or null. */
+export function rangeShapeProblem(range, type) {
+  if (range === undefined) return null;
+  if (type !== 'number') return `$extensions["${RANGE}"] applies to a number token, not to a ${type ?? 'token without a $type'}`;
+  if (!range || typeof range !== 'object' || Array.isArray(range)) return `$extensions["${RANGE}"] must be { "minimum": <number> } or { "exclusiveMinimum": <number> }`;
+  const keys = Object.keys(range);
+  if (keys.length !== 1 || !RANGE_BOUNDS.includes(keys[0])) return `$extensions["${RANGE}"] holds one bound, "minimum" or "exclusiveMinimum", not ${JSON.stringify(range)}`;
+  if (typeof range[keys[0]] !== 'number' || !Number.isFinite(range[keys[0]])) return `$extensions["${RANGE}"]: a bound is a finite number, not ${JSON.stringify(range[keys[0]])}`;
+  return null;
+}
+/** How a value falls outside a token's range ("is below its minimum 0"), or null when it is inside or there is no range. */
+export function outOfRange(range, value) {
+  if (!range) return null;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return `is not a finite number`;
+  if ('minimum' in range && value < range.minimum) return `is below its minimum ${range.minimum}`;
+  if ('exclusiveMinimum' in range && value <= range.exclusiveMinimum) return `is not above ${range.exclusiveMinimum}`;
+  return null;
+}
 /** The name a choice-of-kind token currently has, or undefined when the token is not one. */
 export const enumName = (token) => token?.$extensions?.[ENUM]?.values?.[token.$value];
 
@@ -281,6 +307,8 @@ export function checkSources(documents) {
   const problems = [];
   for (const { id, token, type, rationale } of tokens.values()) {
     if (!rationale) problems.push(`${id}: no vocabulary rationale — state why one product needs this distinction`);
+    const shape = rangeShapeProblem(token.$extensions?.[RANGE], type);
+    if (shape) problems.push(`${id}: ${shape}`);
     const rule = token.$extensions?.[DERIVE];
     const value = token.$value;
     if (isRef(value)) continue; // alias: re-pointable, nothing to evaluate
