@@ -11,10 +11,14 @@
 //   - the face is let go: `document.fonts.ready` resolves, and every measurement must be the face's.
 // The face (Inter) covers letters only, so a line of digits — the breadcrumbs' own probe of a line, which an observer of
 // sizes watches — is drawn in the fallback face throughout and cannot report the face's arrival on its own.
+//
+// A face that a script made from its bytes, loaded, and then added to the set of fonts (`document.fonts.add()`) arrives
+// with no event in any engine: it was never loading in the set. Taken out again (`delete()`, `clear()`), it leaves with
+// none either. Each changes the face every text of its family is drawn in all the same.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 const pkg = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file: string) => fs.readFileSync(path.join(pkg, file), 'utf8');
@@ -48,15 +52,52 @@ const MARKUP = `
   <tanrei-description-list id="list"><dl><div><dt>Shipping address</dt><dd>Kyoto</dd></div><div><dt>Order</dt><dd>Open</dd></div></dl></tanrei-description-list>
   <tanrei-breadcrumbs id="trail"><a href="#home">Home</a><a href="#library">Library</a><span>Typography</span></tanrei-breadcrumbs>`;
 
+/** The page: the tokens, the fallback face embedded, the package's bundle; every text asks for the face first. */
+const pageHtml = (font: Buffer) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${read('dist/tokens.css')}</style>
+  <style>@font-face { font-family: "${WIDE}"; src: url(data:font/woff2;base64,${font.toString('base64')}) format("woff2"); size-adjust: 140%; }
+  :root { --tanrei-ref-typeface-plain: "${FAMILY}", "${WIDE}"; } body { font-family: "${FAMILY}", "${WIDE}"; line-height: 1.5; }</style></head>
+  <body><main id="host"></main><script type="module">${read('dist/tanrei.bundle.js')}</script></body></html>`;
+
+/** What each component measured, and what the same component measures when it is connected now. */
+const readings = (page: Page) =>
+  page.evaluate(async () => {
+    const marquee = document.getElementById('marquee')! as HTMLElement & { textWidth: number };
+    const text = marquee.shadowRoot!.querySelector('.text')!;
+    const list = document.getElementById('list')!;
+    const trail = document.getElementById('trail')!;
+    const sizer = (el: Element) => (el.shadowRoot!.querySelector('.sizer') as SVGElement).style.inlineSize;
+    // The same list and trail, connected now: what they measure is what the face draws.
+    const fresh = document.createElement('div');
+    fresh.innerHTML = list.outerHTML.replace('id="list"', '') + trail.outerHTML.replace('id="trail"', '');
+    document.body.append(fresh);
+    await Promise.all([...fresh.children].map((el) => (el as unknown as { updateComplete: Promise<unknown> }).updateComplete));
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const freshList = fresh.children[0]!;
+    const freshTrail = fresh.children[1]!;
+    const out = {
+      marquee: { measured: Math.round(marquee.textWidth * 10) / 10, drawn: Math.round(text.getBoundingClientRect().width * 10) / 10 },
+      list: { measured: list.getAttribute('data-stacks-below'), drawn: freshList.getAttribute('data-stacks-below') },
+      trail: { measured: sizer(trail), drawn: sizer(freshTrail) },
+    };
+    fresh.remove();
+    return out;
+  });
+
+type Readings = Awaited<ReturnType<typeof readings>>;
+
+/** Every component measured what the face (or the fallback) draws now; each one that did not is named. */
+function expectMeasuredAsDrawn(now: Readings, when: string) {
+  expect.soft(now.marquee.measured, `${when}: the marquee text measured its text as it is drawn`).toBe(now.marquee.drawn);
+  expect.soft(now.list.measured, `${when}: the description list measured its widest term as it is drawn`).toBe(now.list.drawn);
+  expect.soft(now.trail.measured, `${when}: the breadcrumbs measured their levels as they are drawn`).toBe(now.trail.drawn);
+}
+
 test.describe('FacesWatch', () => {
   test('a text measured while its face loads is measured again once the faces are ready, though no loadingdone says so', async ({ page }) => {
     let release!: () => void;
     const held = new Promise<void>((done) => (release = done));
     const font = interFile();
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${read('dist/tokens.css')}</style>
-      <style>@font-face { font-family: "${WIDE}"; src: url(data:font/woff2;base64,${font.toString('base64')}) format("woff2"); size-adjust: 140%; }
-      :root { --tanrei-ref-typeface-plain: "${FAMILY}", "${WIDE}"; } body { font-family: "${FAMILY}", "${WIDE}"; line-height: 1.5; }</style></head>
-      <body><main id="host"></main><script type="module">${read('dist/tanrei.bundle.js')}</script></body></html>`;
+    const html = pageHtml(font);
     await page.addInitScript(SWALLOW_LOADINGDONE, FAMILY);
     await page.route(PAGE, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
     await page.route(FACE_FILE, async (route) => {
@@ -84,32 +125,7 @@ test.describe('FacesWatch', () => {
     );
     expect(before, 'the components were connected and measured while the face was loading').toEqual({ status: 'loading', faceStatus: 'loading', statusAfter: 'loading' });
 
-    /** What each component measured, and what the same component measures when it is connected now. */
-    const readings = () =>
-      page.evaluate(async () => {
-        const marquee = document.getElementById('marquee')! as HTMLElement & { textWidth: number };
-        const text = marquee.shadowRoot!.querySelector('.text')!;
-        const list = document.getElementById('list')!;
-        const trail = document.getElementById('trail')!;
-        const sizer = (el: Element) => (el.shadowRoot!.querySelector('.sizer') as SVGElement).style.inlineSize;
-        // The same list and trail, connected now: what they measure is what the face draws.
-        const fresh = document.createElement('div');
-        fresh.innerHTML = list.outerHTML.replace('id="list"', '') + trail.outerHTML.replace('id="trail"', '');
-        document.body.append(fresh);
-        await Promise.all([...fresh.children].map((el) => (el as unknown as { updateComplete: Promise<unknown> }).updateComplete));
-        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-        const freshList = fresh.children[0]!;
-        const freshTrail = fresh.children[1]!;
-        const out = {
-          marquee: { measured: Math.round(marquee.textWidth * 10) / 10, drawn: Math.round(text.getBoundingClientRect().width * 10) / 10 },
-          list: { measured: list.getAttribute('data-stacks-below'), drawn: freshList.getAttribute('data-stacks-below') },
-          trail: { measured: sizer(trail), drawn: sizer(freshTrail) },
-        };
-        fresh.remove();
-        return out;
-      });
-
-    const fallback = await readings();
+    const fallback = await readings(page);
     // The race happened: what was measured is the fallback face's, not the face's (the face is not there yet, so the
     // fresh copies measure the fallback too — compared after the face arrives below).
     release();
@@ -120,15 +136,67 @@ test.describe('FacesWatch', () => {
       await new Promise((done) => setTimeout(done, 0));
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     }, FAMILY);
-    const after = await readings();
+    const after = await readings(page);
 
     // The face draws the text narrower than the fallback did: each component had a fallback measurement to replace.
     expect(after.marquee.drawn, 'the face draws the marquee text narrower than its fallback').toBeLessThan(fallback.marquee.measured - 10);
     expect(after.list.drawn, 'the face draws the widest term narrower than its fallback').not.toBe(fallback.list.measured);
     expect(after.trail.drawn, 'the face draws the trail narrower than its fallback').not.toBe(fallback.trail.measured);
     // And every component measured it again.
-    expect(after.marquee.measured, 'the marquee text measured its text in the face').toBe(after.marquee.drawn);
-    expect(after.list.measured, 'the description list measured its widest term in the face').toBe(after.list.drawn);
-    expect(after.trail.measured, 'the breadcrumbs measured their levels in the face').toBe(after.trail.drawn);
+    expectMeasuredAsDrawn(after, 'once the face arrived');
+  });
+
+  test('a text is measured again when a script adds a face it has already loaded, and when it takes the face out', async ({ page }) => {
+    const font = interFile();
+    const html = pageHtml(font);
+    await page.route(PAGE, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+    await page.goto(PAGE);
+
+    await page.evaluate(async ({ markup, wide }) => {
+      await document.fonts.load(`16px "${wide}"`, 'a0');
+      await document.fonts.ready;
+      await Promise.all(['tanrei-marquee-text', 'tanrei-description-list', 'tanrei-breadcrumbs'].map((tag) => customElements.whenDefined(tag)));
+      document.getElementById('host')!.innerHTML = markup;
+      const hosts = ['marquee', 'list', 'trail'].map((id) => document.getElementById(id) as unknown as { updateComplete: Promise<unknown> });
+      await Promise.all(hosts.map((host) => host.updateComplete));
+      // Long past the measurement and the frames after it: the face is added to a page at rest.
+      for (let frame = 0; frame < 10; frame++) await new Promise((done) => requestAnimationFrame(done));
+    }, { markup: MARKUP, wide: WIDE });
+    const fallback = await readings(page);
+    expectMeasuredAsDrawn(fallback, 'in the fallback face');
+
+    /** Runs `change` on the page's set of fonts, and waits until the components could have measured again. */
+    const change = (what: 'add' | 'delete') =>
+      page.evaluate(
+        async ({ what, family, bytes, letters }) => {
+          const kept = window as unknown as { addedFace?: FontFace };
+          if (what === 'add') {
+            const data = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0));
+            const face = new FontFace(family, data, { unicodeRange: letters });
+            await face.load();
+            const loaded = face.status;
+            kept.addedFace = face;
+            document.fonts.add(face);
+            for (let frame = 0; frame < 3; frame++) await new Promise((done) => requestAnimationFrame(done));
+            return loaded;
+          }
+          document.fonts.delete(kept.addedFace!);
+          for (let frame = 0; frame < 3; frame++) await new Promise((done) => requestAnimationFrame(done));
+          return 'deleted';
+        },
+        { what, family: FAMILY, bytes: font.toString('base64'), letters: LETTERS },
+      );
+
+    expect(await change('add'), 'the face had loaded before it was added').toBe('loaded');
+    const added = await readings(page);
+    expect(added.marquee.drawn, 'the added face draws the marquee text narrower than its fallback').toBeLessThan(fallback.marquee.drawn - 10);
+    expect(added.list.drawn, 'the added face draws the widest term narrower than its fallback').not.toBe(fallback.list.drawn);
+    expect(added.trail.drawn, 'the added face draws the trail narrower than its fallback').not.toBe(fallback.trail.drawn);
+    expectMeasuredAsDrawn(added, 'once the face was added');
+
+    await change('delete');
+    const deleted = await readings(page);
+    expect(deleted.marquee.drawn, 'the fallback draws the marquee text again').toBe(fallback.marquee.drawn);
+    expectMeasuredAsDrawn(deleted, 'once the face was taken out');
   });
 });
