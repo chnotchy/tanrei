@@ -1772,11 +1772,16 @@ export class TanreiChatComposer extends ComposedElement implements PlacingGroup 
    * "ResizeObserver loop completed with undelivered notifications". So it is not observed while its height is written,
    * and is observed again in the next frame's read phase, while it is still watched: reported then at the height it was
    * given, and measured as on any other report (`measure()`).
+   *
+   * Only once it has been reported: the embedded text input says its lines when it is first drawn too, in the turn of
+   * its render, before the typing area's first report, which then carries the height it was given. Held there, that
+   * first report came a frame after the other boxes' first reports, and `measure()` read the typing area's line once
+   * more for every chat composer built.
    */
   private holdInput() {
     const input = this.input;
     const watch = TanreiChatComposer.sizeWatch;
-    if (!input || !watch || !this.watched.includes(input) || TanreiChatComposer.owners.get(input) !== this) return;
+    if (!input || !watch || !this.sizes.has(input) || !this.watched.includes(input) || TanreiChatComposer.owners.get(input) !== this) return;
     watch.unobserve(input);
     readInPhase(this.inputHeld, () => {
       if (this.watched.includes(input) && TanreiChatComposer.owners.get(input) === this) watch.observe(input);
