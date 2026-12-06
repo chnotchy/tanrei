@@ -262,8 +262,6 @@ export class TanreiEmbeddedTextInput extends TanreiElement {
   /** The input each watched element belongs to. */
   private static readonly natives = new WeakMap<Element, TanreiEmbeddedTextInput>();
   private watched: Element | null = null;
-  /** ETI-22: what the placeholder's copy holds, a box as tall as its lines, watched while it is drawn. */
-  private watchedCopy: Element | null = null;
   /** ETI-27: the product's own text element, written as a child for a page without script. */
   private readonly children$ = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => this.adopt());
   /** ETI-27: `value` was given — as an attribute or as a property — so a child's text is not taken. */
@@ -618,13 +616,11 @@ export class TanreiEmbeddedTextInput extends TanreiElement {
 
   /**
    * ETI-9: a width, a text size or a text style that changed is a height that changes at once; so is being shown again.
-   * ETI-22: while the placeholder shows, a text style that changes its lines changes no size of the native element (it
-   * is as tall as the lines written), so the lines of the placeholder's copy are watched too.
+   * ETI-22: while the placeholder shows, the native element is as tall as the lines of the placeholder's copy by the
+   * layout alone, so a text style that changes those lines changes its size too, in the layout of the same frame.
    */
   private watch() {
-    const input = this.textarea;
-    this.watched = this.observe(this.watched, input);
-    this.watchedCopy = this.observe(this.watchedCopy, input && this.renderRoot.querySelector('.hint > .lines'));
+    this.watched = this.observe(this.watched, this.textarea);
   }
 
   /** Watches `now` in place of `before`, and answers it. */
@@ -646,13 +642,12 @@ export class TanreiEmbeddedTextInput extends TanreiElement {
 
   private unwatch() {
     this.watched = this.observe(this.watched, null);
-    this.watchedCopy = this.observe(this.watchedCopy, null);
   }
 
   /**
-   * ETI-9, ETI-22: the native element changes size in its own report — where the browser does not size it by its text,
-   * as while its placeholder shows — so it is not observed until the next frame's read phase, where it is observed
-   * again, while it is still watched, and reported at the size it was given (src/primitives/auto-height.ts, `hold`).
+   * ETI-9: the native element changes size in its own report — where the browser does not size it by its text — so it
+   * is not observed until the next frame's read phase, where it is observed again, while it is still watched, and
+   * reported at the size it was given (src/primitives/auto-height.ts, `hold`).
    */
   private hold() {
     const input = this.watched;
@@ -738,12 +733,13 @@ export class TanreiEmbeddedTextInput extends TanreiElement {
     // fewer than the fewest), which bound the height where the browser sizes the text area by its text.
     const least = Number.isFinite(Number(this.minRows)) && Number(this.minRows) >= 1 ? Math.floor(Number(this.minRows)) : 1;
     const most = Number.isFinite(Number(this.maxRows)) && Number(this.maxRows) > 0 ? Math.max(least, Math.floor(Number(this.maxRows))) : 0;
+    const rows = most ? `--_rows-min: ${least}; --_rows-max: ${most}` : `--_rows-min: ${least}`;
     const control = multiline
       ? html`<textarea
           part="input"
           class="input"
           rows="1"
-          style=${most ? `--_rows-min: ${least}; --_rows-max: ${most}` : `--_rows-min: ${least}`}
+          style=${rows}
           inputmode=${ifDefined(kind.inputmode)}
           enterkeyhint="enter"
           autocapitalize=${kind.plain ? 'none' : nothing}
@@ -791,9 +787,9 @@ export class TanreiEmbeddedTextInput extends TanreiElement {
           @compositionstart=${this.onCompositionStart}
           @compositionend=${this.onCompositionEnd}
         />`;
-    // ETI-22: the placeholder's lines are measured on a copy, which is drawn nowhere and read by nothing; what it holds
-    // is as tall as its lines, and watched.
-    const hint = multiline && this.placeholder ? html`<div class="hint" aria-hidden="true"><div class="lines">${this.placeholder}</div></div>` : nothing;
+    // ETI-22: a copy of the placeholder, drawn nowhere and read by nothing, whose lines — between the fewest and the
+    // most — the native element is as tall as while the placeholder shows.
+    const hint = multiline && this.placeholder ? html`<div class="hint" aria-hidden="true" style=${rows}>${this.placeholder}</div>` : nothing;
     return html`<div class="box" @transitionend=${this.height.ended} @transitioncancel=${this.height.ended}>${control}${hint}</div>`;
   }
 }
