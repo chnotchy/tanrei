@@ -69,14 +69,29 @@ function keptSheet(key: string): string | null {
 /** The stylesheets being computed now, by their key: a sheet asked for again meanwhile is computed once, not twice. */
 const asked = new Map<string, Promise<string>>();
 
-/** The theme's stylesheet: the one storage keeps, else computed in the worker, and kept. */
+/**
+ * Once the next frame is drawn: a task queued from a frame callback runs after that frame's rendering. A hidden page
+ * draws no frame, and is answered at once.
+ */
+const afterFrame = () =>
+  new Promise<void>((resolve) => {
+    if (document.hidden) resolve();
+    else requestAnimationFrame(() => setTimeout(resolve));
+  });
+
+/**
+ * The theme's stylesheet: the one storage keeps, else computed in the worker, and kept. The worker is started after the
+ * next frame: what asks for the sheet is a press (the header's choice of the theme, the Studio's switch), and a worker
+ * started before the frame that answers the press — its script is a megabyte — held that frame back in WebKit by about
+ * a tenth of a second. The sheet takes far longer than a frame to compute either way.
+ */
 function sheetOf(theme: Kept): Promise<string> {
   const key = sheetKey(build, theme.hash);
   const cached = keptSheet(key);
   if (cached !== null) return Promise.resolve(cached);
   const asking = asked.get(key);
   if (asking) return asking;
-  const sheet = pageSheetInWorker(theme.layer).then((css) => {
+  const sheet = afterFrame().then(() => pageSheetInWorker(theme.layer)).then((css) => {
     writeSheet(key, css);
     return css;
   });
