@@ -491,7 +491,24 @@ const SUBJECTS: Subject[] = [
     props: { label: 'Notes', multiline: true, value: WORDS },
     width: 400,
     height: 400,
-    steps: boxSteps(400, 120, (long) => ({ props: { value: long ? WORDS : 'a' } })),
+    steps: [
+      ...boxSteps(400, 120, (long) => ({ props: { value: long ? WORDS : 'a' } })),
+      // Empty, it is as tall as its placeholder's lines (ETI-22), which the routine measures and writes.
+      { props: { value: '', placeholder: WORDS } },
+      { width: 400 },
+      { width: 120 },
+      { width: 260 },
+      { sheet: 'tanrei-embedded-text-input::part(input) { letter-spacing: 4px }' },
+      { sheet: '' },
+      // Its letter spacing, which changes the placeholder's lines and no size of the text area: heard by the report of
+      // the placeholder's copy, which then writes the height.
+      { root: { '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing': '4px' } },
+      { width: 120 },
+      { root: { '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing': '' } },
+      { props: { value: WORDS } },
+      { sheet: 'tanrei-embedded-text-input::part(input) { letter-spacing: 4px }' },
+      { sheet: '' },
+    ],
   },
   {
     name: 'size-transition (SZT-2, SZT-6)',

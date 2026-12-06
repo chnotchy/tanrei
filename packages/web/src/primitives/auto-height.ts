@@ -41,7 +41,9 @@ export interface AutoHeightOptions {
   /**
    * A copy of the placeholder, laid out in the element's own width and text style and drawn nowhere, whose
    * `scrollHeight` is the height the placeholder's lines need (ETI-22): a browser does not count a placeholder among
-   * what a text area scrolls. Read only while the value is empty.
+   * what a text area scrolls. Read only while the value is empty. A text style that changes its lines changes no size
+   * of the text area, which is as tall as the lines written: the component watches what the copy holds too, a box as
+   * tall as its lines, and calls `relaid()` from that report as well.
    */
   placeholder?: () => HTMLElement | null;
   /** The fewest lines it shows; anything below one is one. */
@@ -52,6 +54,15 @@ export interface AutoHeightOptions {
   still?: () => boolean;
   /** The number of lines shown is about to change, or is first known: called once, before any motion of that change begins. */
   rows?: (rows: number, scrolling: boolean) => void;
+  /**
+   * The text area is about to change size in the report of the resize observer that watches it (`relaid()`, where the
+   * browser does not size it by its text): stop observing it now and observe it again in the next frame's read phase
+   * (src/primitives/resize-watch.ts, `hold()` and `resume()`). A box that changes size in a report is reported again
+   * in that frame only if it lies deeper than every box reported before it, and the text area was one of them: written
+   * while it is observed, it was left undelivered, and the browser raised "ResizeObserver loop completed with
+   * undelivered notifications". Observed again, it is reported at the size the write gave it, which it was fitted for.
+   */
+  hold?: () => void;
 }
 
 /**
@@ -82,9 +93,13 @@ export class AutoHeight {
   /** Whether the text has more lines than it shows, and scrolls inside it. */
   scrolling = false;
   /** The width and the line the last fit was made for: a different one is a change that is made at once (ETI-9). */
-  private laid: { width: number; line: number } | null = null;
+  private laid: { width: number; line: number; copy: number } | null = null;
+  /** The height of the placeholder's copy the last measure read: 0 while the value is not empty (`needed()`). */
+  private copied = 0;
   /** A change made at once has been asked for and not read yet: a second request of the turn is the same one. */
   private asked = false;
+  /** The change made at once was asked for by a report of the observer that watches the text area (`relaid()`). */
+  private reported = false;
 
   constructor(private readonly options: AutoHeightOptions) {}
 
@@ -112,6 +127,7 @@ export class AutoHeight {
   /** The component shows one line and has no text area: one line, nothing scrolling up or down, no box that moves. */
   single() {
     this.asked = false;
+    this.reported = false;
     const box = this.options.box();
     if (box) this.settle(box);
     this.laid = null;
@@ -151,7 +167,10 @@ export class AutoHeight {
   private readAtOnce(): (() => void) | void {
     const box = this.options.box();
     const input = this.options.input();
-    if (!box || !input) return;
+    if (!box || !input) {
+      this.reported = false;
+      return;
+    }
     const line = this.lineOf(input);
     const width = input.clientWidth;
     if (!line || !width) return () => this.unlaid(box, input);
@@ -177,16 +196,21 @@ export class AutoHeight {
   /** The lines the text needs: what the element scrolls while it is given no height, and its placeholder's (ETI-22). */
   private needed(input: HTMLTextAreaElement, line: number): number {
     let needed = wholeLines(input.scrollHeight / line);
-    const hint = input.value ? null : (this.options.placeholder?.() ?? null);
-    if (hint) needed = Math.max(needed, wholeLines(hint.scrollHeight / line));
+    this.copied = this.copyHeight(input);
+    if (this.copied) needed = Math.max(needed, wholeLines(this.copied / line));
     return needed;
+  }
+
+  /** The height the placeholder's lines need while the value is empty, and 0 otherwise (ETI-22). */
+  private copyHeight(input: HTMLTextAreaElement): number {
+    return input.value ? 0 : (this.options.placeholder?.()?.scrollHeight ?? 0);
   }
 
   /** An element that is not shown has no lines to measure: it stands at its fewest until it is laid out. */
   private unlaid(box: HTMLElement, input: HTMLTextAreaElement) {
     const { min, max } = this.bounds();
     this.settle(box);
-    input.style.setProperty('--_rows', String(Math.max(min, Math.min(this.rows || min, max))));
+    this.writeRows(input, Math.max(min, Math.min(this.rows || min, max)), input.hasAttribute('data-overflows'));
     this.laid = null;
     if (!this.rows) this.tell(min, false);
   }
@@ -197,10 +221,23 @@ export class AutoHeight {
     const rows = Math.max(min, Math.min(needed, max));
     const scrolling = needed > rows;
     this.tell(rows, scrolling);
-    this.laid = laid;
-    input.style.setProperty('--_rows', String(rows));
-    input.toggleAttribute('data-overflows', scrolling);
+    this.laid = { ...laid, copy: this.copied };
+    this.writeRows(input, rows, scrolling);
     this.settle(box);
+  }
+
+  /**
+   * The lines the text area is tall (`--_rows`, which the component's stylesheet multiplies by one line) and whether it
+   * scrolls. Asked by a report of the observer that watches it, a write that changes either — its height, or its scroll
+   * bar and so its width — is made while it is held (`hold`).
+   */
+  private writeRows(input: HTMLTextAreaElement, rows: number, scrolling: boolean) {
+    const value = String(rows);
+    const reported = this.reported;
+    this.reported = false;
+    if (reported && (input.style.getPropertyValue('--_rows') !== value || input.hasAttribute('data-overflows') !== scrolling)) this.options.hold?.();
+    input.style.setProperty('--_rows', value);
+    input.toggleAttribute('data-overflows', scrolling);
   }
 
   /** `fit()` there and then: what it reads, and what it writes. */
@@ -259,9 +296,10 @@ export class AutoHeight {
 
   /**
    * The element was laid out again: where its width or the line of its text changed — a narrower column, enlarged
-   * text, another text style — the lines are counted again and the height changes at once (ETI-9). A layout that
-   * changed neither (the element's own height, which it wrote itself) is left alone. Call it from a `ResizeObserver`
-   * of the native element.
+   * text, another text style — or, while the value is empty, the lines of its placeholder (a letter spacing, which
+   * changes no size of the text area), the lines are counted again and the height changes at once (ETI-9, ETI-22). A
+   * layout that changed none of them (the element's own height, which it wrote itself) is left alone. Call it from a
+   * `ResizeObserver` of the native element and of what the placeholder's copy holds.
    *
    * Where the browser sizes the text area by its text (`field-sizing: content`, which the component's stylesheet gives
    * it where the browser has it), the browser has already made the height follow, in the layout of the frame of the
@@ -277,8 +315,11 @@ export class AutoHeight {
     const style = getComputedStyle(input);
     const width = input.clientWidth;
     const line = Number.parseFloat(style.lineHeight) || 0;
-    if (this.laid && this.laid.width === width && this.laid.line === line) return;
+    const copy = this.copyHeight(input);
+    if (this.laid && this.laid.width === width && this.laid.line === line && this.laid.copy === copy) return;
     if (!sizedByContent(style)) {
+      // The height is written in this report, while the text area is held (`hold`).
+      this.reported = true;
       this.fit(false);
       return;
     }
@@ -290,7 +331,7 @@ export class AutoHeight {
     const rows = Math.max(min, Math.min(wholeLines((Number.parseFloat(style.height) || 0) / line), max));
     const scrolling = input.scrollHeight > input.clientHeight + 1;
     this.tell(rows, scrolling);
-    this.laid = { width, line };
+    this.laid = { width, line, copy };
     input.style.setProperty('--_rows', String(rows));
     input.toggleAttribute('data-overflows', scrolling);
   }
