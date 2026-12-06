@@ -17,6 +17,7 @@ import { type Frames, type Probe, expectAnchored, expectAnimated, expectFirstFra
 import { motionCount, motionEnded } from '../../../test/motions.js';
 import { resolveEasing } from '../../../test/appear.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { rewrite } from '../../../test/frame-asked.js';
 
 const spec = loadSpec('chat-composer');
 const fieldSpec = loadSpec('field');
@@ -158,12 +159,26 @@ const places = (page: P, id: string) =>
       strip: at(root.querySelector('.strip:not([hidden])')),
       attach: at(root.querySelector('tanrei-file-picker > tanrei-button') ?? el.querySelector('[slot="attach"]')),
       leading: [...el.querySelectorAll('[slot="leading"]')].map((each) => at(each)!),
-      typing: at(root.querySelector('.typing')),
+      // The typing area: the embedded text input with input.padding-block above its first line and below its last,
+      // which it stands apart by (its block margins; the start one is that padding in either layout).
+      typing: (() => {
+        const input = at(root.querySelector('tanrei-embedded-text-input'))!;
+        const padding = parseFloat(getComputedStyle(root.querySelector('tanrei-embedded-text-input')!).marginBlockStart);
+        return { ...input, top: input.top - padding, bottom: input.bottom - padding, height: input.height + 2 * padding };
+      })(),
       input: at(root.querySelector('tanrei-embedded-text-input')),
       counter: at(root.querySelector('.counter')),
       trailing: [...el.querySelectorAll('[slot="trailing"]')].map((each) => at(each)!),
       send: at(root.querySelector('.send > tanrei-button') ?? el.querySelector('[slot="send"], [slot="stop"]')),
-      row: at(root.querySelector('.row')),
+      // The row beneath, stacked: the box round what it holds — the attach button, the leading Buttons and the end group.
+      row: (() => {
+        const parts = root.querySelector('.capsule[data-layout="stacked"]') ? [...root.querySelectorAll('.line > .start > tanrei-file-picker, .line > .end'), ...el.querySelectorAll('[slot="leading"]')] : [];
+        const boxes = parts.map((part) => at(part)!).filter((box) => box.width > 0);
+        if (!boxes.length) return null;
+        const [top, left] = [Math.min(...boxes.map((box) => box.top)), Math.min(...boxes.map((box) => box.left))];
+        const [right, bottom] = [Math.min(...boxes.map((box) => box.right)), Math.min(...boxes.map((box) => box.bottom))];
+        return { left, top, right, bottom, width: c.width - left - right, height: c.height - top - bottom };
+      })(),
     };
   });
 /** The path of focus: the focused element at each level, by a name a test can read. */
@@ -206,7 +221,7 @@ test.describe('behavior', () => {
       // Everything it holds is inside its box.
       expect(await host(page, id).evaluate((el) => {
         const c = el.shadowRoot!.querySelector('.capsule')!.getBoundingClientRect();
-        return [...el.shadowRoot!.querySelectorAll('.strip:not([hidden]), .line, .row'), ...el.children].every((part) => {
+        return [...el.shadowRoot!.querySelectorAll('.strip:not([hidden]), .line'), ...el.children].every((part) => {
           const r = part.getBoundingClientRect();
           return r.width === 0 || (r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5);
         });
@@ -317,10 +332,22 @@ test.describe('behavior', () => {
       await stage(page, 'a').evaluate((el, w) => ((el as HTMLElement).style.inlineSize = `${w}px`), width);
       await settle(page);
     };
+    // What is drawn and the order the parts stand in, which is the focus order: the attach button beside the typing
+    // area and before it, or beneath it and after the send button.
+    const drawn = () =>
+      host(page, 'a').evaluate((el) => {
+        const root = el.shadowRoot!;
+        const [input, button, sent] = ['tanrei-embedded-text-input', 'tanrei-file-picker', '.send'].map((selector) => root.querySelector(selector)!);
+        const [i, b] = [input.getBoundingClientRect(), button.getBoundingClientRect()];
+        const after = (a: Element, z: Element) => !!(a.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING);
+        return { beneath: b.top >= i.bottom, attachAfterSend: after(sent, button), attachBeforeTyping: after(button, input) };
+      });
     await wide(least - 2);
     await expect.poll(() => layout('a')).toBe('stacked');
+    expect(await drawn()).toEqual({ beneath: true, attachAfterSend: true, attachBeforeTyping: false });
     await wide(least + 2);
     await expect.poll(() => layout('a')).toBe('inline');
+    expect(await drawn()).toEqual({ beneath: false, attachAfterSend: false, attachBeforeTyping: true });
     // The window is not what is read.
     await page.setViewportSize({ width: 300, height: 700 });
     await settle(page);
@@ -337,6 +364,63 @@ test.describe('behavior', () => {
     expect(await layout('odd')).toBe('inline');
     expect(seen.filter((text) => text.includes('CCM-4'))).toHaveLength(1);
   });
+
+  // The boxes that are as wide as their content, where a product's layout often puts a composer.
+  const SHRINKING = {
+    'a fit-content box': 'inline-size: fit-content',
+    'an auto grid track': 'display: grid; grid-template-columns: auto',
+    'a flex column that does not stretch it': 'display: flex; flex-direction: column; align-items: start',
+  };
+  for (const [where, box] of Object.entries(SHRINKING)) {
+    test(`CCM-1, CCM-4: in ${where} the chat composer is as wide as its parts — the typing area as wide as its placeholder on one line, in the layout that width draws — never as narrow as nothing`, async ({ page }) => {
+      const LONG = 'Write what you want every member of the planning group to read';
+      // Each in the layout its parts' width draws: a composer with nothing for the row is inline; one whose parts at
+      // that width leave the typing area less than layout.input-min-width is stacked (CCM-4); one made stacked stays so;
+      // and one whose placeholder is wide enough is inline beside its actions.
+      const cases: Record<string, string> = { bare: 'inline', parts: 'stacked', stacked: 'stacked', wide: 'inline' };
+      await mount(page, [
+        fx('bare', { placeholder: 'Write a message', value: 'Could you send the floor plan before Friday?' }),
+        fx('parts', { placeholder: 'Write a message', attachments: 'own', ...FILES }, { slots: { trailing: ['mic'] } }),
+        fx('stacked', { placeholder: 'Write a message', layout: 'stacked', attachments: 'own', ...FILES }),
+        fx('wide', { placeholder: LONG, attachments: 'own', ...FILES }),
+      ]);
+      for (const id of Object.keys(cases)) {
+        await rewrite(stage(page, id), (el, css) => {
+          const composer = el.querySelector('tanrei-chat-composer')!;
+          const around = document.createElement('div');
+          around.style.cssText = css;
+          composer.replaceWith(around);
+          around.append(composer);
+        }, box);
+      }
+      await settle(page);
+      for (const [id, expected] of Object.entries(cases)) {
+        await expect.poll(() => capsule(page, id).getAttribute('data-layout'), id).toBe(expected);
+        const seen = await host(page, id).evaluate((el) => {
+          const root = el.shadowRoot!;
+          const c = root.querySelector('.capsule')!.getBoundingClientRect();
+          const typing = root.querySelector('.typing')!.getBoundingClientRect();
+          // The placeholder's text as the typing area lays it out (its copy, ETI-22): its width and whether it is one line.
+          const input = root.querySelector('tanrei-embedded-text-input')!;
+          const hint = input.shadowRoot!.querySelector('.hint')!;
+          const range = document.createRange();
+          range.selectNodeContents(hint);
+          const text = range.getBoundingClientRect();
+          const line = parseFloat(getComputedStyle(input.shadowRoot!.querySelector('.input')!).lineHeight);
+          const inside = [...root.querySelectorAll('.line'), ...el.children].every((part) => {
+            const r = part.getBoundingClientRect();
+            return r.width === 0 || (r.left >= c.left - 0.5 && r.right <= c.right + 0.5);
+          });
+          return { host: el.getBoundingClientRect().width, capsule: c.width, typing: typing.width, text: text.width, lines: Math.round(text.height / line), inside };
+        });
+        expect(seen.host, `${id}: a width of its own`).toBeGreaterThan(0);
+        near(seen.capsule, seen.host, `${id}: the capsule as wide as the element`);
+        expect(seen.lines, `${id}: the placeholder on one line`).toBe(1);
+        near(seen.typing, seen.text, `${id}: the typing area as wide as its placeholder`);
+        expect(seen.inside, `${id}: every part inside the capsule`).toBe(true);
+      }
+    });
+  }
 
   for (const system of ['tanrei', 'm3-like', 'cupertino'] as const) {
     test(`CCM-4, CCM-2, CCM-3 (${system}): the typing area keeps the width its layout gives it — inline, never less than layout.input-min-width beside the actions; where they would leave it less, stacked, the capsule's width but for the send button — at every width, with and without attachments, in either direction`, async ({ page }) => {
