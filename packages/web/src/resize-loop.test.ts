@@ -751,10 +751,12 @@ const SUBJECTS: Subject[] = [
       { props: { minRows: 2, maxRows: 4 } },
       { props: { value: WORDS }, during: { width: 400 } },
       { props: { value: 'a' }, during: { width: 120 } },
-      // Empty, it is as tall as its placeholder's lines (ETI-22); a value moves it from them.
-      { props: { value: '' } },
+      // Emptied, it moves to its placeholder's lines (ETI-8, ETI-22), and a value moves it from them: a width that
+      // changes meanwhile ends either motion — the one to the placeholder's lines, which the layout of the placeholder's
+      // copy holds, as well as the one from them.
+      { props: { value: '' }, during: { width: 400 } },
       { props: { value: 'a' }, during: { width: 260 } },
-      { props: { value: '' } },
+      { props: { value: '' }, during: { width: 120 } },
       { props: { value: 'a' }, during: { width: 400 } },
     ],
   },
