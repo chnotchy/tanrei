@@ -314,7 +314,7 @@ export const styles = css`
     flex: 1 1 100%;
   }
   /* POP-15, end (a system choice): at their own widths, the row aligned to the end edge; a column as wide as its widest
-     action (--_widest, its own width as the script measured it), aligned to the end. That width is written with a
+     action (--_widest, its own width as the script measured it, rounded up to 1/64 px), aligned to the end. That width is written with a
      percentage in it, which the container's width does not count (a cyclic percentage counts as auto): the box still
      counts as the actions in one row (POP-7). */
   ${whenChosen(
