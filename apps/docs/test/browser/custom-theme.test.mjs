@@ -128,14 +128,17 @@ const firstFrameOf = async (page) => {
   return page.evaluate(() => window.firstFrame);
 };
 
-/** How long a press takes to be drawn: from its pointerdown to the frame after the `change` it fires, in the page's clock. */
+/**
+ * How long a press takes to be drawn: from its pointerdown to the frame after the `change` it fires, in the page's clock;
+ * and the look on the root in that frame.
+ */
 async function pressed(page, locator, event = 'change') {
   await page.evaluate((type) => {
     window.pressTimes = null;
     let start = 0;
     let heard = 0;
     addEventListener('pointerdown', () => (start = performance.now()), { capture: true, once: true });
-    document.addEventListener(type, () => ((heard = performance.now()), requestAnimationFrame(() => (window.pressTimes = { total: performance.now() - start, heard: heard - start }))), { capture: true, once: true });
+    document.addEventListener(type, () => ((heard = performance.now()), requestAnimationFrame(() => (window.pressTimes = { total: performance.now() - start, heard: heard - start, look: document.documentElement.dataset.docsLook }))), { capture: true, once: true });
   }, event);
   await locator.click();
   await page.waitForFunction(() => window.pressTimes !== null);
@@ -285,6 +288,58 @@ for (const engine of ENGINES) {
       const back = await state(page);
       assert.equal(back.sheet, false, 'the theme’s sheet is taken away');
       assert.equal(back.kept, true, 'and still kept, to be chosen again');
+      await tabs.close();
+      assert.deepEqual(problems, [], 'no console errors, page errors or refusals of the policy');
+    });
+
+    test('the header: “My theme” chosen again on the same page, its sheet kept, after the default system and after a gallery example: drawn in the theme within 150 ms of the press', LIMIT, async (t) => {
+      const { context: tabs, problems, requests } = await context();
+      const page = await tabs.newPage();
+      await page.goto(`${origin}${PAGE}`);
+      await page.evaluate(({ key, layer }) => localStorage.setItem(key, JSON.stringify({ hash: 'again1', layer })), { key: CUSTOM_KEY, layer: LAYER });
+      await page.reload();
+      await page.waitForFunction(() => customElements.get('tanrei-app-bar'));
+      await settlePage(page, { frames: 0 });
+      const own = await primary(page);
+      const panel = page.locator('tanrei-popover[anchor="docs-appearance"]');
+      const open = async () => {
+        if (await panel.evaluate((popover) => popover.open === true)) return;
+        await page.locator('#docs-appearance').click();
+        await page.waitForFunction(() => document.querySelector('tanrei-popover[anchor="docs-appearance"]')?.open === true);
+      };
+      const mine = panel.getByRole('option', { name: en.frame.myTheme });
+      const looks = (await panel.getAttribute('data-docs-looks')).split(' ');
+      const gallery = looks.find((look) => look !== DEFAULT);
+      assert.ok(gallery, 'a gallery example to choose');
+
+      // The first choice: the sheet computed in the worker, put in and kept; the custom theme's module loaded with it.
+      await open();
+      await mine.click();
+      await drawn(page);
+      await until(page, 'the theme’s sheet kept', sheetKept, { key: SHEET_KEY, hash: 'again1' });
+      const theme = (await primary(page)).root;
+      assert.notEqual(theme, own.root, 'the theme’s brand color, not the default system’s');
+
+      for (const [other, sheet] of [[DEFAULT, null], [gallery, 'link']]) {
+        await open();
+        await panel.getByRole('option', { name: other, exact: true }).click();
+        await page.waitForFunction(({ look, id, sheet }) => document.documentElement.dataset.docsLook === look && (document.getElementById(id)?.localName ?? null) === sheet, { look: other, id: LOOK_SHEET_ID, sheet });
+        await settlePage(page, { frames: 2 });
+        assert.notEqual((await primary(page)).root, theme, `${other}: the theme is no longer drawn`);
+
+        // Chosen again, the sheet kept: the press answered within the same time as the first choice, and the page drawn
+        // in the theme after it, from the kept sheet (nothing computed again).
+        await open();
+        const asked = requests.length;
+        const took = await pressed(page, mine, 'docs-appearance');
+        t.diagnostic(`${engine}: “My theme” chosen again after ${other}, ${took.total.toFixed(0)} ms from press to the next frame (heard after ${took.heard.toFixed(0)} ms)`);
+        assert.equal(took.look, CUSTOM_LOOK, `after ${other}: the frame that answers the press says the look is the reader’s theme`);
+        assert.ok(took.total < INTERACTION, `after ${other}: the choice is drawn within ${INTERACTION} ms of its press (${took.total.toFixed(0)} ms; heard after ${took.heard.toFixed(0)} ms)`);
+        await drawn(page);
+        await page.waitForFunction((id) => document.getElementById(id)?.localName === 'style', LOOK_SHEET_ID);
+        assert.equal((await primary(page)).root, theme, `after ${other}: the page is drawn in the theme`);
+        assert.deepEqual(requests.slice(asked).filter((url) => /sheet-worker/.test(url)), [], `after ${other}: the kept sheet is read, not computed again`);
+      }
       await tabs.close();
       assert.deepEqual(problems, [], 'no console errors, page errors or refusals of the policy');
     });
