@@ -101,18 +101,24 @@ function sheetOf(theme: Kept): Promise<string> {
   return sheet;
 }
 
-/** The sheet being put in place now, by its key: a call made meanwhile waits for it. */
-let showing: { key: string; done: Promise<void> } | null = null;
+/** The sheet being put in place now, by its key, and the call made meanwhile (`next`), which runs once it has ended. */
+let showing: { key: string; done: Promise<void>; next?: Promise<void> } | null = null;
 
 /**
  * The theme's stylesheet in place, while the look is the reader's theme. A page whose head could not have it
  * (`LATE_ATTR`) stays in the default system: the sheet is only computed and kept, for the next page. A sheet that cannot
  * be had (the worker failed) leaves the page in the default system, and says why in the console.
+ *
+ * A call made while the same sheet is being put in place runs again once that one has ended (calls made meanwhile run
+ * once), and does not take its outcome for its own: that one may have been asked for when nothing was to be drawn (a
+ * page whose look came too late computes the sheet only to keep it), and may fail (its worker's script could not be had
+ * while the page loaded) after the reader has asked for the theme on this page ("Apply now"), which then has its own
+ * try: the sheet kept, or the worker started again.
  */
 export function showCustomSheet(): Promise<void> {
   const theme = kept();
   const key = theme ? sheetKey(build, theme.hash) : '';
-  if (showing?.key === key) return showing.done;
+  if (showing?.key === key) return (showing.next ??= showing.done.then(() => showCustomSheet()));
   const done = placeCustomSheet(theme, key);
   const now = { key, done };
   showing = now;
