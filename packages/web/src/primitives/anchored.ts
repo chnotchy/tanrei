@@ -389,6 +389,15 @@ export class AnchoredSurfaceController implements ReactiveController {
   }
 
   /**
+   * The component is about to change the surface's size in a resize observer's report of what the surface holds (its
+   * actions turned to a column): the surface is let go of by the observer that watches its size until the next frame
+   * (`FollowController.holdSized`), so that the frame leaves no report of it undelivered.
+   */
+  holdSize() {
+    this.following.holdSized();
+  }
+
+  /**
    * Runs `during` with the surface going on from what it shows (`AppearController.keep`): for a change inside it that
    * an engine draws the surface anew for. WebKit starts the appearance again from its start (`@starting-style`) when a
    * slot inside the surface is given other elements (`HTMLSlotElement.assign`): a surface drawn whole would be drawn
