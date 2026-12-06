@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
-import { type Fixture, type FixtureItem, acmeSystemCss, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, setWords, tab, tabTo, isRobotoMonoGlyphWarning } from '../../../test/harness.js';
+import { type Fixture, type FixtureItem, acmeSystemCss, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, rootTokens, setWords, tab, tabTo, isRobotoMonoGlyphWarning } from '../../../test/harness.js';
 import { decodePng } from '../../../test/png.js';
 import { type Frames, type Probe, expectAnchored, expectAnimated, expectFirstFrameAtRest, expectNoFlicker, freezeFirstFrame, sampleFrames } from '../../../test/frames.js';
 import { motionCount, motionEnded } from '../../../test/motions.js';
@@ -421,6 +421,88 @@ test.describe('behavior', () => {
       }
     });
   }
+
+  // A product's web face: the typing area's family is a face the page loads, whose file arrives after the chat composer
+  // measured its placeholder in the fallback. The placeholder is measured on a canvas, which no resize report follows,
+  // so the arrival of the face is what must have it measured again. The fallback is the same font drawn 1.4 times as
+  // large (`size-adjust`), embedded and loaded first, so the two widths differ alike on every machine; the late face is
+  // the same file, served by the test and held back until it lets it go.
+  test('CCM-1: in a fit-content box, the chat composer whose typing area draws in a web face is as wide as its placeholder in that face once the face has loaded — measured again when it arrives, with no other change', async ({ page }) => {
+    const LATE = 'Tanrei Late';
+    const WIDE = 'Tanrei Wide';
+    const FACE_URL = 'http://chat-composer-faces.test/late.woff2';
+    const interDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../node_modules/@fontsource-variable/inter/files');
+    const interName = fs.readdirSync(interDir).find((f) => f.includes('latin-wght-normal') && f.endsWith('.woff2'));
+    if (!interName) throw new Error('Inter variable font not found; run pnpm install');
+    const inter = fs.readFileSync(path.join(interDir, interName));
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    let asked = 0;
+    await page.route(FACE_URL, async (route) => {
+      asked++;
+      await held;
+      // A face is fetched in CORS mode, and the fixtures' document is of another origin.
+      await route.fulfill({ contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' }, body: inter });
+    });
+    await mount(page, [fx('late', { placeholder: 'Write what you want every member of the planning group to read' })]);
+    // The fallback face, loaded before the typing area asks for the late one; the late one as a page's @font-face.
+    await page.evaluate(
+      async ({ late, wide, url, data }) => {
+        const fallback = new FontFace(wide, `url(data:font/woff2;base64,${data})`, { sizeAdjust: '140%' } as FontFaceDescriptors);
+        document.fonts.add(fallback);
+        await fallback.load();
+        const style = document.createElement('style');
+        style.textContent = `@font-face { font-family: "${late}"; src: url(${url}) format("woff2"); font-display: swap; }`;
+        document.head.append(style);
+      },
+      { late: LATE, wide: WIDE, url: FACE_URL, data: inter.toString('base64') },
+    );
+    await rewrite(stage(page, 'late'), (el) => {
+      const composer = el.querySelector('tanrei-chat-composer')!;
+      const around = document.createElement('div');
+      around.style.inlineSize = 'fit-content';
+      composer.replaceWith(around);
+      around.append(composer);
+    });
+    await rootTokens(page, { '--tanrei-comp-embedded-text-input-input-typescale-font-family': `"${LATE}", "${WIDE}"` });
+    await settle(page);
+    await expect.poll(() => asked, 'the typing area asked for the late face').toBeGreaterThan(0);
+    /** The chat composer's width, and the width of the same chat composer connected now, in a fit-content box of its own. */
+    const widths = () =>
+      host(page, 'late').evaluate(async (el) => {
+        const around = document.createElement('div');
+        around.style.inlineSize = 'fit-content';
+        const fresh = el.cloneNode() as HTMLElement & { updateComplete: Promise<unknown> };
+        for (const key of ['placeholder', 'label', 'sendLabel'] as const) (fresh as unknown as Record<string, unknown>)[key] = (el as unknown as Record<string, unknown>)[key];
+        around.append(fresh);
+        el.closest('[data-fixture]')!.after(around);
+        await fresh.updateComplete;
+        // Measured in the turn of its render and in the frames its parts are first reported in: read once its width
+        // has stayed the same for two frames.
+        let was = -1;
+        for (let frame = 0, same = 0; frame < 60 && same < 2; frame++) {
+          await new Promise((done) => requestAnimationFrame(done));
+          const now = fresh.getBoundingClientRect().width;
+          same = frame >= 3 && now === was ? same + 1 : 0;
+          was = now;
+        }
+        const out = { measured: el.getBoundingClientRect().width, fresh: fresh.getBoundingClientRect().width };
+        around.remove();
+        return out;
+      });
+    /** The late face's status: `loading`, or in WebKit `error` once its swap period has begun, until its file arrives. */
+    const status = () => page.evaluate((late) => [...document.fonts].filter((face) => face.family.replace(/["']/g, '') === late).map((face) => face.status).join(), LATE);
+    expect(await status(), 'the chat composer measured while the face had not arrived').not.toBe('loaded');
+    const fallback = await widths();
+    near(fallback.measured, fallback.fresh, 'in the fallback face: as wide as a fresh measure');
+    release();
+    await expect.poll(status, 'the late face has arrived').toBe('loaded');
+    await page.evaluate(() => document.fonts.ready);
+    await settle(page);
+    const after = await widths();
+    expect(after.fresh, 'the face draws the placeholder narrower than its fallback').toBeLessThan(fallback.fresh - 40);
+    near(after.measured, after.fresh, 'once the face has loaded: as wide as a fresh measure');
+  });
 
   for (const system of ['tanrei', 'm3-like', 'cupertino'] as const) {
     test(`CCM-4, CCM-2, CCM-3 (${system}): the typing area keeps the width its layout gives it — inline, never less than layout.input-min-width beside the actions; where they would leave it less, stacked, the capsule's width but for the send button — at every width, with and without attachments, in either direction`, async ({ page }) => {
