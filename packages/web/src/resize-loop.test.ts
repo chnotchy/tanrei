@@ -77,6 +77,12 @@ interface Subject {
   motion?: boolean;
   /** Markup of the holder's own, before the element (an anchor). */
   before?: string;
+  /**
+   * The page's own resize observer watches a box of the page's around the element, as tall as the element: a product
+   * that lays out by the size of what holds the element. A size the element writes in its report changes that box after
+   * the frame has reported it, or after a deeper box was reported, and leaves it undelivered.
+   */
+  watchedAround?: boolean;
   /** The holder's size; the element fills its width unless `fill` is false. */
   width: number;
   height: number;
@@ -104,6 +110,8 @@ const HEADLINE_LINE = '--tanrei-comp-dialog-headline-typescale-line-height';
 /** The size and line height of the date-time picker's header value (the date or time chosen, drawn large). */
 const HEADER_SIZE = '--tanrei-comp-date-time-picker-header-value-typescale-font-size';
 const HEADER_LINE = '--tanrei-comp-date-time-picker-header-value-typescale-line-height';
+/** The embedded text input's letter spacing: it changes the lines of its placeholder and no size of its text area. */
+const ETI_TRACKING = '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing';
 const WORDS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty';
 /** Changes every subject in a box goes through: narrower and wider, its text, the direction and a zoom. */
 const boxSteps = (wide: number, narrow: number, text: (long: boolean) => Step): Step[] => [
@@ -176,14 +184,45 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
-    name: 'chat-composer, with its embedded-text-input, file-picker and button parts (CCM-4, CCM-41)',
+    name: 'chat-composer, with its embedded-text-input, file-picker and button parts (CCM-4, CCM-41, ETI-22)',
     tag: 'tanrei-chat-composer',
     props: { label: 'Message', sendLabel: 'Send', attachments: 'own', attachLabel: 'Attach', value: 'Hello' },
     html: '<tanrei-button slot="leading" variant="text">Ask a question about the photos</tanrei-button>',
     // Drawn first too narrow for the inline layout: the first frame is already stacked.
     width: 200,
     height: 400,
-    steps: boxSteps(640, 200, (long) => ({ props: { value: long ? WORDS : 'Hi' } })),
+    steps: [
+      ...boxSteps(640, 200, (long) => ({ props: { value: long ? WORDS : 'Hi' } })),
+      // Empty, the typing area is as tall as its placeholder's lines (ETI-22), which the embedded text input measures
+      // and writes in its own reports; the width turns the layout too (CCM-4).
+      { props: { value: '', placeholder: LONG } },
+      { width: 200 },
+      { width: 640 },
+      { width: 420 },
+      { width: 200 },
+      { dir: 'rtl' },
+      { width: 640 },
+      { dir: 'ltr' },
+      { zoom: 1.5 },
+      { width: 200 },
+      { zoom: 1 },
+      { width: 640 },
+      // A letter spacing of the typing area's tokens, on this instance or on the root, changes the placeholder's lines
+      // and no other size: the embedded text input writes its height in the report of its placeholder's copy, below the
+      // typing area the chat composer watches, inline (640) and stacked (420).
+      { sheet: 'tanrei-chat-composer { --tanrei-comp-embedded-text-input-input-typescale-letter-spacing: 4px }' },
+      { width: 420 },
+      { sheet: '' },
+      { root: { '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing': '4px' } },
+      { width: 640 },
+      { root: { '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing': '' } },
+      // The product's rule on the input part it exports.
+      { sheet: 'tanrei-chat-composer::part(input-input) { letter-spacing: 4px }' },
+      { width: 420 },
+      { sheet: '' },
+      { props: { value: WORDS } },
+      { width: 640 },
+    ],
   },
   {
     name: 'dialog, with button actions, through the shared resize watch (DLG-7, DLG-10, DLG-12)',
@@ -475,6 +514,45 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
+    // Docked below its anchor, the surface is placed by a follow loop that watches its size and its body's with an
+    // observer of its own (src/primitives/follow.ts), beside the shared watch that hears the actions' labels: the
+    // page's rule on the actions' part changes their labels alone, so it turns them to a column and back in the report
+    // of the labels, and the surface or its body (the surface held at the room below the anchor) changes height in that
+    // report, above the labels it heard (DTM-2, DTM-34).
+    name: 'date-time-picker, docked below its anchor, whose actions the page restyles (DTM-2, DTM-10, DTM-34)',
+    tag: 'tanrei-date-time-picker',
+    props: { open: true, presentation: 'docked', anchor: 'probe-anchor', mode: 'date-time', value: '2026-08-17T07:30', today: '2026-09-24', locale: 'en-US', label: 'Select date and time', dateLabel: 'Date', hourLabel: 'Hour', minuteLabel: 'Minute', periodLabel: 'Period', confirmLabel: 'Confirm the date', cancelLabel: 'Keep the date', previousMonthLabel: 'Previous month', nextMonthLabel: 'Next month', yearViewLabel: 'Choose a year', todayLabel: 'Today', wheelsLabel: 'Wheels', dialLabel: 'Dial', entryModeLabel: 'Time input' },
+    before: '<tanrei-button id="probe-anchor" variant="outlined">Date and time</tanrei-button>',
+    width: 720,
+    height: 120,
+    fill: false,
+    steps: [
+      // Horizontal (the window is wide enough), the surface as tall as it holds: the actions turn to a column and back,
+      // and the surface grows and shrinks with them.
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('12px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('24px')} }` },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('10px')} }` },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${labels('40px')} }` },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${labels('28px')} }` },
+      { sheet: '' },
+      // Vertical, the surface held at the room below the anchor: the body changes height instead.
+      { props: { layout: 'vertical' } },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('4px')} }` },
+      { sheet: '' },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${labels('20px')} }` },
+      { sheet: '' },
+      // A shorter window holds the horizontal surface too.
+      { window: { width: 900, height: 500 } },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('8px')} }` },
+      { sheet: '' },
+      { props: { layout: 'auto' } },
+      { sheet: `tanrei-date-time-picker::part(actions) { ${tracking('12px')} }` },
+      { sheet: '' },
+      { window: { width: 1280, height: 720 } },
+    ],
+  },
+  {
     name: 'date-time-picker, modal, its layout chosen by the window (DTM-10, DTM-34)',
     tag: 'tanrei-date-time-picker',
     props: { open: true, presentation: 'modal', mode: 'date-time', value: '2026-08-17T07:30', today: '2026-09-24', locale: 'en-US', label: 'Select date and time', dateLabel: 'Date', hourLabel: 'Hour', minuteLabel: 'Minute', periodLabel: 'Period', confirmLabel: 'OK', cancelLabel: 'Cancel', previousMonthLabel: 'Previous month', nextMonthLabel: 'Next month', yearViewLabel: 'Choose a year', todayLabel: 'Today', wheelsLabel: 'Wheels', dialLabel: 'Dial', entryModeLabel: 'Time input' },
@@ -534,21 +612,52 @@ const SUBJECTS: Subject[] = [
     height: 400,
     steps: [
       ...boxSteps(400, 120, (long) => ({ props: { value: long ? WORDS : 'a' } })),
-      // Empty, it is as tall as its placeholder's lines (ETI-22), which the routine measures and writes.
+      // Empty, it is as tall as its placeholder's lines (ETI-22), by the layout of its placeholder's copy.
       { props: { value: '', placeholder: WORDS } },
       { width: 400 },
       { width: 120 },
       { width: 260 },
       { sheet: 'tanrei-embedded-text-input::part(input) { letter-spacing: 4px }' },
       { sheet: '' },
-      // Its letter spacing, which changes the placeholder's lines and no size of the text area: heard by the report of
-      // the placeholder's copy, which then writes the height.
+      // Its letter spacing, which changes the placeholder's lines: the copy's, which the text area is as tall as.
       { root: { '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing': '4px' } },
       { width: 120 },
       { root: { '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing': '' } },
       { props: { value: WORDS } },
       { sheet: 'tanrei-embedded-text-input::part(input) { letter-spacing: 4px }' },
       { sheet: '' },
+    ],
+  },
+  {
+    // Empty, it is as tall as its placeholder's lines (ETI-22), and a box of the page's around it is watched by the
+    // page: a change of its height must not change that box after the frame has reported it, or a box below it. Its
+    // letter spacing, on the root or on the instance, changes the placeholder's lines and no size of the text area.
+    name: 'embedded-text-input, empty, showing its placeholder, in a box the page watches (ETI-9, ETI-22)',
+    tag: 'tanrei-embedded-text-input',
+    props: { label: 'Notes', multiline: true, value: '', placeholder: WORDS },
+    watchedAround: true,
+    width: 400,
+    height: 400,
+    steps: [
+      { root: { [ETI_TRACKING]: '4px' } },
+      { root: { [ETI_TRACKING]: '' } },
+      { width: 260 },
+      { root: { [ETI_TRACKING]: '4px' } },
+      { width: 120 },
+      { root: { [ETI_TRACKING]: '' } },
+      { width: 400 },
+      { sheet: `tanrei-embedded-text-input { ${ETI_TRACKING}: 4px }` },
+      { width: 260 },
+      { sheet: '' },
+      { dir: 'rtl' },
+      { zoom: 1.5 },
+      { width: 120 },
+      { zoom: 1 },
+      { dir: 'ltr' },
+      { props: { minRows: 2, maxRows: 3 } },
+      { root: { [ETI_TRACKING]: '4px' } },
+      { width: 400 },
+      { root: { [ETI_TRACKING]: '' } },
     ],
   },
   {
@@ -626,7 +735,12 @@ function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
   Object.assign(element, subject.props);
   element.innerHTML = subject.html ?? '';
   if (subject.style) element.setAttribute('style', subject.style);
-  holder.append(element);
+  if (subject.watchedAround) {
+    const around = document.createElement('div');
+    around.append(element);
+    holder.append(around);
+    new ResizeObserver(() => {}).observe(around);
+  } else holder.append(element);
   const sheet = document.createElement('style');
   document.head.append(sheet);
   const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, sheet, append: true, window: null, framed: '' };

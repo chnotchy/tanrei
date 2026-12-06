@@ -128,6 +128,22 @@ export const styles = css`
   textarea.input[data-overflows] {
     overflow-y: auto;
   }
+  /* ETI-22: empty, it is as tall as its placeholder's lines by the layout alone: it stands over the box, which the copy
+     of the placeholder (.hint) makes as tall as its lines, bounded by minRows and maxRows. A width or a text style that
+     changes them changes its height in the frame of the change, and no script writes a height for it, so nothing is
+     written in a resize observer's report. It is not sized by its placeholder where the browser sizes it by its text:
+     WebKit does so past maxRows. An empty placeholder has no copy (Chromium matches it as shown). */
+  textarea.input:placeholder-shown:not([placeholder='']) {
+    field-sizing: fixed;
+    position: absolute;
+    inset: 0;
+    block-size: auto;
+  }
+  .input:placeholder-shown + .hint {
+    block-size: auto;
+    min-block-size: calc(var(--_rows-min, 1) * var(--_line));
+    max-block-size: calc(var(--_rows-max) * var(--_line));
+  }
   /* ETI-7, ETI-9: where the browser sizes a text area by its text, it is as tall as its lines by the browser's own
      layout — between minRows and maxRows, and in the frame a changed width or text size changes them — and the
      routine only reads it: it writes no height in a resize observer's report. It scrolls while its text is taller than
@@ -149,17 +165,10 @@ export const styles = css`
        43.984px — and everything below the input moved. Firefox and WebKit lay the lines out as tall as the length, and
        have no calc-size(). */
     @supports (block-size: calc-size(auto, round(up, size / 1px - 0.05, 1) * 1px)) {
-      textarea.input {
+      textarea.input,
+      .input:placeholder-shown + .hint {
         block-size: calc-size(auto, round(up, size / var(--_line) - 0.05, 1) * var(--_line));
       }
-    }
-    /* ETI-22: empty, it is as tall as its placeholder's lines, which the routine measures and writes (--_rows), as
-       where the browser sizes nothing by its text: WebKit sizes it by its placeholder past maxRows. */
-    textarea.input:placeholder-shown {
-      field-sizing: fixed;
-      block-size: calc(var(--_rows, var(--_rows-min, 1)) * var(--_line));
-      min-block-size: 0;
-      max-block-size: none;
     }
   }
   /* ETI-20: in a multi-line input each paragraph takes the direction and the alignment of its own first strong
@@ -205,12 +214,9 @@ export const styles = css`
     -webkit-text-fill-color: ${t('standard-disabled-placeholder-color')};
   }
 
-  /* ETI-22: the placeholder's lines, measured: a copy laid out as the text area lays its text out, in its width and
-     its text style, of no height and drawn nowhere. It names its place, so it widens nothing. */
+  /* ETI-22: the placeholder's lines: a copy laid out as the text area lays its text out, in its width and its text
+     style, and drawn nowhere. It has no height but while the placeholder shows (above), and widens nothing. */
   .hint {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0;
     block-size: 0;
     margin: 0;
     padding: 0;

@@ -1,0 +1,4 @@
+---
+---
+
+docs: when the reader's own theme has no stylesheet kept yet, the docs start the worker that computes it after the next frame, not in the press. Before, choosing "My theme" in the header (or turning on Theme Studio's switch) could start the worker before the frame that answers the press. The worker's script is about a megabyte, and in WebKit that frame was then held back by about a tenth of a second. In the CI image on 2 CPUs, a first press in a fresh WebKit started the worker before that frame in 10 of 12 runs, and in none after the change. Press to frame went from a median of 93 ms to 86 ms, 90th percentile 121 to 106 ms, and maximum 136 to 122 ms. In 25 presses in a browser already running, the 229 ms outlier, which had the worker before the frame, is gone. The sheet takes far longer than a frame to compute, so it arrives no later than before. Nothing changes in any package.
