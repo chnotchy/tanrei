@@ -14,6 +14,7 @@ import { focusedAtFirst } from '../../primitives/autofocus.js';
 import { CompositionEnd } from '../../primitives/composition-end.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { readInPhase } from '../../primitives/read-phase.js';
 
 /** What the value is: the keyboard, autocorrection and autocapitalization, and nothing else (ETI-17). */
 export type TanreiEmbeddedTextInputType = 'text' | 'search' | 'email' | 'url' | 'tel';
@@ -242,6 +243,7 @@ export class TanreiEmbeddedTextInput extends TanreiElement {
     rows: (rows, scrolling) => {
       this.dispatchEvent(new CustomEvent<TanreiEmbeddedTextInputRowsChangeDetail>('rowschange', { bubbles: true, composed: true, detail: { rows, scrolling } }));
     },
+    hold: () => this.hold(),
   });
 
   /** ETI-3: the value last committed (when focus arrived, or at the last change). */
@@ -257,9 +259,11 @@ export class TanreiEmbeddedTextInput extends TanreiElement {
    * laid out again in one callback, all of them read before any writes (src/primitives/auto-height.ts).
    */
   private static sizeWatch: ResizeObserver | null = null;
-  /** The input each watched native element belongs to. */
+  /** The input each watched element belongs to. */
   private static readonly natives = new WeakMap<Element, TanreiEmbeddedTextInput>();
   private watched: Element | null = null;
+  /** ETI-22: what the placeholder's copy holds, a box as tall as its lines, watched while it is drawn. */
+  private watchedCopy: Element | null = null;
   /** ETI-27: the product's own text element, written as a child for a page without script. */
   private readonly children$ = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => this.adopt());
   /** ETI-27: `value` was given — as an attribute or as a property — so a child's text is not taken. */
@@ -612,26 +616,52 @@ export class TanreiEmbeddedTextInput extends TanreiElement {
     this.onPointerUp();
   }
 
-  /** ETI-9: a width, a text size or a text style that changed is a height that changes at once; so is being shown again. */
+  /**
+   * ETI-9: a width, a text size or a text style that changed is a height that changes at once; so is being shown again.
+   * ETI-22: while the placeholder shows, a text style that changes its lines changes no size of the native element (it
+   * is as tall as the lines written), so the lines of the placeholder's copy are watched too.
+   */
   private watch() {
     const input = this.textarea;
-    if (input === this.watched) return;
-    this.unwatch();
-    if (!input || typeof ResizeObserver === 'undefined') return;
+    this.watched = this.observe(this.watched, input);
+    this.watchedCopy = this.observe(this.watchedCopy, input && this.renderRoot.querySelector('.hint > .lines'));
+  }
+
+  /** Watches `now` in place of `before`, and answers it. */
+  private observe(before: Element | null, now: Element | null): Element | null {
+    if (now === before || typeof ResizeObserver === 'undefined') return now;
     const watch = (TanreiEmbeddedTextInput.sizeWatch ??= new ResizeObserver((entries) => {
       for (const entry of entries) TanreiEmbeddedTextInput.natives.get(entry.target)?.height.relaid();
     }));
-    TanreiEmbeddedTextInput.natives.set(input, this);
-    watch.observe(input);
-    this.watched = input;
+    if (before) {
+      watch.unobserve(before);
+      TanreiEmbeddedTextInput.natives.delete(before);
+    }
+    if (now) {
+      TanreiEmbeddedTextInput.natives.set(now, this);
+      watch.observe(now);
+    }
+    return now;
   }
 
   private unwatch() {
+    this.watched = this.observe(this.watched, null);
+    this.watchedCopy = this.observe(this.watchedCopy, null);
+  }
+
+  /**
+   * ETI-9, ETI-22: the native element changes size in its own report — where the browser does not size it by its text,
+   * as while its placeholder shows — so it is not observed until the next frame's read phase, where it is observed
+   * again, while it is still watched, and reported at the size it was given (src/primitives/auto-height.ts, `hold`).
+   */
+  private hold() {
     const input = this.watched;
-    if (!input) return;
-    TanreiEmbeddedTextInput.sizeWatch?.unobserve(input);
-    TanreiEmbeddedTextInput.natives.delete(input);
-    this.watched = null;
+    const watch = TanreiEmbeddedTextInput.sizeWatch;
+    if (!input || !watch) return;
+    watch.unobserve(input);
+    readInPhase(this, () => {
+      if (this.watched === input) watch.observe(input);
+    });
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -761,8 +791,9 @@ export class TanreiEmbeddedTextInput extends TanreiElement {
           @compositionstart=${this.onCompositionStart}
           @compositionend=${this.onCompositionEnd}
         />`;
-    // ETI-22: the placeholder's lines are measured on a copy, which is drawn nowhere and read by nothing.
-    const hint = multiline && this.placeholder ? html`<div class="hint" aria-hidden="true">${this.placeholder}</div>` : nothing;
+    // ETI-22: the placeholder's lines are measured on a copy, which is drawn nowhere and read by nothing; what it holds
+    // is as tall as its lines, and watched.
+    const hint = multiline && this.placeholder ? html`<div class="hint" aria-hidden="true"><div class="lines">${this.placeholder}</div></div>` : nothing;
     return html`<div class="box" @transitionend=${this.height.ended} @transitioncancel=${this.height.ended}>${control}${hint}</div>`;
   }
 }
