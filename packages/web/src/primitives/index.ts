@@ -76,7 +76,8 @@
 //                 one walk up for what lays out, clips, scrolls, inherits or is inert
 //   layout-scale — layoutScale(): how much larger an element is drawn than laid out (a transformed ancestor), for what is
 //                 measured on the page and written in the element's own pixels; cssZoom(): the CSS zoom it is drawn at,
-//                 which reaches the top layer, for an overlay placed against its anchor by script
+//                 which reaches the top layer, for an overlay placed against its anchor by script; writtenWidth(): a
+//                 width read on the page as the length to write back, never narrower than what was read
 //   selection   — SelectionController and the styles of a form-associated selection control (checkbox, radio, switch),
 //                 and conditionStates(): the state rules of any component whose conditions are its state variants
 //   item-row    — the row of a column of items (list, menu): its states, paints, ripple and target height
@@ -374,7 +375,7 @@ export { type LabelBegins, RovingKeys, type RovingItem, TYPEAHEAD_WINDOW } from 
 export { answersByWhatItIs, answersPress, findInteractive, pressTakenWithin, slottedInteractive } from './interactive.js';
 export { VisibilityController } from './visibility.js';
 export { ShowDelay, type ShowDelayHost, milliseconds, unusableMilliseconds, usableMilliseconds } from './show-delay.js';
-export { cssZoom, layoutScale } from './layout-scale.js';
+export { cssZoom, layoutScale, writtenWidth } from './layout-scale.js';
 export { deepActive, focusLost, focusWithin, hasFocusVisibleOption, holdPageScroll, modalLayer, openerFor, pressGivesFocus, returnFocus, SCROLL_HOLD_INSET, tabbables, trapFocus, windowBox } from './modal.js';
 export { containWheel, containedWheel } from './contained-wheel.js';
 export { LEAVING, type ModalMoves, atOnce, closeModal, isLeaving, modalExitStyles, openModal } from './modal-exit.js';
