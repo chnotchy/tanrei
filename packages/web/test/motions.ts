@@ -326,6 +326,14 @@ export interface HeldTask {
   /** The same motions in the first frame drawn after the task: `<motion> at <current time> ms`, or `<motion> finished` once over (`idle` once cancelled). */
   at: string[];
   /**
+   * The motions among them still waiting, in the first frame drawn after the task, for the engine to give them a start
+   * time — left to the engine, not played from that frame. Firefox dates such a motion from that frame, which it can
+   * date from a refresh that fell due early in the task: it stands at its start there and is over in the next (an image
+   * preview's, a menu's and a popover's exit from rest, which Firefox had taken for one turned round from its entrance).
+   * A held motion is paused there, or played from it with a start time.
+   */
+  pending: string[];
+  /**
    * The motions among them cancelled in the next two frames, as their frame callbacks read them — what the frames after
    * the task cut short (an element held as it is first drawn, which turned off a transition its focus had begun).
    */
@@ -382,9 +390,11 @@ export const heldTaskFrame = (host: Locator, act: string): Promise<HeldTask> =>
       while (performance.now() < end);
       const timeOf = (animation: Animation) => (animation.currentTime === null ? null : Number(animation.currentTime));
       let first: { clock: number; times: (number | null)[] } = { clock: 0, times: [] };
+      let pending: string[] = [];
       const at = await new Promise<string[]>((resolve) =>
         requestAnimationFrame(() => {
           first = { clock: performance.now(), times: begun.map(timeOf) };
+          pending = begun.filter((animation) => animation.pending).map(named).sort();
           resolve(begun.map((animation) => `${named(animation)} ${animation.playState === 'finished' || animation.playState === 'idle' ? animation.playState : `at ${Math.round(Number(animation.currentTime))} ms`}`).sort());
         }),
       );
@@ -417,7 +427,7 @@ export const heldTaskFrame = (host: Locator, act: string): Promise<HeldTask> =>
         const { target, pseudoElement } = animation.effect as KeyframeEffect;
         return now.some((other) => other !== animation && (other.effect as KeyframeEffect | null)?.target === target && (other.effect as KeyframeEffect).pseudoElement === pseudoElement && name(other) === named(animation));
       };
-      return { begun: begun.map(named).sort(), at, cut: begun.filter((animation) => animation.playState === 'idle' && !replaced(animation)).map(named).sort(), jumped };
+      return { begun: begun.map(named).sort(), at, pending, cut: begun.filter((animation) => animation.playState === 'idle' && !replaced(animation)).map(named).sort(), jumped };
     },
     [EVERY_ANIMATION, act] as const,
   );
@@ -425,8 +435,8 @@ export const heldTaskFrame = (host: Locator, act: string): Promise<HeldTask> =>
 /**
  * `heldTaskFrame()`, with what it saw held to the rule: the change began each of `expected` (and maybe more), and every
  * motion it began stands at its start in the first frame drawn after its task — none of it over, or under way, before a
- * frame draws it — and moves on from there by the time between the frames, not by the time the task took (`jumped`).
- * `what` names the change in the messages.
+ * frame draws it, and none left to the engine to date (`pending`) — and moves on from there by the time between the
+ * frames, not by the time the task took (`jumped`). `what` names the change in the messages.
  *
  * `firstShowing`: the change shows, for the first time, what the page did not draw before (a surface's first opening),
  * and none of the motions it began is cut short in the two frames after — the frames in which what it shows is first
@@ -437,6 +447,7 @@ export async function expectFromNextFrame(host: Locator, act: string, expected: 
   const seen = await heldTaskFrame(host, act);
   expect(seen.begun, `${what}: the motions it begins`).toEqual(expect.arrayContaining([...expected]));
   expect(seen.at, `${what}: every motion it began stands at its start in the first frame drawn after the task`).toEqual(seen.begun.map((motion) => `${motion} at 0 ms`));
+  expect(seen.pending, `${what}: every motion it began is played from the first frame drawn after the task, none left to the engine to date`).toEqual([]);
   expect(seen.jumped, `${what}: every motion it began moves on from its start by the time between the frames drawn after the task, not by the time the task took`).toEqual([]);
   if (firstShowing) expect(seen.cut, `${what}: no motion it began is cut short in the two frames after, where what it shows is first drawn`).toEqual([]);
   return seen;
