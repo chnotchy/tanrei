@@ -137,6 +137,13 @@ interface Subject {
 
 const LONG = 'Your photos were moved to the shared album, and everyone in the family can now see and comment on them.';
 const SHORT = 'Moved.';
+  /** The holder's direction as the element is first drawn: left to right unless it says otherwise. */
+  dir?: 'ltr' | 'rtl';
+  /**
+   * The window's edge the holder stands at: its left unless it says otherwise. At the right, a right-to-left anchor
+   * leaves its surface the window's width toward the inline end, as a left-to-right one at the left does.
+   */
+  edge?: 'left' | 'right';
 /** One line of a snackbar at its greatest width, two in a larger text. */
 const MEDIUM = 'Your photos were moved to the shared album.';
 /** The label size of a medium Button (the default size): written on one action, it changes that action's size alone. */
@@ -1304,6 +1311,48 @@ interface Span {
 
 type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; sheet: HTMLStyleElement; append: boolean; window: string | null; framed: string; edges: (Edges | null)[]; surfaces: (Span | null)[][] };
 
+  {
+    // The first subject mirrored: right to left, the holder at the window's right edge, so that the menu's inline end
+    // (its left) has the room the submenu needs in a wide window, and the submenu settles beside it on that side.
+    name: 'menu, below its anchor at the window’s right, with a submenu open from the first frame, right to left first (MNU-2, MNU-32, MNU-43, MNU-46, MNU-47)',
+    tag: 'tanrei-menu',
+    props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
+    html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="Share" open><tanrei-menu-item label="Copy the link"></tanrei-menu-item><tanrei-menu-item label="Send the photos to everyone in the family"></tanrei-menu-item></tanrei-submenu><tanrei-menu-item label="Paste"></tanrei-menu-item>',
+    before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
+    dir: 'rtl',
+    edge: 'right',
+    placedStart: 0,
+    surfaces: [{ name: 'submenu', anchor: SUBMENU.anchor, surface: SUBMENU.surface, first: SUBMENU.end }],
+    width: 480,
+    height: 120,
+    fill: false,
+    steps: [
+      { width: 320, settles: { submenu: SUBMENU.end } },
+      { width: 640, settles: { submenu: SUBMENU.end } },
+      { width: 480, settles: { submenu: SUBMENU.end } },
+      { sheet: 'tanrei-submenu > tanrei-menu-item::part(label) { letter-spacing: 2px }', settles: { submenu: SUBMENU.end } },
+      { sheet: '', settles: { submenu: SUBMENU.end } },
+      // Left to right at the window's right edge, the menu's inline end has too little room: the inline-start side.
+      { dir: 'ltr', settles: { submenu: SUBMENU.start } },
+      { width: 320, settles: { submenu: SUBMENU.start } },
+      { width: 640, settles: { submenu: SUBMENU.start } },
+      { sheet: 'tanrei-submenu > tanrei-menu-item::part(label) { letter-spacing: 2px }', settles: { submenu: SUBMENU.start } },
+      { sheet: '', settles: { submenu: SUBMENU.start } },
+      { dir: 'rtl', settles: { submenu: SUBMENU.end } },
+      { zoom: 1.5, settles: { submenu: SUBMENU.zoomed.end } },
+      { width: 320, settles: { submenu: SUBMENU.zoomed.end } },
+      { dir: 'ltr', settles: { submenu: SUBMENU.zoomed.start } },
+      { dir: 'rtl', settles: { submenu: SUBMENU.zoomed.end } },
+      { zoom: 1, settles: { submenu: SUBMENU.end } },
+      // Narrowed to the window's margin, beside the menu still; at 360px over it, toward its inline end right to left.
+      { window: { width: 520, height: 600 }, settles: { submenu: SUBMENU.end } },
+      { window: { width: 360, height: 640 }, settles: { submenu: SUBMENU.overEnd } },
+      { dir: 'ltr', settles: { submenu: SUBMENU.overStart } },
+      { window: { width: 520, height: 600 }, settles: { submenu: SUBMENU.start } },
+      { dir: 'rtl', settles: { submenu: SUBMENU.end } },
+      { window: { width: 1280, height: 720 }, settles: { submenu: SUBMENU.end } },
+    ],
+  },
 /** Builds the holder and the element, and starts counting the frames in which what it draws changes. */
 function setUp({ placed, surfaces, ...subject }: Omit<Subject, 'steps' | 'name' | 'surfaces'> & { placed: Omit<Placed, 'when'> | null; surfaces: Omit<Placed, 'when'>[] }): void {
   const errors: string[] = [];
@@ -1312,10 +1361,12 @@ function setUp({ placed, surfaces, ...subject }: Omit<Subject, 'steps' | 'name' 
   };
   window.addEventListener('error', onError);
   // Fixed: the element changes the size of nothing above it, so that its own boxes are the shallowest a frame reports.
-  // At the window's top left in either direction: `left`, not `inset-inline-start`, which the holder's own direction
-  // turns into `right` and which put a right-to-left anchor against the window's right edge.
+  // At the window's top left in either direction, or its top right where the subject says (`edge`): `left` or `right`,
+  // not `inset-inline-start`, which the holder's own direction turns into the other and which put a right-to-left
+  // anchor against the window's right edge.
   const holder = document.createElement('div');
-  holder.style.cssText = `position: fixed; top: 0; left: 0; inline-size: ${subject.width}px; block-size: ${subject.height}px; display: flex; flex-direction: column; align-items: ${subject.fill === false ? 'flex-start' : 'stretch'}`;
+  if (subject.dir) holder.dir = subject.dir;
+  holder.style.cssText = `position: fixed; top: 0; ${subject.edge ?? 'left'}: 0; inline-size: ${subject.width}px; block-size: ${subject.height}px; display: flex; flex-direction: column; align-items: ${subject.fill === false ? 'flex-start' : 'stretch'}`;
   holder.innerHTML = subject.before ?? '';
   const element = document.createElement(subject.tag);
   Object.assign(element, subject.props);
