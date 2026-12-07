@@ -339,7 +339,7 @@ export class TanreiBreadcrumbs extends TanreiElement {
     if (DEBUG) this.check();
   }
 
-  /** What a debug build says about a trail it still draws (BRC-1, BRC-4, BRC-7, BRC-10, BRC-29). */
+  /** What a debug build says about a trail it still draws (BRC-1, BRC-4, BRC-7, BRC-29, BRC-30). */
   private check() {
     if (DEBUG) {
       // A trail that is still being parsed is read again when it is whole.
@@ -351,13 +351,6 @@ export class TanreiBreadcrumbs extends TanreiElement {
       });
       if (!UNDERLINES.includes(this.underline)) report(this, 'BRC-30', `underline "${this.underline}" is not a value it defines ("auto", "always", "hover" or "never"); it is treated as "auto"`);
       if (!OVERFLOWS.includes(this.overflow)) report(this, 'BRC-29', `overflow "${this.overflow}" is not a value it defines ("collapse" or "wrap"); it behaves as "collapse"`);
-      // TODO: the word is meant to be recorded as lacking in every build (`missingWords()`), with only the report a debug
-      // build's, but this check runs in a debug build alone, so a production build never records it; recording it where
-      // the overflow button is drawn would.
-      const lacksOverflow = !this.wraps && this.out > 0 && this.words.lacks('breadcrumbsOverflowLabel', this.overflowLabel);
-      if (lacksOverflow) {
-        report(this, 'BRC-10', 'overflowLabel is empty: the overflow button has no accessible name; give it the words ("Show hidden levels")');
-      }
     }
   }
 
@@ -619,7 +612,7 @@ export class TanreiBreadcrumbs extends TanreiElement {
 
   protected override willUpdate(changed: PropertyValues) {
     if (this.levelsStale) this.readLevels();
-    else if (DEBUG && (changed.has('label') || changed.has('overflow') || changed.has('overflowLabel') || changed.has('underline') || changed.has('out'))) this.check();
+    else if (DEBUG && (changed.has('label') || changed.has('overflow') || changed.has('underline'))) this.check();
     // BRC-10, BRC-15: no level out — no overflow button, and no menu of it.
     if (this.wraps || this.out > this.levels.length - 1) {
       this.out = 0;
@@ -637,6 +630,11 @@ export class TanreiBreadcrumbs extends TanreiElement {
       if (slot && (slot.assignedNodes().length !== 1 || slot.assignedNodes()[0] !== level.element)) slot.assign(level.element);
     });
     mark(this, 'data-empty', this.levels.length ? null : '');
+    // BRC-10: without a name the overflow button is drawn and works, is exposed unnamed, and the missing word is
+    // recorded (`missingWords()`, in every build) and reported once (in a debug build).
+    if (!this.wraps && this.out > 0 && !this.words.get('breadcrumbsOverflowLabel', this.overflowLabel)) {
+      this.words.missing('breadcrumbsOverflowLabel', DEBUG && { prop: 'overflowLabel', id: 'BRC-10', effect: 'the overflow button is drawn and works, and has no accessible name' });
+    }
     // BRC-30: where the browser has no style queries, the trail's token is read when it renders — again when the
     // system is switched (SystemWatchController) — and named for the stylesheet. `always`, and a name that is not
     // known, need no mark.
