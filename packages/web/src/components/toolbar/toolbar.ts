@@ -16,6 +16,7 @@ import {
   SizeProviderController,
   TARGET_CAPS,
   containedWheel,
+  cssZoom,
   deepActive,
   flatParent,
   hostAria,
@@ -620,10 +621,19 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     return units.filter((unit) => on.has(unit));
   }
 
-  /** The length of an element's box along the toolbar's axis. */
+  /**
+   * TBR-18, TBR-19: the CSS zoom the container is drawn at, read as `fit` starts (`cssZoom()`): what the toolbar measures
+   * on the page is divided by it, so that what is hidden is decided in the toolbar's own pixels, as its container's
+   * length, its padding and the lengths written on its spaces are. Measured on the page through a zoom of 1.5, the items
+   * were found half as long again as the room they have: every item was hidden, and since a zoom changes no length in
+   * the toolbar's own pixels, nothing reported its end and they stayed hidden after it.
+   */
+  private drawnPerOwn = 1;
+
+  /** The length of an element's box along the toolbar's axis, in the toolbar's own pixels. */
   private lengthOf(element: Element) {
     const box = element.getBoundingClientRect();
-    return this.axis === 'block' ? box.height : box.width;
+    return (this.axis === 'block' ? box.height : box.width) / this.drawnPerOwn;
   }
 
   /**
@@ -667,7 +677,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     const style = getComputedStyle(container);
     const padding = block ? Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom) : Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
     const has = block ? container.clientHeight : container.clientWidth;
-    return has > 0 && end - start + padding > has + 0.5;
+    return has > 0 && (end - start) / this.drawnPerOwn + padding > has + 0.5;
   }
 
   /**
@@ -682,6 +692,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     if (!container || this.fitting || !this.isConnected) return;
     this.fitting = true;
     try {
+      this.drawnPerOwn = cssZoom(container);
       const units = this.units();
       let shown = this.show(units, new Set(), false);
       this.tellSpaces(shown);
@@ -890,9 +901,10 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     const laid = shown
       .filter((unit) => unit.kind === 'item' || unit.kind === 'other' || unit.kind === 'overflow')
       .map((unit) => ({ element: (unit.item ?? unit.node) as Element, box: (unit.item ?? unit.node).getBoundingClientRect(), overflow: unit.kind === 'overflow' }));
+    // In the toolbar's own pixels, as the reach is drawn (`drawnPerOwn`).
     const gaps = laid.slice(1).map(({ box: b }, n) => {
       const a = laid[n].box;
-      return Math.max(0, block ? b.top - a.bottom : rtl ? a.left - b.right : b.left - a.right);
+      return Math.max(0, block ? b.top - a.bottom : rtl ? a.left - b.right : b.left - a.right) / this.drawnPerOwn;
     });
     const placed = new Set<Element>();
     const put = (element: Element, place: GroupPlace) => {
