@@ -1,5 +1,5 @@
 import { type PropertyDeclarations, type PropertyValues, html } from 'lit';
-import { AvailabilityController, hostAria, report } from '../../primitives/index.js';
+import { AvailabilityController, DIRECTION_PROBE, DirectionController, directionProbeStyles, hostAria, report } from '../../primitives/index.js';
 import { INSETS, LINE_CAPS, LINE_STYLES, ORIENTATIONS, styles } from './divider.styles.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { DEBUG } from '../../primitives/debug.js';
@@ -68,7 +68,9 @@ function roundDashes(dashes: [number, number][], t: number, drawn: number, verti
  */
 export class TanreiDivider extends TanreiElement {
   private readonly availability = new AvailabilityController(this, 'divider');
-  static override styles = styles;
+  static override styles = [directionProbeStyles, styles];
+  /** DIV-4, DIV-15: a wave is laid out for the direction, so a change of it lays the wave out again, in the frame it is drawn. */
+  private readonly direction = new DirectionController(this, () => this.lay());
 
   static override properties: PropertyDeclarations = {
     orientation: { type: String, reflect: true },
@@ -266,7 +268,7 @@ export class TanreiDivider extends TanreiElement {
     const host = getComputedStyle(this);
     const vertical = this.orientation === 'vertical';
     const [length, cross] = vertical ? [px(host.height), px(host.width)] : [px(host.width), px(host.height)];
-    return { amplitude, wavelength, thickness, dash, gap, start, end, vertical, cross, drawn: length - start - end, round: this.lineCap === 'round' };
+    return { amplitude, wavelength, thickness, dash, gap, start, end, vertical, length, cross, rtl: host.direction === 'rtl', drawn: length - start - end, round: this.lineCap === 'round' };
   }
 
   /** Lays the current style's pattern out; a resize calls it again, without a render. */
@@ -301,19 +303,25 @@ export class TanreiDivider extends TanreiElement {
   }
 
   /**
-   * DIV-12, DIV-13: the wave's path, in the host's CSS px, laid out along the logical start (CSS mirrors it in RTL,
-   * DIV-4). Circular arcs of half the fitted wavelength each, alternating sides of the midline and meeting on it; the
-   * first rises toward the top (horizontal) or the left (vertical). A round cap lies inside the length: the arcs are laid
-   * out over the drawn stretch less half the thickness at each end.
+   * DIV-12, DIV-13: the wave's path, in the host's CSS px, laid out from the logical start. Circular arcs of half the
+   * fitted wavelength each, alternating sides of the midline and meeting on it; the first rises toward the top
+   * (horizontal) or the left (vertical). A round cap lies inside the length: the arcs are laid out over the drawn stretch
+   * less half the thickness at each end.
+   *
+   * DIV-4: a horizontal wave in RTL is laid out from the right end, mirrored by its coordinates — each point at the
+   * host's length less its distance from the start, each arc turning the other way. Mirroring the SVG box instead
+   * (`scaleX(-1)`) drew it off its host in WebKit, which mirrors a box about the centre of the box snapped to device
+   * pixels: by that snapped width less the width, up to half a device pixel (13/64 px at 250.3 px wide).
    */
   private layWave() {
     const m = this.measure();
     if (!m) return;
-    const { amplitude, wavelength, thickness, start, vertical, cross, round, drawn } = m;
+    const { amplitude, wavelength, thickness, start, vertical, length, cross, round, drawn } = m;
+    const mirrored = !vertical && m.rtl;
     const stretch = drawn - (round ? thickness : 0);
     const from = start + (round ? thickness / 2 : 0);
     const mid = cross / 2;
-    const at = (along: number, across: number) => (vertical ? `${n(across)} ${n(along)}` : `${n(along)} ${n(across)}`);
+    const at = (along: number, across: number) => (vertical ? `${n(across)} ${n(along)}` : `${n(mirrored ? length - along : along)} ${n(across)}`);
     let d = '';
     if (drawn > 0 && stretch <= 0) {
       // Only the caps fit: a zero-length stroke, which a round cap draws as one disc at the stretch's center.
@@ -327,8 +335,9 @@ export class TanreiDivider extends TanreiElement {
       else {
         const radius = ((half / 2) ** 2 + sagitta ** 2) / (2 * sagitta);
         for (let i = 0; i < waves * 2; i++) {
-          // Screen coordinates run down: toward the top is clockwise going right; toward the left is counterclockwise going down.
-          const sweep = (i % 2 === 0) !== vertical ? 1 : 0;
+          // Screen coordinates run down: toward the top is clockwise going right (counterclockwise going left, mirrored);
+          // toward the left is counterclockwise going down.
+          const sweep = (i % 2 === 0) !== vertical !== mirrored ? 1 : 0;
           d += ` A ${n(radius)} ${n(radius)} 0 0 ${sweep} ${at(from + (i + 1) * half, mid)}`;
         }
       }
@@ -345,7 +354,7 @@ export class TanreiDivider extends TanreiElement {
     const style = this.drawnStyle;
     if (style === 'solid') return html`<div part="line" class="line"></div>`;
     if (style !== 'wavy') return html`<span class="probe"></span><div part="line" class="line"></div>`;
-    return html`<span class="probe"></span><svg part="line" class="wave" aria-hidden="true"><path></path></svg>`;
+    return html`<span class="probe"></span><svg part="line" class="wave" aria-hidden="true"><path></path></svg>${DIRECTION_PROBE}`;
   }
 }
 

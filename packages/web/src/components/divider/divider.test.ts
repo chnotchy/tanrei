@@ -115,6 +115,8 @@ function wave(page: P, id: string) {
     return { d, points, width: Number(path.getAttribute('stroke-width')), cap: style.strokeLinecap, stroke: style.stroke };
   });
 }
+/** Fractional widths, each a fraction of a device pixel off the grid at 2× (and a few on it), for the mirrored wave. */
+const WAVE_WIDTHS: readonly number[] = [329.734375, 250.296875, 211.109375, 300, 300.5, ...Array.from({ length: 15 }, (_, i) => 160 + i * 11.73)];
 const radii = (d: string) => [...d.matchAll(/A (\S+) (\S+) 0 0 ([01])/g)].map((m) => ({ r: Number(m[1]), sweep: Number(m[3]) }));
 
 test.describe('behavior', () => {
@@ -274,12 +276,57 @@ test.describe('behavior', () => {
     expect([bd.x - b.x, b.x + b.width - (bd.x + bd.width)]).toEqual([inset, inset]);
     // A horizontal wave: its first arc — toward the top — is now at the right end, the picture mirrored.
     expect(await firstCrestAbove(page, 'horizontal-wavy', 'right')).toBe(true);
-    expect(await host(page, 'horizontal-wavy').locator('.wave').evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(-1, 0, 0, 1, 0, 0)');
+    // Mirrored by its path, not by a transform of its box (see the next test).
+    expect(await host(page, 'horizontal-wavy').locator('.wave').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
     // A vertical wave is the same path, not turned.
     expect(await wave(page, 'vertical-wavy')).toEqual(ltrWave);
     expect(await host(page, 'vertical-wavy').locator('.wave').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
     await page.evaluate(() => document.documentElement.removeAttribute('dir'));
     expect(await firstCrestAbove(page, 'horizontal-wavy', 'left')).toBe(true);
+  });
+
+  test('DIV-4: a horizontal wave in RTL is the left-to-right wave mirrored about the host’s centre, at fractional widths and offsets — its box on the host to a layout unit (1/64 px), and its path the mirror image of the left-to-right one', async ({ page }) => {
+    // Mirrored as a box (`scaleX(-1)` on the SVG), the wave stood off its host in WebKit, which mirrors a box about the
+    // centre of the box snapped to device pixels: -15/64 px at 329.73 px wide, +13/64 at 250.30, none at 300 and 300.5.
+    // The start inset makes the wave asymmetric, so a wave that is not mirrored fails too.
+    await mountFixtures(page, spec, {
+      fixtures: [fixture('wave-ltr', { lineStyle: 'wavy', inset: 'start' }), { ...fixture('wave-rtl', { lineStyle: 'wavy', inset: 'start' }), direction: 'rtl' }],
+    });
+    const failures: string[] = [];
+    let measured = 0;
+    for (const [step, width] of WAVE_WIDTHS.entries()) {
+      const offset = `${((step * 7) % 13) + step / 97}px`;
+      for (const id of ['wave-ltr', 'wave-rtl']) await restyle(host(page, id), { 'inline-size': `${width}px`, 'margin-inline-start': offset });
+      const [ltr, rtl] = await page.evaluate(() =>
+        ['wave-ltr', 'wave-rtl'].map((id) => {
+          const el = document.querySelector(`[data-fixture="${id}"] tanrei-divider`)!;
+          const own = el.getBoundingClientRect();
+          const svg = el.shadowRoot!.querySelector<SVGSVGElement>('.wave')!.getBoundingClientRect();
+          // In the SVG's own units, the host's CSS px: a box on the page is rounded to the engine's layout unit (Gecko's is
+          // 1/60 px), and the path is written to a thousandth of a pixel.
+          const path = el.shadowRoot!.querySelector<SVGPathElement>('.wave path')!.getBBox();
+          return { width: own.width, svg: [svg.left - own.left, svg.right - own.left], path: [path.x, path.x + path.width] };
+        }),
+      );
+      // Laid out at the width written, to a layout unit.
+      expect(Math.max(Math.abs(ltr.width - width), Math.abs(rtl.width - width)), `the hosts at ${width}px`).toBeLessThanOrEqual(1 / 64);
+      measured++;
+      const off = {
+        'left-to-right box left': ltr.svg[0],
+        'left-to-right box right': ltr.svg[1] - ltr.width,
+        'right-to-left box left': rtl.svg[0],
+        'right-to-left box right': rtl.svg[1] - rtl.width,
+      };
+      for (const [edge, by] of Object.entries(off)) {
+        if (Math.abs(by) > 1 / 64) failures.push(`at ${width}px: the ${edge} edge is ${(by * 64).toFixed(2)}/64 px off the host`);
+      }
+      const mirror = { left: rtl.path[0] - (ltr.width - ltr.path[1]), right: rtl.path[1] - (ltr.width - ltr.path[0]) };
+      for (const [edge, by] of Object.entries(mirror)) {
+        if (Math.abs(by) > 0.002) failures.push(`at ${width}px: the right-to-left path's ${edge} end is ${by.toFixed(4)} px off the mirror image of the left-to-right one`);
+      }
+    }
+    expect(measured).toBe(WAVE_WIDTHS.length);
+    expect(failures).toEqual([]);
   });
 
   test('DIV-15: the direction is the nearest ancestor’s — not the root’s and not a setting of the divider’s own; when it changes while the divider is shown it is drawn for the new direction at once, without a motion, keeping what it shows', async ({ page }) => {

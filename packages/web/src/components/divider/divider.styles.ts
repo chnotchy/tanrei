@@ -26,8 +26,8 @@ export const LINE_CAPS = ['butt', 'round'] as const;
 // with round caps is masked by two discs and the rectangle between them. A mask is alpha only: its black and
 // transparent are not colors of the design.
 //
-// A wavy line is an SVG path of circular arcs laid out by the component (DIV-12); CSS gives it its cross size, color
-// and cap, and mirrors it in RTL (DIV-4).
+// A wavy line is an SVG path of circular arcs laid out by the component (DIV-12), from the right end in RTL (DIV-4); CSS
+// gives it its cross size, color and cap.
 //
 // The lengths a divider is given (thickness, insetLength, dashLength, gap, amplitude, wavelength) arrive as `--_given-*`
 // from the component's own sheet, after this one; `initial` here makes each one take its token. `--_thickness` is the
@@ -161,10 +161,6 @@ export const styles = css`
   }
   :host([line-cap='round']) .wave path {
     stroke-linecap: round;
-  }
-  /* DIV-4: a horizontal wave starts at the inline start — the right end in RTL — mirrored; a vertical one never turns. */
-  :host(:dir(rtl):not([orientation='vertical'])) .wave {
-    transform: scaleX(-1);
   }
   /* What the component reads the lengths it lays out from, resolved (a token is an expression, not a number): the
      thickness drawn, the pattern lengths as given or as scaled (DIV-16), and — last — the token's own thickness, which
