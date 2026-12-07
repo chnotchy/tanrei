@@ -165,6 +165,7 @@ export class TanreiButtonGroup extends TanreiElement implements PlacingGroup {
     else if (own.length) this.drawSeams(true);
   });
 
+  /** BGR-7, BGR-17: the observer of the group's size that has its fit checked again, made in a debug build only. */
   private fit: ResizeObserver | null = null;
 
   /** The variant it draws: an unknown one is standard (BGR-9). */
@@ -200,9 +201,12 @@ export class TanreiButtonGroup extends TanreiElement implements PlacingGroup {
     this.children$.observe(this, { childList: true, subtree: true, attributes: true, attributeFilter: ['confirming', 'dismissive', ...LOOK_ATTRIBUTES] });
     // A group put back in the page — or upgraded after its items — reads them and tells them where they are again.
     this.read();
-    // BGR-7, BGR-17: a row that does not fit, or cannot be shared equally, is reported in debug builds.
-    this.fit ??= new ResizeObserver(() => this.checkFit());
-    this.fit.observe(this);
+    // BGR-7, BGR-17: a row that does not fit, or cannot be shared equally, is reported in debug builds. Only they watch
+    // its size and measure its items: a production build makes no observer and reads nothing of their layout for it.
+    if (DEBUG) {
+      this.fit ??= new ResizeObserver(() => this.checkFit());
+      this.fit.observe(this);
+    }
   }
 
   override disconnectedCallback() {
@@ -217,8 +221,10 @@ export class TanreiButtonGroup extends TanreiElement implements PlacingGroup {
     const order = this.order();
     if (!sameOrder(order, this.placed)) this.placed = order;
     this.place();
-    if (DEBUG) this.checkContent();
-    requestAnimationFrame(() => this.checkFit());
+    if (DEBUG) {
+      this.checkContent();
+      requestAnimationFrame(() => this.checkFit());
+    }
   }
 
   /** BGR-1…4, BGR-11: every item is told its place at once. */
@@ -295,17 +301,19 @@ export class TanreiButtonGroup extends TanreiElement implements PlacingGroup {
     }
   }
 
+  /** BGR-7, BGR-17: a row that does not fit its space, or a full-width row that cannot be shared equally, is reported, in a debug build. */
   private checkFit() {
-    if (this.vertical || !this.isConnected) return;
-    // The items' visible bounds, not the scroll width, which also counts the hit areas they extend past the row's ends.
-    const boxes = [...this.children].map((child) => child.getBoundingClientRect()).filter((box) => box.width > 0);
-    if (!boxes.length) return;
-    const needed = Math.round(Math.max(...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left)));
-    const has = Math.round(this.getBoundingClientRect().width);
-    if (needed > has) DEBUG && report(this, 'BGR-7', `the row needs ${needed} px but has ${has} px, even with its Buttons as narrow as their longest word; it overflows its end`);
-    // BGR-17: an item that cannot be as narrow as its share keeps its minimum, and the others share the rest.
-    else if (DEBUG && this.fullWidth && boxes.some((box) => Math.abs(box.width - boxes[0].width) > 0.5)) {
-      report(this, 'BGR-17', 'the row cannot be shared equally: an item is wider than its share even at its minimum width, so it keeps that width and the others share the rest');
+    if (DEBUG && !this.vertical && this.isConnected) {
+      // The items' visible bounds, not the scroll width, which also counts the hit areas they extend past the row's ends.
+      const boxes = [...this.children].map((child) => child.getBoundingClientRect()).filter((box) => box.width > 0);
+      if (!boxes.length) return;
+      const needed = Math.round(Math.max(...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left)));
+      const has = Math.round(this.getBoundingClientRect().width);
+      if (needed > has) report(this, 'BGR-7', `the row needs ${needed} px but has ${has} px, even with its Buttons as narrow as their longest word; it overflows its end`);
+      // BGR-17: an item that cannot be as narrow as its share keeps its minimum, and the others share the rest.
+      else if (this.fullWidth && boxes.some((box) => Math.abs(box.width - boxes[0].width) > 0.5)) {
+        report(this, 'BGR-17', 'the row cannot be shared equally: an item is wider than its share even at its minimum width, so it keeps that width and the others share the rest');
+      }
     }
   }
 
@@ -339,7 +347,7 @@ export class TanreiButtonGroup extends TanreiElement implements PlacingGroup {
     this.drawSeams();
     // BGR-21: without style queries, the name the cascade gives now is written for the styles to match.
     syncSeparation(this, this.renderRoot.querySelector<HTMLElement>('.row'));
-    if (changed.has('orientation') || changed.has('fullWidth')) requestAnimationFrame(() => this.checkFit());
+    if (DEBUG && (changed.has('orientation') || changed.has('fullWidth'))) requestAnimationFrame(() => this.checkFit());
   }
 
   protected override render() {
