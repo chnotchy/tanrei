@@ -1005,14 +1005,16 @@ export const styles = css`
     pointer-events: none;
     corner-shape: inherit;
     visibility: hidden;
-    /* TXI-34: the pieces are laid out left to right in either direction, and the whole edge is mirrored in right-to-left.
-       Laid out in the layout's direction, a piece's start and end edges are its left and right ones in one direction and
-       the other way round in the other, so a change of direction while the field is shown swaps the physical widths of
-       its sides — which every engine transitions, whatever name the transition gives them. Mirrored, the widths stay. */
+    /* TXI-34: the pieces are laid out left to right in either direction — .outline-start first, .outline-end last — so
+       that the first always draws the left side and corners and the last the right ones, and in right-to-left they
+       trade lengths instead: the last is the piece before the gap, the first takes the rest. Laid out in the layout's
+       direction, a piece's start and end edges would be its left and right ones in one direction and the other way
+       round in the other, so a change of direction while the field is shown would swap the physical widths of its
+       sides — which every engine transitions, whatever name the transition gives them. Only the lengths change here,
+       and they are not transitioned. Nor is a left-to-right edge mirrored: at a fractional width the engines draw a
+       mirrored box off the container, each in its own way — WebKit mirrors it about the centre of its box snapped to
+       device pixels (up to a quarter of a pixel off), Chromium draws its lines between device pixels, blurred. */
     direction: ltr;
-  }
-  :host(:dir(rtl)) .outline {
-    scale: -1 1;
   }
   /* Each piece is a box of its part of the edge, hidden with the outline; its ::before draws its sides (see .edge). */
   .outline > span {
@@ -1076,6 +1078,14 @@ export const styles = css`
   }
   .outline > .outline-end::before {
     border-inline-end-width: var(--_ow);
+  }
+  :host(:dir(rtl)) .outline-start {
+    flex: 1 1 auto;
+    inline-size: auto;
+  }
+  :host(:dir(rtl)) .outline-end {
+    flex: none;
+    inline-size: ${unsafeCSS(GAP.start)};
   }
 
   /* The filled variant's active indicator: a line along the bottom, active-indicator.width wide. */
