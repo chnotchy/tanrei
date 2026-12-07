@@ -198,6 +198,9 @@ const BUILDS: Record<string, (n: number) => string> = {
   'side-sheet, closed': (n) => times(n, (i) => `<tanrei-side-sheet headline="Sheet ${i}">Body</tanrei-side-sheet>`),
   'popover, closed': (n) => times(n, (i) => `<tanrei-popover headline="Popover ${i}">Body</tanrei-popover>`),
   'chat-composer': (n) => times(n, (i) => `<tanrei-chat-composer label="Message ${i}"></tanrei-chat-composer>`),
+  // BGR-7, BGR-17: whether a row fits, or is shared equally, is measured only for a debug build's report: a production
+  // group reads nothing of its items' layout.
+  'button-group': (n) => times(n, (i) => `<tanrei-button-group label="Group ${i}"><tanrei-button label="Back"></tanrei-button><tanrei-button label="Next"></tanrei-button></tanrei-button-group>`),
 };
 
 /** One change of one property, on markup built first: the element `#it` and what is changed on it. */

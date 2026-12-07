@@ -672,7 +672,7 @@
     "date": "2026-11-11",
     "machine": "darwin arm64, 11 CPUs (Apple M3 Pro), Chromium of @playwright/test 1.63",
     "load": "load average 10.45 (counts do not depend on it: forced the same in 3 runs here, image-preview within 1)",
-    "reads": "2026-11-29, in the Linux container of the image CI pins (scripts/ci-like.sh: linux arm64, 4 CPUs), Chromium of @playwright/test 1.63: the eight reads, measured again when settling began reading each element’s display once"
+    "reads": "2026-11-29, in the Linux container of the image CI pins (scripts/ci-like.sh: linux arm64, 4 CPUs), Chromium of @playwright/test 1.63: the eight reads, measured again when settling began reading each element’s display once; button-group's, 2026-12-07 on darwin arm64 (11 CPUs), Chromium of @playwright/test 1.63, when its fit check became debug-only (6 reads of the computed style a group of two Buttons, and none of the layout)"
   },
   "runtime": {
     "forced": {
@@ -741,6 +741,10 @@
       "chat-composer": {
         "budget": 1512,
         "measured": 1440
+      },
+      "button-group": {
+        "budget": 567,
+        "measured": 540
       }
     },
     "updates": {
