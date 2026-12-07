@@ -159,8 +159,9 @@ export function floatingLabelStyles(): CSSResult {
   const gap = outlineGap(P);
   // What each rule is for is said here, not in the CSS: a comment inside the string would ship in every bundle.
   // - `${OUTLINED + FLOAT} .floating`: Outlined: centred on the outline's top edge, starting at padding-inline — over a
-  //   leading icon, not at the value — and as wide as the gap can hold with notch-padding to spare
-  //   (src/primitives/outline-gap.ts); the floated copy is laid out so too.
+  //   leading icon, not at the value — or past the start corner and notch-padding where that is further, and as wide
+  //   as the gap can hold with notch-padding to spare (src/primitives/outline-gap.ts); the floated copy is laid out so
+  //   too.
   // - `${OUTLINED + FLOAT}[data-label-wraps] .floating`: Wrapped, its last line is centred on the edge; the lines above
   //   it take the room above the container.
   // - `${FILLED + FLOAT} .floating`: Filled: at the top of the container, above the value, at the value's start in both
@@ -204,7 +205,7 @@ export function floatingLabelStyles(): CSSResult {
   }
   ${OUTLINED + FLOAT} .floating {
     inset-block-start: calc(var(--_ow) / 2);
-    inset-inline-start: var(--_pad);
+    inset-inline-start: ${gap.labelStart};
     max-inline-size: ${gap.labelMax};
     translate: 0 -50%;
   }
@@ -232,7 +233,7 @@ export function floatingLabelStyles(): CSSResult {
     pointer-events: none;
   }
   .measure-floated {
-    inset-inline-start: var(--_pad);
+    inset-inline-start: ${gap.labelStart};
     max-inline-size: ${gap.labelMax};
     ${typefaceFrom('--_floated')}
     letter-spacing: var(--_floated-letter-spacing);
