@@ -20,6 +20,7 @@ import { ZERO, canonical, clamp, decimalFromString, decimalOf, format, numberFor
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectBoxTakesContainerSize } from '../../../test/input-box-size.js';
 import { askForFrame } from '../../../test/frame-asked.js';
+import { expectDirectionChangeStill } from '../../../test/outline-direction.js';
 import { NOTCH_CASES, NOTCH_LABELS, NOTCH_WIDTHS, notchAcrossWidths } from '../../../test/outline-notch.js';
 import { mountForAppearing, shownAfterMountedHidden } from '../../../test/first-frame.js';
 import { PROPERTIES, expectFirstFrameAtRest } from '../../../test/frames.js';
@@ -2402,6 +2403,11 @@ test.describe('behavior: exposure, forms, size and direction', () => {
       expect(ltr[`case-${i}-start`], `left-to-right layout, "${prefix}" "${suffix}", start`).toEqual([run, 'left']);
       expect(ltr[`case-${i}-end`], `left-to-right layout, "${prefix}" "${suffix}", end: the run’s end there too`).toEqual([run, run === 'ltr' ? 'right' : 'left']);
     }
+  });
+
+  test('NMI-40: a change of the layout direction while an outlined number input is shown, its label resting or floated, starts no motion, then or in the frames after: the outline is drawn for the new direction from the frame of the change — a side and two corners at each of the container’s left and right edges, none between, and the gap on the side the label floats from', async ({ page }) => {
+    await mountSpec(page, ['outlined-empty', 'outlined-value']);
+    await expectDirectionChangeStill(page, spec, { resting: 'outlined-empty', floated: 'outlined-value' });
   });
 
   test('NMI-40: the layout direction comes from the nearest ancestor that sets one, and a change of it while the number input is shown is drawn at once, keeping the value, the text, the caret and focus; it has no direction setting of its own', async ({ page }) => {

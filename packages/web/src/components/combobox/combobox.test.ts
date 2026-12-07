@@ -28,6 +28,7 @@ import { expectBoxTakesContainerSize, expectOptionsTakeDrawnSize } from '../../.
 import { controlledInTree, controlledList } from '../../../test/controlled-list.js';
 import { CONTROL_HEIGHTS, atControlHeight } from '../../../test/control-height.js';
 import { askForFrame } from '../../../test/frame-asked.js';
+import { expectDirectionChangeStill } from '../../../test/outline-direction.js';
 import { NOTCH_CASES, NOTCH_LABELS, NOTCH_WIDTHS, notchAcrossWidths } from '../../../test/outline-notch.js';
 
 const spec = loadSpec('combobox');
@@ -3066,6 +3067,11 @@ test.describe('behavior: conditions, exposure, size and direction', () => {
     expect(glyph.x, 'the glyph at the right of the label').toBeGreaterThanOrEqual(name.x + name.width - 0.6);
     expect(check.x + check.width, 'the check at the left').toBeLessThanOrEqual(name.x + 0.6);
     near((await box(chosen)).x + (await box(chosen)).width - (glyph.x + glyph.width), await token(page, 'option-padding-inline-medium'), 'logical paddings');
+  });
+
+  test('CMB-53: a change of the layout direction while an outlined combobox is shown, its label resting or floated, starts no motion, then or in the frames after: the outline is drawn for the new direction from the frame of the change — a side and two corners at each of the container’s left and right edges, none between, and the gap on the side the label floats from', async ({ page }) => {
+    await mountSpec(page, ['outlined-empty', 'outlined-value']);
+    await expectDirectionChangeStill(page, spec, { resting: 'outlined-empty', floated: 'outlined-value' });
   });
 
   test('CMB-53: the layout direction comes from the nearest ancestor that sets one, and a change of it while the combobox is shown — its list open — is drawn at once, keeping the value, the text, the open state, the active option and focus, the list placed again by the new direction', async ({ page }) => {
