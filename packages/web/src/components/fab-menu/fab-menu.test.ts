@@ -948,6 +948,36 @@ test.describe('behavior', () => {
     expect(await toggle(page, 'menu').evaluate((el) => el.matches(':focus'))).toBe(true);
   });
 
+  test('FBM-19, FBM-21: closed at the end of a task that outlasts its motions, once their entrance has played out, the items go back the same way, all together, the toggle turns back and the item focus left loses its focused colors, from the first frame drawn after that task — none of it over before a frame draws it, nor left to the engine to date', async ({ page }) => {
+    // An exit from rest is held at its start and played from the next frame (AppearController.exit,
+    // src/primitives/motion.ts). Firefox cancels an entrance's transitions once they have ended, and an exit taken for
+    // one turned round from its entrance was left to the engine, which dated it from early in the long task: an item
+    // stood at its start in the first frame after it and was over in the next.
+    await mountFixtures(page, spec, { icons: true, fixtures: [fixture('menu')] });
+    await wire(page);
+    await host(page, 'menu').evaluate((el: HTMLElement & { open: boolean }) => {
+      el.open = true;
+    });
+    await expect.poll(() => shown(page, 'menu')).toBe(true);
+    // Every item's entrance, staggered, has played out.
+    await motionEnded(page);
+    await expectFromNextFrame(
+      host(page, 'menu'),
+      '(el) => { el.open = false; }',
+      [
+        'tanrei-fab-menu button.toggle background-color',
+        'tanrei-fab-menu button.toggle color',
+        'tanrei-fab-menu button.toggle border-top-left-radius',
+        'tanrei-fab-menu span.glyph opacity',
+        'tanrei-fab-menu-item div.appear opacity',
+        'tanrei-fab-menu-item div.appear scale',
+        'tanrei-fab-menu-item div.container background-color',
+      ],
+      'closed',
+    );
+    await expect.poll(() => shown(page, 'menu')).toBe(false);
+  });
+
   test('FBM-19: where motion is reduced the items only fade in and out, all together, over sys.motion.role.reduced — no scale, no distance, no blur, no stagger — and nothing else moves', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mountFixtures(page, spec, { icons: true, fixtures: [fixture('menu')] });
