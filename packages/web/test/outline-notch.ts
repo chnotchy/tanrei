@@ -61,6 +61,18 @@ export const notchAcrossWidths = (page: Page, { tag, label, widths = NOTCH_WIDTH
       const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       const hosts = Array.from(document.querySelectorAll<HTMLElement>(tag));
       const out = { measured: 0, nearCap: 0, failures: [] as string[] };
+      // The layout unit, the bound the checks below fail at: each compares lengths measured from the start of the
+      // container's padding box, the box the outline and the label are both laid out in, and fails at a shortfall of
+      // one unit, never less. The unit is noise, not slack: an engine lays a box out in whole units (1/64 px in Blink
+      // and WebKit), and a length the component asks for is often no whole number of them (cupertino's 10 px corner
+      // smoothed to 12.4 px, a wrapped label's widest line), so a box laid out at exactly that length stands less than
+      // one unit short of it (12.390625 for 12.4); a shortfall smaller than that cannot be laid out, and a whole unit of
+      // one is a box laid out short. WebKit does not snap a line of text to units, so there a line ends up to a unit past
+      // a box laid out at its width (15/16 of one at most in this sweep). Firefox lays out in 60ths of a pixel, a unit
+      // larger than this one, and every length the sweep meets there is a whole number of 60ths: it shows no rounding
+      // (2e-5 px at most, the float error of a 60th), so a shortfall it lays out is at least 1/60 px and fails here too,
+      // with no bound of its own.
+      const UNIT = 1 / 64;
       // Each field's drawn label line on the top edge and the gap around it, in the field's own direction.
       const read = (host: HTMLElement) => {
         const root = host.shadowRoot!;
@@ -73,22 +85,34 @@ export const notchAcrossWidths = (page: Page, { tag, label, widths = NOTCH_WIDTH
         // in it, and it is the label's containing block).
         const box = start.closest<HTMLElement>('[data-tanrei-shape]')!;
         const boxRect = box.getBoundingClientRect();
-        const boxBorder = Number.parseFloat(getComputedStyle(box).borderInlineStartWidth);
+        const boxStyle = getComputedStyle(box);
         const edge = gap.top + Number.parseFloat(getComputedStyle(end, '::before').borderTopWidth) / 2;
         const range = document.createRange();
         range.selectNodeContents(floating);
         const onEdge = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.top <= edge && r.bottom >= edge);
         const rtl = getComputedStyle(host).direction === 'rtl';
+        // The padding box's start and end edges, in the field's direction: lengths below are measured from its start.
+        const boxStart = (rtl ? -boxRect.right : boxRect.left) + Number.parseFloat(boxStyle.borderInlineStartWidth);
+        const boxEnd = (rtl ? -boxRect.left : boxRect.right) - Number.parseFloat(boxStyle.borderInlineEndWidth);
+        // The outline's two pieces in the field's direction, each as where it starts and ends from the box's start: the
+        // field trigger lays them out in the layout's direction, the text input left to right in either (in right to
+        // left its `.outline-end` is the piece before the gap).
+        const [first, last] = [start, end]
+          .map((piece) => {
+            const r = piece.getBoundingClientRect();
+            const style = getComputedStyle(piece);
+            return { from: (rtl ? -r.right : r.left) - boxStart, to: (rtl ? -r.left : r.right) - boxStart, style };
+          })
+          .sort((a, b) => a.from - b.from);
         return {
           rtl,
           text: floating.textContent ?? '',
           lines: onEdge.length,
-          // The line's start and end and the gap's, as lengths from the field's start edge.
-          lineStart: onEdge.length ? (rtl ? -Math.max(...onEdge.map((r) => r.right)) : Math.min(...onEdge.map((r) => r.left))) : Number.NaN,
-          gapStart: rtl ? -gap.right : gap.left,
-          boxStart: (rtl ? -boxRect.right : boxRect.left) + boxBorder,
-          lineEnd: onEdge.length ? (rtl ? -Math.min(...onEdge.map((r) => r.left)) : Math.max(...onEdge.map((r) => r.right))) : Number.NaN,
-          gapEnd: rtl ? -gap.left : gap.right,
+          // The line's start and end and the gap's, as lengths from the start of the box's padding box.
+          lineStart: onEdge.length ? (rtl ? -Math.max(...onEdge.map((r) => r.right)) : Math.min(...onEdge.map((r) => r.left))) - boxStart : Number.NaN,
+          gapStart: (rtl ? -gap.right : gap.left) - boxStart,
+          lineEnd: onEdge.length ? (rtl ? -Math.min(...onEdge.map((r) => r.left)) : Math.max(...onEdge.map((r) => r.right))) - boxStart : Number.NaN,
+          gapEnd: (rtl ? -gap.left : gap.right) - boxStart,
           wraps: !!root.querySelector('.field[data-label-wraps]'),
           // A wrapped label's box is as wide as the room it is given.
           room: floating.getBoundingClientRect().width,
@@ -96,10 +120,12 @@ export const notchAcrossWidths = (page: Page, { tag, label, widths = NOTCH_WIDTH
           padding: Number.parseFloat(getComputedStyle(root.querySelector('.notch-label')!).paddingInlineStart),
           gapWidth: gap.width,
           widest: root.querySelector<HTMLElement>('.field')!.style.getPropertyValue('--_float-widest'),
-          startWidth: start.getBoundingClientRect().width,
-          startRadius: Number.parseFloat(getComputedStyle(start).borderStartStartRadius),
-          endWidth: end.getBoundingClientRect().width,
-          endRadius: Number.parseFloat(getComputedStyle(end).borderStartEndRadius),
+          // The outline before the gap, from the box's start to where its start piece ends, and after it, from where
+          // its end piece starts to the box's end; and the radius each draws its corner with.
+          startPiece: first.to,
+          startRadius: Number.parseFloat(rtl ? first.style.borderTopRightRadius : first.style.borderTopLeftRadius),
+          endPiece: boxEnd - boxStart - last.from,
+          endRadius: Number.parseFloat(rtl ? last.style.borderTopLeftRadius : last.style.borderTopRightRadius),
         };
       };
       const snapshot = () => JSON.stringify(hosts.map(read));
@@ -129,34 +155,32 @@ export const notchAcrossWidths = (page: Page, { tag, label, widths = NOTCH_WIDTH
           }
           if (seen.wraps && seen.lineWidth > seen.room - 2 * seen.padding) out.nearCap++;
           const detail = `line start ${seen.lineStart.toFixed(3)}, gap start ${seen.gapStart.toFixed(3)}, line end ${seen.lineEnd.toFixed(3)}, gap end ${seen.gapEnd.toFixed(3)}, notch-padding ${seen.padding}, line ${seen.lineWidth.toFixed(3)}, gap ${seen.gapWidth.toFixed(3)}, wraps ${seen.wraps}, widest ${seen.widest || '-'}`;
-          // The outline never crosses the line: within a layout unit (a 64th of a pixel) of rounding, the line measured
-          // from its glyphs and the gap from a box.
+          // The outline never crosses the line, the line measured from its glyphs and the gap from a box.
           const crossed = seen.lineEnd - seen.gapEnd;
-          if (crossed > 1 / 64) out.failures.push(`${where}: the outline crosses the label's line by ${crossed.toFixed(3)}px (${detail})`);
-          // And the gap leaves notch-padding after it, within a device pixel: WebKit draws an outline mirrored for
-          // right to left (the text input's) snapped to device pixels, a quarter of a pixel and a layout unit from where
-          // the label it mirrors is laid out.
-          else if (seen.lineEnd + seen.padding - seen.gapEnd > 1 / devicePixelRatio) out.failures.push(`${where}: the gap leaves ${(seen.gapEnd - seen.lineEnd).toFixed(3)}px after the label's line, less than notch-padding (${detail})`);
+          if (crossed >= UNIT) out.failures.push(`${where}: the outline crosses the label's line by ${crossed.toFixed(6)}px (${detail})`);
+          // And the gap leaves notch-padding after it. TODO: fail at one unit here too, as at the start, once a wrapped
+          // label's widest line is written no narrower than it is laid out. In Chromium it is written a hair narrower and
+          // laid out a whole unit short: src/primitives/label-lines.ts divides the line's width by a scale, the copy's
+          // box over its computed width, and Chromium serializes a computed width to six significant digits, so where
+          // nothing scales the copy the scale is a hair over 1 (127.453125 px over "127.453px"), the width written for
+          // the gap's label a hair under the line's (124.43738 px for 124.4375) and the label laid out a unit short of it
+          // (124.421875). Until then this side fails at more than one unit.
+          else if (seen.lineEnd + seen.padding - seen.gapEnd > UNIT) out.failures.push(`${where}: the gap leaves ${(seen.gapEnd - seen.lineEnd).toFixed(6)}px after the label's line, less than notch-padding (${detail})`);
           // At its start the same: the outline's start piece never reaches the line's first letters, and the gap opens
-          // notch-padding before them, within a device pixel.
+          // notch-padding before them.
           const reached = seen.gapStart - seen.lineStart;
-          if (reached > 1 / 64) out.failures.push(`${where}: the outline's start piece reaches over the label's line by ${reached.toFixed(3)}px (${detail})`);
-          else if (seen.gapStart + seen.padding - seen.lineStart > 1 / devicePixelRatio) out.failures.push(`${where}: the gap opens ${(seen.lineStart - seen.gapStart).toFixed(3)}px before the label's line, less than notch-padding (${detail})`);
-          // And, in layout units, the line starts no nearer the outline's start than its start corner as drawn and
-          // notch-padding after it: the radius the start piece is drawn with (the container's corner times the scale
-          // smoothing gives it, src/styles/shape.ts) and notch-padding, both as the component resolves them, against
-          // the line's start in the box the outline and the label are laid out in. The bound is the layout unit, and
-          // it is noise, not slack: an engine places a box in whole units (1/64 px in Blink and WebKit), and a corner
-          // as drawn is often no whole number of them (cupertino's 10 px smoothed to 12.4 px), so a label laid out at
-          // exactly the corner and notch-padding stands less than one unit short of it (16.390625 for 16.4); a shortfall
-          // smaller than that cannot be laid out, and any whole unit of one is a label that starts too soon. It is
-          // measured from the box, not from the outline's pieces: those are where the gap checks above read the gap,
-          // and WebKit draws the text input's outline mirrored for right to left a quarter of a pixel less a layout
-          // unit from that box (15/64 px nearer the label), which is why those allow a device pixel.
-          const short = seen.startRadius + seen.padding - (seen.lineStart - seen.boxStart);
-          if (short >= 1 / 64) out.failures.push(`${where}: the label's line starts ${(seen.lineStart - seen.boxStart).toFixed(6)}px into the outline, ${short.toFixed(6)}px short of its start corner as drawn (${seen.startRadius}px) and notch-padding (${detail})`);
-          if (seen.startWidth < seen.startRadius - 0.05) out.failures.push(`${where}: the outline's start piece is ${seen.startWidth.toFixed(3)}px, under its corner radius ${seen.startRadius}`);
-          if (seen.endWidth < seen.endRadius - 0.05) out.failures.push(`${where}: the outline's end piece is ${seen.endWidth.toFixed(3)}px, under its corner radius ${seen.endRadius}`);
+          if (reached >= UNIT) out.failures.push(`${where}: the outline's start piece reaches over the label's line by ${reached.toFixed(6)}px (${detail})`);
+          else if (seen.gapStart + seen.padding - seen.lineStart >= UNIT) out.failures.push(`${where}: the gap opens ${(seen.lineStart - seen.gapStart).toFixed(6)}px before the label's line, less than notch-padding (${detail})`);
+          // And the line starts no nearer the outline's start than its start corner as drawn and notch-padding after it:
+          // the radius the start piece is drawn with (the container's corner times the scale smoothing gives it,
+          // src/styles/shape.ts) and notch-padding, both as the component resolves them.
+          const short = seen.startRadius + seen.padding - seen.lineStart;
+          if (short >= UNIT) out.failures.push(`${where}: the label's line starts ${seen.lineStart.toFixed(6)}px into the outline, ${short.toFixed(6)}px short of its start corner as drawn (${seen.startRadius}px) and notch-padding (${detail})`);
+          // And the outline keeps each corner as drawn whole on either side of the gap: its start piece reaches at least
+          // the start corner's radius from the box's start, and its end piece starts at least the end corner's radius
+          // from the box's end.
+          if (seen.startRadius - seen.startPiece >= UNIT) out.failures.push(`${where}: the outline's start piece is ${seen.startPiece.toFixed(6)}px from the box's start, under its corner radius ${seen.startRadius}px (${detail})`);
+          if (seen.endRadius - seen.endPiece >= UNIT) out.failures.push(`${where}: the outline's end piece is ${seen.endPiece.toFixed(6)}px from the box's end, under its corner radius ${seen.endRadius}px (${detail})`);
         });
       }
       return out;
