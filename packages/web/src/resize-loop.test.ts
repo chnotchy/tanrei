@@ -1115,8 +1115,10 @@ const SUBJECTS: Subject[] = [
     // change of them only in its own report. A product that gives it to another slot of its own moves it under boxes it
     // has never watched, with nothing it hears: the report of its container, wider or narrower there, decides what is
     // shown and watches the new boxes, which lie above the container it was just told of. Docked, it is as wide as the
-    // slot's box, which is narrower at the start; a narrow box hides items into the overflow menu, and a wide one shows
-    // them again.
+    // slot's box, which is narrower at the start, so a move changes the room its items have (TBR-18). What is checked
+    // here is what every subject is checked for: no loop error, and each move drawn whole in the frame of the change.
+    // Where the toolbar settles after a move — its width, and which items it shows or hides into the overflow menu —
+    // is not.
     name: 'toolbar, docked, which a product moves between the slots of its own shadow root (TBR-6, TBR-9, TBR-18, TBR-19)',
     tag: 'tanrei-toolbar',
     props: { variant: 'docked', label: 'Message actions', overflowLabel: 'More actions' },
@@ -1146,7 +1148,8 @@ const SUBJECTS: Subject[] = [
   },
   {
     // The same, floating: as long as its items, up to its slot's box, it has no length of its own, and the box that
-    // holds it is the room it takes; moved into the narrow box it hides items, and moved out it shows them again.
+    // holds it is the room it takes, which a move into the narrow box and out again changes. Checked as the docked one
+    // is, for loop errors and frames only: its length after a move, and which items it then shows, are not checked here.
     name: 'toolbar, floating, which a product moves between the slots of its own shadow root (TBR-9, TBR-18, TBR-19)',
     tag: 'tanrei-toolbar',
     props: { variant: 'floating', label: 'Message actions', overflowLabel: 'More actions' },
