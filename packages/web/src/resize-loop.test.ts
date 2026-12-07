@@ -303,13 +303,6 @@ interface Fitted {
   known?: { length: number; shown: number; why: string };
 }
 
-/**
- * Why a toolbar under a zoom hides every item, and keeps them hidden once the zoom is taken off: it measures its items
- * on the page, drawn at the zoom, against its room in its own pixels, so that under a zoom of 1.5 it needs half as much
- * length again as it has; and a zoom changes no length in its own pixels, so no resize report makes it decide again.
- */
-const TOOLBAR_ZOOM = 'a toolbar measures its items drawn at the zoom against its room in its own pixels, and hears no zoom change';
-
 const placedOf = (subject: Subject): Placed | undefined => {
   const placed = PLACED[subject.tag];
   return placed && (placed.when?.(subject) ?? true) ? placed : undefined;
@@ -1169,7 +1162,7 @@ const SUBJECTS: Subject[] = [
     // slot's box, which is half the holder's width at the start, so a move changes the room its items have (TBR-18), and
     // it settles where each step says (`fit`, as measured in every engine): its container's width, and how many items it
     // shows — the others hidden in its overflow menu (TBR-19). Under a zoom of 1.5 it is drawn 1.5 times as wide, and
-    // shows what it shows at zoom 1; given more room under a zoom, it is known to show nothing (`TOOLBAR_ZOOM`).
+    // shows what it shows at zoom 1, in every box it is moved to, and once the zoom is taken off.
     name: 'toolbar, docked, which a product moves between the slots of its own shadow root (TBR-6, TBR-9, TBR-18, TBR-19)',
     tag: 'tanrei-toolbar',
     props: { variant: 'docked', label: 'Message actions', overflowLabel: 'More actions' },
@@ -1191,10 +1184,10 @@ const SUBJECTS: Subject[] = [
       { slot: 'start', fits: { length: 100, shown: 0 } },
       { dir: 'ltr', fits: { length: 100, shown: 0 } },
       { zoom: 1.5, fits: { length: 150, shown: 0 } },
-      { slot: 'end', fits: { length: 300, shown: 3, known: { length: 300, shown: 0, why: TOOLBAR_ZOOM } } },
-      { width: 480, fits: { length: 720, shown: 6, known: { length: 720, shown: 0, why: TOOLBAR_ZOOM } } },
-      { slot: 'start', fits: { length: 360, shown: 3, known: { length: 360, shown: 0, why: TOOLBAR_ZOOM } } },
-      { zoom: 1, fits: { length: 240, shown: 3, known: { length: 240, shown: 0, why: TOOLBAR_ZOOM } } },
+      { slot: 'end', fits: { length: 300, shown: 3 } },
+      { width: 480, fits: { length: 720, shown: 6 } },
+      { slot: 'start', fits: { length: 360, shown: 3 } },
+      { zoom: 1, fits: { length: 240, shown: 3 } },
       { slot: 'end', fits: { length: 480, shown: 6 } },
     ],
   },
@@ -1202,8 +1195,8 @@ const SUBJECTS: Subject[] = [
     // The same, floating: as long as its items, up to its slot's box, it has no length of its own, and the box that
     // holds it is the room it takes, which a move into the narrow box and out again changes. It settles where each step
     // says, as the docked one does: as long as its six items where they fit, or as its first two and its overflow
-    // button in the start box 160px wide. Moved under a zoom of 1.5 into a box it fits, it is known to show nothing
-    // (`TOOLBAR_ZOOM`), and to keep showing nothing once the zoom is taken off.
+    // button in the start box 160px wide. Under a zoom of 1.5 it is drawn 1.5 times as long, and moved into a box it
+    // fits, it shows all six, under the zoom and once the zoom is taken off.
     name: 'toolbar, floating, which a product moves between the slots of its own shadow root (TBR-9, TBR-18, TBR-19)',
     tag: 'tanrei-toolbar',
     props: { variant: 'floating', label: 'Message actions', overflowLabel: 'More actions' },
@@ -1224,8 +1217,8 @@ const SUBJECTS: Subject[] = [
       { slot: 'end', fits: { length: 240, shown: 6 } },
       { dir: 'ltr', fits: { length: 240, shown: 6 } },
       { zoom: 1.5, fits: { length: 360, shown: 6 } },
-      { slot: 'start', fits: { length: 360, shown: 6, known: { length: 90, shown: 0, why: TOOLBAR_ZOOM } } },
-      { zoom: 1, fits: { length: 240, shown: 6, known: { length: 60, shown: 0, why: TOOLBAR_ZOOM } } },
+      { slot: 'start', fits: { length: 360, shown: 6 } },
+      { zoom: 1, fits: { length: 240, shown: 6 } },
       { slot: 'end', fits: { length: 240, shown: 6 } },
     ],
   },
