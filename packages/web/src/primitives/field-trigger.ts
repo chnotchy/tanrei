@@ -1,5 +1,6 @@
 import { type CSSResult, type ReactiveController, type ReactiveControllerHost, type TemplateResult, html, nothing, unsafeCSS } from 'lit';
 import { labelLines } from './label-lines.js';
+import { outlineGap } from './outline-gap.js';
 import { cancelPhaseRead, readInPhase } from './read-phase.js';
 import { productText } from '../styles/product-text.js';
 import { TYPE_LONGHANDS, typefaceFrom } from '../styles/type.js';
@@ -155,9 +156,11 @@ export const stackedBoxStyles = (): CSSResult =>
  */
 export function floatingLabelStyles(): CSSResult {
   const motion = `var(--_state-duration) var(${P}-motion-state-easing)`;
+  const gap = outlineGap(P);
   // What each rule is for is said here, not in the CSS: a comment inside the string would ship in every bundle.
   // - `${OUTLINED + FLOAT} .floating`: Outlined: centred on the outline's top edge, starting at padding-inline — over a
-  //   leading icon, not at the value.
+  //   leading icon, not at the value — and as wide as the gap can hold with notch-padding to spare
+  //   (src/primitives/outline-gap.ts); the floated copy is laid out so too.
   // - `${OUTLINED + FLOAT}[data-label-wraps] .floating`: Wrapped, its last line is centred on the edge; the lines above
   //   it take the room above the container.
   // - `${FILLED + FLOAT} .floating`: Filled: at the top of the container, above the value, at the value's start in both
@@ -202,7 +205,7 @@ export function floatingLabelStyles(): CSSResult {
   ${OUTLINED + FLOAT} .floating {
     inset-block-start: calc(var(--_ow) / 2);
     inset-inline-start: var(--_pad);
-    max-inline-size: calc(100% - var(--_pad) - var(--_end));
+    max-inline-size: ${gap.labelMax};
     translate: 0 -50%;
   }
   ${OUTLINED + FLOAT}[data-label-wraps] .floating {
@@ -230,7 +233,7 @@ export function floatingLabelStyles(): CSSResult {
   }
   .measure-floated {
     inset-inline-start: var(--_pad);
-    max-inline-size: calc(100% - var(--_pad) - var(--_end));
+    max-inline-size: ${gap.labelMax};
     ${typefaceFrom('--_floated')}
     letter-spacing: var(--_floated-letter-spacing);
   }
@@ -273,6 +276,9 @@ export function floatingLabelStyles(): CSSResult {
  */
 export function triggerEdgeStyles(): CSSResult {
   const motion = `var(--_state-duration) var(${P}-motion-state-easing)`;
+  // The start piece, the gap's cap and the floated label's room agree (src/primitives/outline-gap.ts): the gap holds the
+  // label's line whole, notch-padding on each side, and the end piece keeps its corner.
+  const gap = outlineGap(P);
   // What each rule is for is said here, not in the CSS: a comment inside the string would ship in every bundle.
   // - `.field[data-label-wraps] .notch-label`: A wrapped floated label opens the gap by the width of its widest line.
   return unsafeCSS(`
@@ -329,7 +335,7 @@ export function triggerEdgeStyles(): CSSResult {
   }
   .outline-start {
     flex: none;
-    inline-size: max(calc(var(--tanrei-corner-radius) * var(--_corner-scale)), calc(var(--_pad) - var(${P}-outline-notch-padding)));
+    inline-size: ${gap.start};
     border-start-start-radius: calc(var(--tanrei-corner-radius) * var(--_corner-scale));
     border-end-start-radius: calc(var(--tanrei-corner-radius) * var(--_corner-scale));
   }
@@ -340,7 +346,7 @@ export function triggerEdgeStyles(): CSSResult {
     flex: none;
     display: grid;
     grid-template-columns: minmax(0, 0fr);
-    max-inline-size: calc(100% - var(--_pad) - var(--_end));
+    max-inline-size: ${gap.gapMax};
     transition: grid-template-columns var(${P}-motion-label-duration) var(${P}-motion-label-easing);
   }
   ${FLOATED} .outline-notch {
