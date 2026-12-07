@@ -107,6 +107,13 @@ interface Stop {
   field?: boolean;
 }
 
+/** What the toolbar watches anew and has not given to its resize observer yet (`watch`): the container, items, holders. */
+interface Joining {
+  container: Element | null;
+  items: Element[];
+  holders: Element[];
+}
+
 /** Rounded to a hundredth of a pixel, so that a measurement that did not change does not re-render an item. */
 const hundredths = (value: number) => Math.round(value * 100) / 100;
 const isItem = (element: Element) => element.localName === BUTTON || element.localName === BUTTON_WITH_MENU;
@@ -294,6 +301,14 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
   private watchedContainer: Element | null = null;
   /** Between a change made in the observer's callback and the next frame, nothing is observed (see `observed`). */
   private resting = false;
+  /**
+   * What `watch` found to watch that the observer is not given yet: given by `observeJoined`, outside the observer's
+   * reports (see `watch`).
+   */
+  private joining: Joining | null = null;
+  /** The frame callback a report asked for (`observed`), and whether it decides what is shown again before it observes. */
+  private nextFrame = 0;
+  private refit = false;
 
   private resize: ResizeObserver | null = null;
   private mutations: MutationObserver | null = null;
@@ -450,6 +465,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     this.watched.clear();
     this.watchedAncestors.clear();
     this.watchedContainer = null;
+    this.joining = null;
     this.mutations?.disconnect();
     this.overflowWatch?.disconnect();
   }
@@ -525,6 +541,9 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     }
     if (this.isConnected) {
       this.fit();
+      // A report has asked for a frame callback (`observed`): what is watched anew is given there, not in a microtask
+      // that may still run among the reports of this frame.
+      if (!this.nextFrame) this.observeJoined();
       if (DEBUG) this.checkContent();
     }
   }
@@ -721,8 +740,12 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
    * A length changed: what is shown is decided again, before the frame (TBR-19). What that changes may resize an element
    * the observer watches at a depth it has already reported in this frame — the container — which it would report only
    * in the next frame, with a loop error. So after a change the observation is laid down, and taken up again in the next
-   * frame, where its first report decides once more and finds nothing to change. A box that holds the toolbar matters
-   * only by its length along the axis: a report of its other length alone decides nothing.
+   * frame callback, where what is shown is decided once more and everything watched is observed again; its first report
+   * then decides once more and finds nothing to change. Without a change, what is watched may still have changed — the
+   * boxes that hold the toolbar, when a product has given it to another slot of its own, which nothing but this report
+   * tells it of: what it no longer watches is let go of at once, and what it watches anew is given to the observer in
+   * the next frame callback (`watch`), never here. A box that holds the toolbar matters only by its length along the
+   * axis: a report of its other length alone decides nothing.
    */
   private readonly observed = (entries: ResizeObserverEntry[]) => {
     let moved = false;
@@ -738,15 +761,26 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     if (!moved) return;
     const before = this.state();
     this.fit();
-    if (this.state() === before || !this.resize) return;
-    this.resize.disconnect();
-    this.watched.clear();
-    this.watchedAncestors.clear();
-    this.watchedContainer = null;
-    this.resting = true;
-    requestAnimationFrame(() => {
+    const changed = this.state() !== before;
+    if (!this.resize || (!changed && !this.joining)) return;
+    if (changed) {
+      this.resize.disconnect();
+      this.watched.clear();
+      this.watchedAncestors.clear();
+      this.watchedContainer = null;
+      this.joining = null;
+      this.resting = true;
+      this.refit = true;
+    }
+    if (this.nextFrame) return;
+    this.nextFrame = requestAnimationFrame(() => {
+      const refit = this.refit;
+      this.nextFrame = 0;
+      this.refit = false;
       this.resting = false;
-      if (this.isConnected) this.fit();
+      if (!this.isConnected) return;
+      if (refit) this.fit();
+      this.observeJoined();
     });
   };
 
@@ -763,26 +797,27 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
    * all depend on the layout around them), so each one is watched: a box whose length follows the toolbar's is reported
    * only with it, and its other length is ignored (`observed`). The boxes are those of the flat tree — the slot a
    * toolbar is assigned to, then the boxes of that shadow root — since those are what lay it out.
+   *
+   * What is no longer watched is let go of at once; what is watched anew is only noted, and given to the observer by
+   * `observeJoined`, which runs outside the observer's reports: in the turn that decided (`settle`) or in the next frame
+   * callback (`observed`). A frame delivers in a report only the boxes deeper than every box it has reported before:
+   * a box that holds the toolbar, given to the observer in its report of the container, would be left undelivered, and
+   * the browser would raise "ResizeObserver loop completed with undelivered notifications". Given in a frame callback,
+   * each is reported in that frame, after its layout, at its first size — the size it has then, whatever changed it
+   * since the report that found it — so no frame is drawn from a length the toolbar was not told of.
    */
   private watch(items: Element[]) {
     const resize = this.resize;
     if (!resize || this.resting) return;
     const container = this.container;
-    if (container !== this.watchedContainer) {
-      if (this.watchedContainer) resize.unobserve(this.watchedContainer);
-      if (container) resize.observe(container);
-      this.watchedContainer = container;
+    if (this.watchedContainer && container !== this.watchedContainer) {
+      resize.unobserve(this.watchedContainer);
+      this.watchedContainer = null;
     }
     for (const element of [...this.watched]) {
       if (items.includes(element)) continue;
       resize.unobserve(element);
       this.watched.delete(element);
-    }
-    for (const element of items) {
-      if (this.watched.has(element)) continue;
-      // The border box: a line's length is its padding (group.gap on each side), which the content box leaves out.
-      resize.observe(element, { box: 'border-box' });
-      this.watched.add(element);
     }
     const holders = new Set<Element>();
     for (let box = flatParent(this); box; box = flatParent(box)) holders.add(box);
@@ -791,7 +826,32 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
       resize.unobserve(box);
       this.watchedAncestors.delete(box);
     }
-    for (const box of holders) {
+    const joining: Joining = {
+      container: container && container !== this.watchedContainer ? container : null,
+      items: items.filter((element) => !this.watched.has(element)),
+      holders: [...holders].filter((box) => !this.watchedAncestors.has(box)),
+    };
+    this.joining = joining.container || joining.items.length || joining.holders.length ? joining : null;
+  }
+
+  /** Gives the observer what `watch` found to watch anew. Never called from the observer's report (see `watch`). */
+  private observeJoined() {
+    const resize = this.resize;
+    const joining = this.joining;
+    this.joining = null;
+    if (!resize || !joining || this.resting) return;
+    if (joining.container && joining.container !== this.watchedContainer) {
+      if (this.watchedContainer) resize.unobserve(this.watchedContainer);
+      resize.observe(joining.container);
+      this.watchedContainer = joining.container;
+    }
+    for (const element of joining.items) {
+      if (this.watched.has(element)) continue;
+      // The border box: a line's length is its padding (group.gap on each side), which the content box leaves out.
+      resize.observe(element, { box: 'border-box' });
+      this.watched.add(element);
+    }
+    for (const box of joining.holders) {
       if (this.watchedAncestors.has(box)) continue;
       resize.observe(box);
       this.watchedAncestors.set(box, null);
