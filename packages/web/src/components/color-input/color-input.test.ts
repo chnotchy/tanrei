@@ -17,6 +17,7 @@ import { PICKER_START, channels, fromChannels, given, isValue, picked, read as r
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectBoxTakesContainerSize } from '../../../test/input-box-size.js';
 import { askForFrame } from '../../../test/frame-asked.js';
+import { NOTCH_CASES, NOTCH_LABELS, NOTCH_WIDTHS, notchAcrossWidths } from '../../../test/outline-notch.js';
 
 const spec = loadSpec('color-input');
 type P = Page;
@@ -714,6 +715,23 @@ test.describe('behavior: the box, its name and its Field', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     near((await px(part(page, 'filled', '.floating'), 'transition-duration')) * 1000, await duration(page, 'motion-label-duration'), 'motion.label-duration', 1);
   });
+
+  for (const { system, direction, name } of NOTCH_CASES) {
+    test(`CLI-15: across widths, the outlined gap holds the floated label’s line on the top edge with notch-padding to spare at its end — near the label’s room too, wrapped or not, in every size, with and without a picker button — and the outline’s end piece keeps its corner (${name})`, async ({ page }) => {
+      // The gap is the text input's (TXI-13): near its room a label must not end beyond it, and the end padding the
+      // picker button gives the label is not the one a field without it gives.
+      const fixtures = ['small', 'medium', 'large'].flatMap((size) =>
+        [true, false].flatMap((picker) =>
+          NOTCH_LABELS.map((label, i) => fx(`${size}-${picker ? 'picker' : 'plain'}-${i}`, { variant: 'outlined', size, label, value: '#0f766e', ...(picker ? { picker, pickerLabel: 'Choose color' } : {}) }, { direction })),
+        ),
+      );
+      await mount(page, fixtures, { system, reducedMotion: true });
+      const seen = await notchAcrossWidths(page, { tag: TAG, label: '.floating' });
+      expect(seen.measured).toBe(fixtures.length * NOTCH_WIDTHS.length);
+      expect(seen.nearCap, 'the sweep meets labels at their room').toBeGreaterThan(0);
+      expect(seen.failures).toEqual([]);
+    });
+  }
 });
 
 test.describe('behavior: the value and its text', () => {
