@@ -458,12 +458,15 @@ export class TanreiAvatarGroup extends TanreiElement {
     if (DEBUG && (has('total') || has('members')) && this.total !== null && this.total !== undefined && this.count !== this.total) {
       report(this, 'AVT-22', `total ${this.total} is not a whole number of at least the ${this.members.length} members given; the members given are counted`);
     }
-    // AVT-19: what of the sentence is not its place, and a sentence that does not say how many.
-    const sentence = shown && this.count > this.drawn ? (this.words.get('avatarGroupOverflowLabel', this.overflowLabel ?? '') ?? '').trim() : '';
-    if (sentence) {
-      const declared = wordPlaces.avatarGroupOverflowLabel ?? [];
-      if (DEBUG) reportPlaces(this, 'AVT-19', 'overflowLabel', sentence, declared, 'it is read as it is written');
-      for (const name of placeFaults(sentence, declared).absent) DEBUG && report(this, 'AVT-19', `overflow-label has no place {${name}}, so it does not say how many are not drawn; write it as "{${name}} more"`);
+    // AVT-19: what of the sentence is not its place, and a sentence that does not say how many. The sentence is read
+    // here for the report alone (render reads its own), so a production build reads none here.
+    if (DEBUG) {
+      const sentence = shown && this.count > this.drawn ? (this.words.get('avatarGroupOverflowLabel', this.overflowLabel ?? '') ?? '').trim() : '';
+      if (sentence) {
+        const declared = wordPlaces.avatarGroupOverflowLabel ?? [];
+        reportPlaces(this, 'AVT-19', 'overflowLabel', sentence, declared, 'it is read as it is written');
+        for (const name of placeFaults(sentence, declared).absent) report(this, 'AVT-19', `overflow-label has no place {${name}}, so it does not say how many are not drawn; write it as "{${name}} more"`);
+      }
     }
     // AVT-23: a group's props with no members to count.
     if (DEBUG && !shown && (this.max !== 0 || (this.total !== null && this.total !== undefined) || (this.overflowLabel ?? '') !== '')) {
