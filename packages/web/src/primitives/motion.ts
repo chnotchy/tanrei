@@ -311,6 +311,24 @@ export function appearStyles(options: AppearOptions): CSSResult {
 const appearing = (element: Element) =>
   element.getAnimations().filter((animation) => APPEAR_PROPERTIES.has((animation as CSSTransition).transitionProperty ?? '') && animation.playState !== 'finished');
 
+/**
+ * The entrances' transitions that have played to their end (`AppearController`). Ended, a transition is `finished` in
+ * Chromium and WebKit until it is cancelled; Firefox has cancelled it by the time the surface closes (seen `idle` in
+ * every surface closed from rest: the image preview's pages, a menu's, a popover's, a dialog's and the sheets'), as it
+ * does one cancelled under way. Its `finished` promise was resolved, and was not rejected: that tells the two apart.
+ */
+const playedOut = new WeakSet<Animation>();
+
+/** Marks each of `motions` played out once it finishes (`playedOut`). */
+function markPlayedOut(motions: readonly Animation[]) {
+  for (const animation of motions) {
+    animation.finished.then(
+      () => playedOut.add(animation),
+      () => undefined,
+    );
+  }
+}
+
 /** The motions `startFromNextFrame()` has held: each is held once. */
 const heldOnce = new WeakSet<Animation>();
 
@@ -750,6 +768,7 @@ export class AppearController implements ReactiveController {
         if (run !== this.run || this.arriving !== motion) return;
         this.arriving = null;
         this.entrance = entrance;
+        markPlayedOut(entrance);
         hold?.();
       };
     });
@@ -803,12 +822,14 @@ export class AppearController implements ReactiveController {
     // Told again while it leaves, they had begun before, and go on as they are. Turned round in the middle of its
     // entrance, the exit is not held either: in Firefox an exit held at its start that replaced an entrance still under
     // way was drawn from nothing (a tooltip closed a quarter of the way into an entrance a script had moved there: an
-    // opacity of 0.0006 where 0.25 was shown, TIP-29).
+    // opacity of 0.0006 where 0.25 was shown, TIP-29). Over is played out (`playedOut`), not `finished`: Firefox has
+    // cancelled an entrance that ended by now, and an exit from rest taken for a turn left to the engine stood at its
+    // start in the first frame after a long task — dated early in that task — and was over in the next.
     // An entrance asked in this task and not listed yet (`arrive()`) is listed now: it has begun, and is under way.
     const arriving = this.arriving;
     this.arriving = null;
     if (arriving?.isConnected) this.entrance = appearing(arriving);
-    let closing = this.opened && this.entrance.every((animation) => animation.playState === 'finished');
+    let closing = this.opened && this.entrance.every((animation) => animation.playState === 'finished' || playedOut.has(animation));
     this.entrance = [];
     this.opened = false;
     this.waiting = false;
