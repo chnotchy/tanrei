@@ -609,11 +609,11 @@ export class TanreiFileItem extends TanreiElement {
     if (!this.readOnly) {
       const remove = this.words.get('removeLabel', given.removeLabel ?? this.removeLabel);
       if (!remove) this.words.missing('removeLabel', DEBUG && { id: 'FIT-20', effect: 'the remove action is drawn and works, and has no accessible name' });
-      else this.reportName('removeLabel', remove);
+      else if (DEBUG) this.reportName('removeLabel', remove);
       if (status === 'error' && this.retryable) {
         const retry = this.words.get('retryLabel', given.retryLabel ?? this.retryLabel);
         if (!retry) this.words.missing('retryLabel', DEBUG && { id: 'FIT-20', effect: 'the retry action is drawn and works, and has no accessible name' });
-        else this.reportName('retryLabel', retry);
+        else if (DEBUG) this.reportName('retryLabel', retry);
       }
     }
     // FIT-32: the file item has no place for content of the product's.
@@ -634,11 +634,13 @@ export class TanreiFileItem extends TanreiElement {
     this.hasUpdatedOnce = true;
   }
 
-  /** FIT-20: what of an action's sentence is not its place, and a sentence without the file's name. */
+  /** FIT-20: what of an action's sentence is not its place, and a sentence without the file's name — in a debug build. */
   private reportName(key: 'removeLabel' | 'retryLabel', sentence: string) {
-    const declared = wordPlaces[key] ?? [];
-    if (DEBUG) reportPlaces(this, 'FIT-20', key, sentence, declared, 'the action is named with it as it is written');
-    for (const name of placeFaults(sentence, declared).absent) DEBUG && report(this, 'FIT-20', `${key} has no place {${name}}, so every file's action has the same name; write it as "${key === 'removeLabel' ? 'Remove' : 'Retry'} {${name}}"`);
+    if (DEBUG) {
+      const declared = wordPlaces[key] ?? [];
+      reportPlaces(this, 'FIT-20', key, sentence, declared, 'the action is named with it as it is written');
+      for (const name of placeFaults(sentence, declared).absent) report(this, 'FIT-20', `${key} has no place {${name}}, so every file's action has the same name; write it as "${key === 'removeLabel' ? 'Remove' : 'Retry'} {${name}}"`);
+    }
   }
 
   /** The first update's reports were made. */

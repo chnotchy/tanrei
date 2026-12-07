@@ -2070,16 +2070,16 @@ export class TanreiTextInput extends TanreiElement {
       else this.segments = { ...this.segments, hour: null, period: null };
       this.typedDigits = '';
     }
-    if (changed.has('min') || changed.has('max') || changed.has('type')) {
+    if (DEBUG && (changed.has('min') || changed.has('max') || changed.has('type'))) {
       for (const which of ['min', 'max'] as const) {
-        if (DEBUG && kind && this[which] && !isoValue(kind, this[which])) report(this, 'TXI-31', `${which} "${this[which]}" is not the ISO 8601 form of a ${kind}; it is treated as empty`);
+        if (kind && this[which] && !isoValue(kind, this[which])) report(this, 'TXI-31', `${which} "${this[which]}" is not the ISO 8601 form of a ${kind}; it is treated as empty`);
       }
       const [min, max] = [this.limit('min'), this.limit('max')];
-      if (DEBUG && min && max && min > max) report(this, 'TXI-31', `min "${min}" is later than max "${max}"`);
+      if (min && max && min > max) report(this, 'TXI-31', `min "${min}" is later than max "${max}"`);
     }
-    if ((changed as PropertyValues).has('disabledDates') || changed.has('type')) {
+    if (DEBUG && ((changed as PropertyValues).has('disabledDates') || changed.has('type'))) {
       for (const entry of kind && kind !== 'time' ? (this.disabledDates ?? []) : []) {
-        if (DEBUG && (typeof entry !== 'string' || !isoValue('date', entry))) report(this, 'TXI-31', `the entry "${String(entry)}" of disabledDates is not an ISO 8601 calendar date; it is ignored`);
+        if (typeof entry !== 'string' || !isoValue('date', entry)) report(this, 'TXI-31', `the entry "${String(entry)}" of disabledDates is not an ISO 8601 calendar date; it is ignored`);
       }
     }
     // TXI-72: a new type, or a disabled field, hides a shown password again, with no revealchange.
@@ -2164,9 +2164,9 @@ export class TanreiTextInput extends TanreiElement {
     // TXI-41, TXI-52: a handle nobody named is drawn and works; the developer is told.
     if (this.handleShown && !this.handleName) this.words.missing('resizeLabel', DEBUG && { id: 'TXI-41', effect: 'the resize handle is drawn and works, and has no accessible name' });
     // TXI-28: what a date, time or date-time field ignores, because every empty segment shows its own placeholder and the row is not free text.
-    if (kind && any('type', 'placeholder', 'maxLength', 'prefixText', 'suffixText')) {
+    if (DEBUG && kind && any('type', 'placeholder', 'maxLength', 'prefixText', 'suffixText')) {
       const ignored = { placeholder: !!this.placeholder, maxLength: this.maxLength > 0, prefixText: !!this.prefixText, suffixText: !!this.suffixText };
-      for (const [name, set] of Object.entries(ignored)) if (DEBUG && set) report(this, 'TXI-28', `${name} is ignored by a ${kind} field: its segments each show their own placeholder, and the row is not free text`);
+      for (const [name, set] of Object.entries(ignored)) if (set) report(this, 'TXI-28', `${name} is ignored by a ${kind} field: its segments each show their own placeholder, and the row is not free text`);
     }
     if (DEBUG && any('type', 'picker') && this.picker && !kind) {
       report(this, 'TXI-32', `picker is ignored: the type "${this.type}" is not date, time or date-time`);
