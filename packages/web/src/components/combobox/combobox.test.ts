@@ -28,6 +28,7 @@ import { expectBoxTakesContainerSize, expectOptionsTakeDrawnSize } from '../../.
 import { controlledInTree, controlledList } from '../../../test/controlled-list.js';
 import { CONTROL_HEIGHTS, atControlHeight } from '../../../test/control-height.js';
 import { askForFrame } from '../../../test/frame-asked.js';
+import { NOTCH_CASES, NOTCH_LABELS, NOTCH_WIDTHS, notchAcrossWidths } from '../../../test/outline-notch.js';
 
 const spec = loadSpec('combobox');
 type P = Page;
@@ -546,6 +547,19 @@ test.describe('behavior: the box, and what it takes from the Field that frames i
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     near((await px(part(page, 'filled', '.floating'), 'transition-duration')) * 1000, await duration(page, 'motion-label-duration'), 'motion.label-duration', 1);
   });
+
+  for (const { system, direction, name } of NOTCH_CASES) {
+    test(`CMB-8: across widths, the outlined gap holds the floated label’s line on the top edge with notch-padding to spare at its end — near the label’s room too, wrapped or not, in every size, with and without a chevron — and the outline’s end piece keeps its corner (${name})`, async ({ page }) => {
+      const fixtures = ['small', 'medium', 'large'].flatMap((size) =>
+        [true, false].flatMap((chevron) => NOTCH_LABELS.map((label, i) => fx(`${size}-${chevron ? 'chevron' : 'plain'}-${i}`, { variant: 'outlined', size, chevron, label, value: 'kyoto' }, CITIES, { direction }))),
+      );
+      await mount(page, fixtures, { system, reducedMotion: true });
+      const seen = await notchAcrossWidths(page, { tag: TAG, label: '.floating' });
+      expect(seen.measured).toBe(fixtures.length * NOTCH_WIDTHS.length);
+      expect(seen.nearCap, 'the sweep meets labels at their room').toBeGreaterThan(0);
+      expect(seen.failures).toEqual([]);
+    });
+  }
 
   test('CMB-10: in error — its own error, or the Field’s that frames it — the combobox is exposed as invalid and draws every part of its container from the error parts of its variant — a stacked one a line inside its edge at rest, a floating label its error part — while its list and options stay as they are; it shows no error text of its own, which is its Field’s and its description, and never sets error itself', async ({ page }) => {
     await mountSpec(page, ['stacked-error', 'stacked-error-value', 'stacked-value']);
