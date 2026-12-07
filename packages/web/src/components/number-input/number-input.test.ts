@@ -20,6 +20,7 @@ import { ZERO, canonical, clamp, decimalFromString, decimalOf, format, numberFor
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectBoxTakesContainerSize } from '../../../test/input-box-size.js';
 import { askForFrame } from '../../../test/frame-asked.js';
+import { NOTCH_CASES, NOTCH_LABELS, NOTCH_WIDTHS, notchAcrossWidths } from '../../../test/outline-notch.js';
 import { mountForAppearing, shownAfterMountedHidden } from '../../../test/first-frame.js';
 import { PROPERTIES, expectFirstFrameAtRest } from '../../../test/frames.js';
 import { shownAgain } from '../../../test/shown-again.js';
@@ -551,6 +552,21 @@ test.describe('behavior: the box', () => {
     });
     await expect(part(page, 'framed', '.floating')).toHaveText('Gross weight');
   });
+
+  for (const { system, direction, name } of NOTCH_CASES) {
+    test(`NMI-8: across widths, the outlined gap holds the floated label’s line on the top edge with notch-padding to spare at its end — near the label’s room too, wrapped or not, in every size, with and without steppers — and the outline’s end piece keeps its corner (${name})`, async ({ page }) => {
+      // The gap is the text input's (TXI-13): near its room a label must not end beyond it, and the end padding the
+      // steppers give the label is not the one a field without them gives.
+      const fixtures = ['small', 'medium', 'large'].flatMap((size) =>
+        [true, false].flatMap((steppers) => NOTCH_LABELS.map((label, i) => fx(`${size}-${steppers ? 'steppers' : 'plain'}-${i}`, { variant: 'outlined', size, steppers, label, value: 12 }, { direction }))),
+      );
+      await mount(page, fixtures, { system, reducedMotion: true });
+      const seen = await notchAcrossWidths(page, { tag: TAG, label: '.floating' });
+      expect(seen.measured).toBe(fixtures.length * NOTCH_WIDTHS.length);
+      expect(seen.nearCap, 'the sweep meets labels at their room').toBeGreaterThan(0);
+      expect(seen.failures).toEqual([]);
+    });
+  }
 
   test('NMI-10: in error — its own, or its Field’s — the number input is exposed as invalid and draws every part of its container from the error parts of its variant — a stacked one a line inside its edge at rest — while its steppers stay as they are; it shows no error text of its own and never sets error itself', async ({ page }) => {
     await mountSpec(page, ['stacked-error', 'stacked-value', 'stacked-unit']);
