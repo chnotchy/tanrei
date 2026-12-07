@@ -1,5 +1,6 @@
 import { css, unsafeCSS } from 'lit';
 import { TARGET_CAPS, type OpenAxis, drawnSizeAt, drawnSizeAxis, focusGlow, focusGlowEnds, iconGlyph, minimumTarget, stateRules } from '../../primitives/index.js';
+import { outlineGap } from '../../primitives/outline-gap.js';
 import { productText } from '../../styles/product-text.js';
 import { cornerRadius, shape } from '../../styles/shape.js';
 import { reducedMotion } from '../../styles/motion.js';
@@ -68,6 +69,8 @@ const TYPESCALES = new Set(['label-typescale', 'label-floated-typescale', 'input
 const BOX = '--tanrei-comp-input-box';
 /** What a text input alone draws: a date or time segment, the code face, the entries place, the motion of a height that follows its text. */
 const OWN = '--tanrei-comp-text-input';
+/** The outline's start piece, the gap's cap and the floated label's room, which agree (TXI-13). */
+const GAP = outlineGap(BOX);
 // A value the core does not have may be missing from the active design system: fall back to the default's token.
 const ref = (name: (key: string) => string, key: string, fallback: string | null) => (fallback ? `var(${name(key)}, var(${name(fallback)}))` : `var(${name(key)})`);
 
@@ -884,7 +887,7 @@ export const styles = css`
   ${unsafeCSS(OUTLINED + FLOAT)} .label {
     inset-block-start: calc(var(--_ow) / 2);
     inset-inline-start: var(--_pad);
-    max-inline-size: calc(100% - var(--_pad) - var(--_end));
+    max-inline-size: ${unsafeCSS(GAP.labelMax)};
     translate: 0 -50%;
   }
   /* TXI-13: wrapped, its last line is centred on the edge; the lines above it take the room above the container. */
@@ -908,7 +911,7 @@ export const styles = css`
   }
   .measure-floated {
     inset-inline-start: var(--_pad);
-    max-inline-size: calc(100% - var(--_pad) - var(--_end));
+    max-inline-size: ${unsafeCSS(GAP.labelMax)};
     ${typefaceFrom('--_floated')}
     letter-spacing: var(--_floated-letter-spacing);
   }
@@ -1032,7 +1035,7 @@ export const styles = css`
   }
   .outline-start {
     flex: none;
-    inline-size: max(calc(var(--tanrei-corner-radius) * var(--_corner-scale)), calc(var(--_pad) - var(${unsafeCSS(BOX)}-outline-notch-padding)));
+    inline-size: ${unsafeCSS(GAP.start)};
     border-start-start-radius: calc(var(--tanrei-corner-radius) * var(--_corner-scale));
     border-end-start-radius: calc(var(--tanrei-corner-radius) * var(--_corner-scale));
   }
@@ -1043,7 +1046,7 @@ export const styles = css`
     flex: none;
     display: grid;
     grid-template-columns: minmax(0, 0fr);
-    max-inline-size: calc(100% - var(--_pad) - var(--_end));
+    max-inline-size: ${unsafeCSS(GAP.gapMax)};
     transition: grid-template-columns var(${unsafeCSS(BOX)}-motion-label-duration) var(${unsafeCSS(BOX)}-motion-label-easing);
   }
   ${unsafeCSS(FLOATED)} .outline-notch {

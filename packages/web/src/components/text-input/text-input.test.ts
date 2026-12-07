@@ -20,6 +20,7 @@ import { buildSync } from 'esbuild';
 import { expectBaseline } from '../../../test/baseline.js';
 import { motionCount, motionEnded } from '../../../test/motions.js';
 import { expectBoxTakesContainerSize } from '../../../test/input-box-size.js';
+import { NOTCH_CASES, NOTCH_LABELS, NOTCH_WIDTHS, notchAcrossWidths } from '../../../test/outline-notch.js';
 import { restyle } from '../../../test/restyle.js';
 import { shownAgain } from '../../../test/shown-again.js';
 
@@ -807,6 +808,23 @@ test.describe('behavior', () => {
       await page.locator('body').click({ position: { x: 1, y: 1 } });
     }
   });
+
+  for (const { system, direction, name } of NOTCH_CASES) {
+    test(`TXI-13: across widths, the outlined gap holds the floated label’s line on the top edge with notch-padding to spare at its end — near the label’s room too, wrapped or not, in every size, with and without a trailing icon — and the outline’s end piece keeps its corner (${name})`, async ({ page }) => {
+      // Near its room the label used to end beyond the gap, crossed by up to notch-padding of outline: the gap's cap
+      // was the label's own, from a start notch-padding before the label's.
+      const fixtures = ['small', 'medium', 'large'].flatMap((size) =>
+        [false, true].flatMap((trailing) =>
+          NOTCH_LABELS.map((label, i) => ({ ...fixture(`${size}-${trailing ? 'trailing' : 'plain'}-${i}`, { variant: 'outlined', size, label, value: 'Japan' }, trailing ? 'trailing-icon=close' : undefined), direction })),
+        ),
+      );
+      await mountFixtures(page, spec, { icons: true, fixtures, system, reducedMotion: true });
+      const seen = await notchAcrossWidths(page, { tag: 'tanrei-text-input', label: '.label' });
+      expect(seen.measured).toBe(fixtures.length * NOTCH_WIDTHS.length);
+      expect(seen.nearCap, 'the sweep meets labels at their room').toBeGreaterThan(0);
+      expect(seen.failures).toEqual([]);
+    });
+  }
 
   test('TXI-13, TXI-22: a field that is not rendered (an ancestor `display: none`) keeps what it measured — a wrapped label’s lines, the length of a slotted element wider than an icon — and is drawn so from the frame it is shown again in', async ({ page }) => {
     const BUTTON = '<tanrei-button variant="text" slot="trailing-icon" label="Clear"><span slot="icon">close</span></tanrei-button>';

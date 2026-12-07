@@ -31,6 +31,7 @@ import { controlledInTree, controlledList } from '../../../test/controlled-list.
 import { CONTROL_HEIGHTS, atControlHeight } from '../../../test/control-height.js';
 import { restyle } from '../../../test/restyle.js';
 import { askForFrame } from '../../../test/frame-asked.js';
+import { NOTCH_CASES, NOTCH_LABELS, NOTCH_WIDTHS, notchAcrossWidths } from '../../../test/outline-notch.js';
 
 const spec = loadSpec('select');
 type P = Page;
@@ -602,6 +603,21 @@ test.describe('behavior: the trigger', () => {
       expect(await wraps(id), id).toEqual(before);
     }
   });
+
+  for (const { system, direction, name } of NOTCH_CASES) {
+    test(`SEL-15: across widths, the outlined gap holds the floated label’s line on the top edge with notch-padding to spare at its end — near the label’s room too, wrapped or not, in every size, with and without a chevron — and the outline’s end piece keeps its corner (${name})`, async ({ page }) => {
+      // Near its room the label used to end beyond the gap, crossed by up to notch-padding of outline: the gap's cap
+      // was the label's own, from a start notch-padding before the label's.
+      const fixtures = ['small', 'medium', 'large'].flatMap((size) =>
+        [false, true].flatMap((readOnly) => NOTCH_LABELS.map((label, i) => fx(`${size}-${readOnly ? 'read-only' : 'chevron'}-${i}`, { variant: 'outlined', size, readOnly, label, value: 'jp' }, COUNTRIES, { direction }))),
+      );
+      await mount(page, fixtures, { system, reducedMotion: true });
+      const seen = await notchAcrossWidths(page, { tag: TAG, label: '.floating' });
+      expect(seen.measured).toBe(fixtures.length * NOTCH_WIDTHS.length);
+      expect(seen.nearCap, 'the sweep meets labels at their room').toBeGreaterThan(0);
+      expect(seen.failures).toEqual([]);
+    });
+  }
 
   test('SEL-16: the container shows the chosen option’s label on one line in input.typescale and the input color, cut with an ellipsis where it does not fit with the icon, the chevron and the paddings kept whole; with nothing chosen it shows the placeholder in the placeholder color, only while the label is not in the line; never an option’s supporting text', async ({ page }) => {
     await mountSpec(page, ['long-value', 'stacked-value', 'stacked-placeholder', 'stacked-empty', 'open-supporting-text', 'filled-empty']);
