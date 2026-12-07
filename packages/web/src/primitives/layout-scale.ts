@@ -35,6 +35,23 @@ export function layoutScale(element: Element, drawn: DOMRectReadOnly = element.g
 }
 
 /**
+ * A width read on the page (`getBoundingClientRect()`, turned into the element's own pixels), as the length to write
+ * back so that what is laid out at it is never narrower than what was read: rounded up to 1/64 px.
+ *
+ * An engine lays a box out in whole units — 1/64 px in Blink and WebKit, 1/60 px in Gecko — and Gecko reports the box in
+ * single precision, which may fall either side of its laid-out width (measured: 207.04998779 and 207.05000305 for a
+ * Button laid out at 207.05, read in different frames). A length written with a percentage in it
+ * (`min(calc(<width> + …), 100%)`) is floored to the engine's unit; Gecko floors 207.04998779 to 207.0333, one unit
+ * short, and a label that was laid out on one line at 207.05 wraps there. Rounded up to 1/64 px — exact in binary, the
+ * unit of Blink and WebKit, finer than Gecko's — a reading that is exact (Blink, WebKit) is kept, and a Gecko reading
+ * short of its unit by less than 1/960 px (the least that lies between a 1/60 and a 1/64) comes back to that unit when
+ * floored, never to the next. Readings that differ by such an error also give the same length.
+ */
+export function writtenWidth(read: number): number {
+  return Math.ceil(read * 64) / 64;
+}
+
+/**
  * The CSS `zoom` an element is drawn at: its own times its ancestors'. An element in the top layer takes the zoom of
  * its ancestors in the page — its box is that much larger — though no transform of theirs reaches it. 1 where no zoom
  * is set.

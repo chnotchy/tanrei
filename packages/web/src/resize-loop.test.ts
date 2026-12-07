@@ -643,6 +643,10 @@ const SUBJECTS: Subject[] = [
       { sheet: `tanrei-popover > tanrei-button { ${labels('18px')} }` },
       { sheet: '' },
       { sheet: `tanrei-popover > tanrei-button { ${labels('12px')} }` },
+      // Straight back to a column from 12px: the widest action is read in Gecko a rounding error short of its width
+      // (layout-scale.ts, `writtenWidth`), and the column written as read would wrap its label for a frame.
+      { sheet: '' },
+      { sheet: `tanrei-popover > tanrei-button { ${labels('12px')} }` },
       { sheet: `tanrei-popover > tanrei-button { ${labels('17px')} }` },
       { sheet: '' },
       // Right to left, the same (POP-34).
