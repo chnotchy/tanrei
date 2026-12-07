@@ -526,20 +526,22 @@ export class TanreiSkeleton extends TanreiLightElement {
 
   /** What a debug build says about a skeleton it still draws (SKL-25, SKL-26). */
   private check(placeholders: HTMLElement[]) {
-    if (placeholders.length === 0) {
-      if (DEBUG) report(this, 'SKL-26', `the skeleton holds no placeholder (an element with class="${PLACEHOLDER}"), so it draws nothing and exposes nothing; a wait whose shape is not known is a loading indicator's`);
-      return;
-    }
-    for (const placeholder of placeholders) {
-      const shape = placeholder.getAttribute('data-shape');
-      if (DEBUG && shape !== null && !SHAPES.includes(shape)) report(this, 'SKL-25', `data-shape "${shape}" is not text, block or circle; the placeholder is drawn as text`);
-      const lines = placeholder.getAttribute('data-lines');
-      if (DEBUG && lines !== null && String(linesOf(lines)) !== lines.trim()) report(this, 'SKL-25', `data-lines "${lines}" is not a whole number of at least 1; the placeholder is drawn with ${linesOf(lines)}`);
-      // A size the browser does not take (a negative length, a word that is no size) is left out by its parser: the
-      // placeholder is drawn as if none was given.
-      const style = placeholder.getAttribute('style') ?? '';
-      for (const [, property, given] of style.matchAll(/(?:^|;)\s*(inline-size|block-size)\s*:\s*([^;]+)/g)) {
-        if (DEBUG && !CSS.supports(property, given.replace(/!\s*important\s*$/, '').trim())) report(this, 'SKL-25', `${property} "${given.trim()}" is not a size; the placeholder is drawn as if none was given`);
+    if (DEBUG) {
+      if (placeholders.length === 0) {
+        report(this, 'SKL-26', `the skeleton holds no placeholder (an element with class="${PLACEHOLDER}"), so it draws nothing and exposes nothing; a wait whose shape is not known is a loading indicator's`);
+        return;
+      }
+      for (const placeholder of placeholders) {
+        const shape = placeholder.getAttribute('data-shape');
+        if (shape !== null && !SHAPES.includes(shape)) report(this, 'SKL-25', `data-shape "${shape}" is not text, block or circle; the placeholder is drawn as text`);
+        const lines = placeholder.getAttribute('data-lines');
+        if (lines !== null && String(linesOf(lines)) !== lines.trim()) report(this, 'SKL-25', `data-lines "${lines}" is not a whole number of at least 1; the placeholder is drawn with ${linesOf(lines)}`);
+        // A size the browser does not take (a negative length, a word that is no size) is left out by its parser: the
+        // placeholder is drawn as if none was given.
+        const style = placeholder.getAttribute('style') ?? '';
+        for (const [, property, given] of style.matchAll(/(?:^|;)\s*(inline-size|block-size)\s*:\s*([^;]+)/g)) {
+          if (!CSS.supports(property, given.replace(/!\s*important\s*$/, '').trim())) report(this, 'SKL-25', `${property} "${given.trim()}" is not a size; the placeholder is drawn as if none was given`);
+        }
       }
     }
   }

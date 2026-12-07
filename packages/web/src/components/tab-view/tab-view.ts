@@ -933,8 +933,10 @@ export class TanreiTabView extends TanreiElement implements LinkedTabView {
    */
   private passAria() {
     if (this.linkedElsewhere) {
-      for (const name of delegatedNames(this)) {
-        if (DEBUG && this.hasAttribute(`data-${name}`)) report(this, 'TBV-24', `${name} on the element reaches nothing: linked to tabs placed elsewhere, the view draws no row; set it on the linked tanrei-tabs`);
+      if (DEBUG) {
+        for (const name of delegatedNames(this)) {
+          if (this.hasAttribute(`data-${name}`)) report(this, 'TBV-24', `${name} on the element reaches nothing: linked to tabs placed elsewhere, the view draws no row; set it on the linked tanrei-tabs`);
+        }
       }
     } else if (this.ownRow) this.rowAria.write(this.ownRow, this);
   }

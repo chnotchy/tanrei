@@ -841,7 +841,7 @@ export class TanreiChipField extends ComposedElement {
       if (effect) this.words.missing(key, DEBUG && { id: 'CHF-23', effect });
       return;
     }
-    this.reportWord(key, sentence, 'it is said as it is written');
+    if (DEBUG) this.reportWord(key, sentence, 'it is said as it is written');
     region.replaceChildren(
       ...fillPlaces(sentence, places).runs.map((run) => {
         if (run.place !== 'entry') return run.text;
@@ -898,10 +898,10 @@ export class TanreiChipField extends ComposedElement {
     if (this.list.length && !this.readOnly && this.isConnected) {
       const sentence = this.words.get('entryRemoveLabel', this.removeLabel);
       if (!sentence) this.words.missing('entryRemoveLabel', DEBUG && { id: 'CHF-23', effect: 'each entry\'s remove action is drawn and works, and has no accessible name' });
-      else {
+      else if (DEBUG) {
         this.reportWord('entryRemoveLabel', sentence, 'each remove action is named with it as it is written');
         // The one place of any word that is needed (the spec's `required`): without it two actions have one name.
-        for (const name of placeFaults(sentence, wordPlaces.entryRemoveLabel ?? []).absent) DEBUG && report(this, 'CHF-23', `removeLabel has no place {${name}}, so every remove action has the same name; write it as "Remove {${name}}"`);
+        for (const name of placeFaults(sentence, wordPlaces.entryRemoveLabel ?? []).absent) report(this, 'CHF-23', `removeLabel has no place {${name}}, so every remove action has the same name; write it as "Remove {${name}}"`);
       }
     }
   }

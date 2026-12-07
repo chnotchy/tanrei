@@ -11,7 +11,17 @@
 /** How long a worker that has nothing to do is kept, in milliseconds. */
 const IDLE = 10_000;
 
-type Answer = { id: number; css: string } | { id: number; error: string };
+/**
+ * How long a worker has to say it started (its script fetched and run), in milliseconds. Measured with the docs' built
+ * worker (1.1 MB; 161 kB gzipped) on a laptop, from `new Worker` to its word, eight times in each engine: at most 0.13 s
+ * in Chromium, 0.11 s in Firefox and 0.78 s in WebKit with nothing cached, 0.15 s with the script cached. CI's engines
+ * run about three times slower (2.4 s), and a reader on a slow mobile network (about 50 kB/s) fetches the script in
+ * some 3 s before a slow device runs it: 20 s leaves several times the slowest of those. A worker that has not started
+ * by then is not coming: its script was held by the network, and what waits on it would wait for good.
+ */
+const START = 20_000;
+
+type Answer = { started: true } | { id: number; css: string } | { id: number; error: string };
 
 let worker: Worker | null = null;
 let last = 0;
@@ -25,10 +35,18 @@ function stop(reason?: Error) {
   waiting.clear();
 }
 
-/** `made` is the worker every request is sent to, until it stops. */
+/**
+ * `made` is the worker every request is sent to, until it stops. One that has not said it started within START (its
+ * script held by the network, never answered: no engine gives it an error then) is given up, and every request waiting
+ * on it fails, as for a worker that could not start; the next request starts another.
+ */
 function serve(made: Worker): Worker {
+  const late = setTimeout(() => {
+    if (worker === made) stop(new Error(`the page sheet’s worker did not start within ${START / 1000} s`));
+  }, START);
   made.addEventListener('message', (event: MessageEvent<Answer>) => {
     const answer = event.data;
+    if ('started' in answer) return clearTimeout(late);
     const asked = waiting.get(answer.id);
     if (!asked) return;
     waiting.delete(answer.id);
