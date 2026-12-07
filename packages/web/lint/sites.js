@@ -80,11 +80,11 @@ function allowlistAt(file) {
 }
 
 /** The options a rule with an allowlist takes: where its files are named from, and its list. */
-export const allowlistSchema = (list) => [
+export const allowlistSchema = (list, root = 'src/components/') => [
   {
     type: 'object',
     properties: {
-      root: { type: 'string', description: 'The directory the allowlist names files under (default: src/components/).' },
+      root: { type: 'string', description: `The directory the allowlist names files under (default: ${root}).` },
       allowlist: { type: 'string', description: `The allowlist (default: lint/${list}); an empty string for none.` },
     },
     additionalProperties: false,
@@ -92,17 +92,18 @@ export const allowlistSchema = (list) => [
 ];
 
 /**
- * The sites of one file against a rule's allowlist. The rule's files are those under `root` (by default
+ * The sites of one file against a rule's allowlist. The rule's files are those under `root` (by default `byDefault`:
  * src/components/), each held to its lines; the rest of the package's sources (src/primitives/ and the other modules
- * outside the components) are where what the rule refuses is written once, and are not held. A file outside the
- * package's sources (a fixture of the rule's test) has no line, and every site in it is refused.
+ * outside the components) are where what the rule refuses is written once, and are not held. A rule that holds every
+ * module of src/, the primitives too, passes `SRC` as `byDefault`. A file outside the package's sources (a fixture of
+ * the rule's test) has no line, and every site in it is refused.
  *
  * `saw(node, what, messageId, data)` counts a site and reports it when it is beyond its lines; `stale(messageId)`
  * reports, at the end of the file, each line no site matches.
  */
-export function allowlisted(context, list) {
+export function allowlisted(context, list, byDefault = COMPONENTS) {
   const options = context.options[0] ?? {};
-  const root = options.root ? path.resolve(options.root) : COMPONENTS;
+  const root = options.root ? path.resolve(options.root) : byDefault;
   const listFile = options.allowlist === undefined ? path.join(here, list) : options.allowlist && path.resolve(options.allowlist);
   const allowed = allowlistAt(listFile);
   const file = under(root, context.filename);

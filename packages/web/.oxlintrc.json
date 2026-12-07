@@ -9,6 +9,7 @@
     "tanrei/flat-parent": "error",
     "tanrei/kept-focus": "error",
     "tanrei/layout-reads": "error",
+    "tanrei/observe-in-report": "error",
     "tanrei/timers": "error"
   }
 }
