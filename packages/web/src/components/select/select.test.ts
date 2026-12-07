@@ -31,6 +31,7 @@ import { controlledInTree, controlledList } from '../../../test/controlled-list.
 import { CONTROL_HEIGHTS, atControlHeight } from '../../../test/control-height.js';
 import { restyle } from '../../../test/restyle.js';
 import { askForFrame } from '../../../test/frame-asked.js';
+import { expectDirectionChangeStill } from '../../../test/outline-direction.js';
 import { NOTCH_CASES, NOTCH_LABELS, NOTCH_WIDTHS, notchAcrossWidths } from '../../../test/outline-notch.js';
 
 const spec = loadSpec('select');
@@ -2685,6 +2686,11 @@ test.describe('behavior: conditions, exposure, size and direction', () => {
     expect(right(name)).toBeLessThanOrEqual(glyph.x + 0.6);
     near(check.x - r.x, await token(page, 'option-padding-inline-medium'), 'the check at the left');
     near(right(await box(part(page, open, '.group-title').first())), right(r), 'the title starts at the right');
+  });
+
+  test('SEL-56: a change of the layout direction while an outlined select is shown, its label resting or floated, starts no motion, then or in the frames after: the outline is drawn for the new direction from the frame of the change — a side and two corners at each of the container’s left and right edges, none between, and the gap on the side the label floats from', async ({ page }) => {
+    await mountSpec(page, ['outlined-empty', 'outlined-value']);
+    await expectDirectionChangeStill(page, spec, { resting: 'outlined-empty', floated: 'outlined-value' });
   });
 
   test('SEL-56: the layout direction comes from the nearest ancestor that sets one, and a change of it while the select is shown — its list open — is drawn at once, keeping the value, the open state, the active option and focus, the list placed again by the new direction', async ({ page }) => {

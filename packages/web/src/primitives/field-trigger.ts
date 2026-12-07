@@ -282,6 +282,14 @@ export function triggerEdgeStyles(): CSSResult {
   const gap = outlineGap(P);
   // What each rule is for is said here, not in the CSS: a comment inside the string would ship in every bundle.
   // - `.field[data-label-wraps] .notch-label`: A wrapped floated label opens the gap by the width of its widest line.
+  // - `.outline` `direction: ltr` and the two `:host(:dir(rtl))` rules (SEL-56, CMB-53, NMI-40, CLI-38): the pieces are
+  //   laid out left to right in either direction — `.outline-start` first, `.outline-end` last — so that the first
+  //   always draws the left side and corners and the last the right ones; in right-to-left they trade lengths instead:
+  //   the last is the piece before the gap, the first takes the rest. Laid out in the layout's direction, a piece's
+  //   start and end edges were its left and right ones in one direction and the other way round in the other, so a
+  //   change of direction while the field was shown swapped the physical widths of its sides, which every engine
+  //   transitioned over the state duration (`border-width`): for that time the outline drew a side at each end of the
+  //   gap and none at the container's left and right. Only the lengths change now, and they are not transitioned.
   return unsafeCSS(`
   .edge {
     position: absolute;
@@ -314,6 +322,7 @@ export function triggerEdgeStyles(): CSSResult {
     pointer-events: none;
     corner-shape: inherit;
     visibility: hidden;
+    direction: ltr;
   }
   .outline > span {
     position: relative;
@@ -375,6 +384,14 @@ export function triggerEdgeStyles(): CSSResult {
   }
   .outline > .outline-end::before {
     border-inline-end-width: var(--_ow);
+  }
+  :host(:dir(rtl)) .outline-start {
+    flex: 1 1 auto;
+    inline-size: auto;
+  }
+  :host(:dir(rtl)) .outline-end {
+    flex: none;
+    inline-size: ${gap.start};
   }
   .indicator {
     position: absolute;
