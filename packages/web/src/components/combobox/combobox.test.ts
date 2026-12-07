@@ -549,7 +549,7 @@ test.describe('behavior: the box, and what it takes from the Field that frames i
   });
 
   for (const { system, direction, name } of NOTCH_CASES) {
-    test(`CMB-8: across widths, the outlined gap holds the floated label’s line on the top edge with notch-padding to spare at its end — near the label’s room too, wrapped or not, in every size, with and without a chevron — and the outline’s end piece keeps its corner (${name})`, async ({ page }) => {
+    test(`CMB-8: across widths, the outlined gap holds the floated label’s line on the top edge with notch-padding to spare at each side — near the label’s room too, wrapped or not, in every size, with and without a chevron — and the outline’s start and end pieces keep their corners (${name})`, async ({ page }) => {
       const fixtures = ['small', 'medium', 'large'].flatMap((size) =>
         [true, false].flatMap((chevron) => NOTCH_LABELS.map((label, i) => fx(`${size}-${chevron ? 'chevron' : 'plain'}-${i}`, { variant: 'outlined', size, chevron, label, value: 'kyoto' }, CITIES, { direction }))),
       );

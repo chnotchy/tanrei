@@ -883,10 +883,11 @@ export const styles = css`
     ${typefaceFrom('--_floated')}
     letter-spacing: var(--_floated-letter-spacing);
   }
-  /* Outlined: centred on the outline's top edge, starting at padding-inline — over a leading icon, not at the input text. */
+  /* Outlined: centred on the outline's top edge, starting at padding-inline — over a leading icon, not at the input text —
+     or past the start corner and notch-padding where that is further. */
   ${unsafeCSS(OUTLINED + FLOAT)} .label {
     inset-block-start: calc(var(--_ow) / 2);
-    inset-inline-start: var(--_pad);
+    inset-inline-start: ${unsafeCSS(GAP.labelStart)};
     max-inline-size: ${unsafeCSS(GAP.labelMax)};
     translate: 0 -50%;
   }
@@ -910,7 +911,7 @@ export const styles = css`
     pointer-events: none;
   }
   .measure-floated {
-    inset-inline-start: var(--_pad);
+    inset-inline-start: ${unsafeCSS(GAP.labelStart)};
     max-inline-size: ${unsafeCSS(GAP.labelMax)};
     ${typefaceFrom('--_floated')}
     letter-spacing: var(--_floated-letter-spacing);
