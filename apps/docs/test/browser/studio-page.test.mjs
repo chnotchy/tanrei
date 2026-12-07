@@ -57,6 +57,18 @@ async function open(browser, { viewport = WIDE, url = '/studio/', locale = 'en-U
 const box = (page, selector) => page.locator(selector).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) }; });
 const layer = (page) => page.evaluate(() => window.tanreiStudio.getLayer());
 const param = (page) => page.evaluate(() => new URLSearchParams(location.hash.slice(1)).get('layer'));
+/**
+ * From now on, what each snackbar says as it is shown (`window.shown`), not read afterwards: a message with no action
+ * leaves by itself 4 s after it is shown (the snackbar's short timeout), and on a busy runner a read after the action
+ * that shows it could come later. Over the open Export sheet a snackbar is shown inside the sheet's modal dialog, in its
+ * shadow root, where a `toggle` (which does not cross a shadow root) never reaches the document: both are listened to.
+ */
+const keepSnackbars = (page) =>
+  page.evaluate(() => {
+    window.shown = [];
+    const keep = (event) => event.target.localName === 'tanrei-snackbar' && event.newState === 'open' && window.shown.push(event.target.message);
+    for (const root of [document, document.querySelector('[data-export-sheet]')?.shadowRoot]) root?.addEventListener('toggle', keep, true);
+  });
 /** Choose a base system, as a person does: the rail's Base system, then its radio button. */
 const chooseBase = async (page, id) => {
   if (!(await page.locator('[data-panel="base"]').count())) await page.locator('[data-rail] [data-row="base"]').click();
@@ -609,15 +621,17 @@ for (const engine of ENGINES) {
         // At the sheet's foot, whichever tab is shown: Download, and the link — the address of this layer — said in a snackbar.
         assert.deepEqual(await page.locator('[data-export-sheet]').evaluate((el) => [...el.querySelectorAll(':scope > [slot="actions"]')].map((action) => action.dataset.exportCopyLink === '' ? 'copy link' : action.dataset.exportDownload === '' ? 'download' : action.localName)), ['copy link', 'download']);
         if (engine === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+        await keepSnackbars(page);
         await page.locator('[data-export-copy-link]').click();
-        const snackbar = () => page.locator('tanrei-snackbar').last().evaluate((el) => el.message).catch(() => '');
         // (Copied, or — where the engine refuses the clipboard — where the link is.)
         const answers = ['Link copied.', 'Couldn’t copy the link. It’s this page’s address — copy it from your browser’s address bar.'];
-        const deadline = Date.now() + 5000;
-        while (!answers.includes(await snackbar()) && Date.now() < deadline) await page.waitForTimeout(50);
-        assert.ok(answers.includes(await snackbar()), 'the snackbar says what was done');
+        const snackbar = await page.waitForFunction((answers) => answers.includes(window.shown.at(-1)) && window.shown.at(-1), answers, { timeout: 5000 }).then(
+          (handle) => handle.jsonValue(),
+          () => page.evaluate(() => window.shown.at(-1)),
+        );
+        assert.ok(answers.includes(snackbar), 'the snackbar says what was done');
         if (engine === 'chromium') {
-          assert.equal(await snackbar(), 'Link copied.');
+          assert.equal(snackbar, 'Link copied.');
           assert.equal(await page.evaluate(() => navigator.clipboard.readText()), page.url(), 'the address the layer is in');
         }
         const report = await new AxeBuilder({ page }).include('[data-export-sheet]').analyze();
@@ -644,12 +658,13 @@ for (const engine of ENGINES) {
           await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new DOMException('Refused', 'NotAllowedError')) } }));
           await page.locator('[data-export-open]').click();
           await page.waitForFunction(() => document.querySelector('[data-export-sheet]').open);
+          await keepSnackbars(page);
           await page.locator('[data-export-copy-link]').click();
-          // (The snackbar stands in a shadow root: Playwright's locator reaches it.)
-          const messages = () => page.locator('tanrei-snackbar').evaluateAll((els) => els.map((el) => el.message));
-          const deadline = Date.now() + 5000;
-          while (!(await messages()).includes(said) && Date.now() < deadline) await page.waitForTimeout(50);
-          assert.ok((await messages()).includes(said), `the snackbar says where the link is: ${JSON.stringify(await messages())}`);
+          const messages = await page.waitForFunction((said) => window.shown.includes(said) && window.shown, said, { timeout: 5000 }).then(
+            (handle) => handle.jsonValue(),
+            () => page.evaluate(() => window.shown),
+          );
+          assert.ok(messages.includes(said), `the snackbar says where the link is: ${JSON.stringify(messages)}`);
           await page.keyboard.press('Escape');
           await page.waitForFunction(() => !document.querySelector('[data-export-sheet]').open);
           await page.locator('[data-share-open]').click();
