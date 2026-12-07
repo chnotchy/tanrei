@@ -361,6 +361,46 @@ for (const engine of ENGINES) {
       await context.close();
     });
 
+    test('a page whose look came too late, and whose worker never starts while it loads (its script held, never answered): “Apply now” still applies the theme', LIMIT, async () => {
+      const context = await browser.newContext({ viewport: WIDE, reducedMotion: 'reduce', colorScheme: 'light' });
+      await context.addInitScript(({ appearance, custom, layer }) => {
+        if (localStorage.getItem(custom)) return;
+        localStorage.setItem(custom, JSON.stringify({ hash: 'late2acme', layer }));
+        localStorage.setItem(appearance, JSON.stringify({ look: 'custom' }));
+      }, { appearance: APPEARANCE_KEY, custom: CUSTOM_KEY, layer: LAYER });
+      // The head's script's request for the worker's script dropped, so the page is late; the request of the worker the
+      // page then starts, to compute the sheet for the next page, held and never answered (a network that stalls it):
+      // that worker never starts, and says nothing. Every request after it is answered. (The route stays: unrouting it
+      // lets Playwright answer the held request.)
+      const page = await context.newPage();
+      const asked = [];
+      const held = [];
+      let holding;
+      const heldOne = new Promise((resolve) => (holding = resolve));
+      await page.route(/\/sheet-worker-[^/]*\.js$/, (route) => {
+        asked.push(route.request().url());
+        if (asked.length === 1) return route.abort();
+        if (asked.length > 2) return route.continue();
+        held.push(route);
+        holding();
+      });
+      await page.goto(`${origin}${PAGE}`);
+      await settled(page);
+      await bounded(`${engine}: the premise, the load’s worker asked for its script, and held`, heldOne, async () => `asked ${asked.length}, held ${held.length}`);
+      assert.deepEqual(await page.evaluate((late) => [document.documentElement.dataset.docsLook, document.documentElement.getAttribute(late)], LATE_ATTR), [DEFAULT, CUSTOM_LOOK], 'the premise: a late page, drawn in the default system');
+
+      // “Apply now”, the worker's script to be had again: the theme's sheet in on this page, in the time the test above
+      // gives it.
+      const said = en.frame.lateLook.replace('{look}', en.frame.myTheme).replace('{default}', DEFAULT);
+      const apply = page.locator('tanrei-snackbar', { hasText: said }).getByRole('button', { name: en.frame.applyNow, exact: true });
+      await apply.waitFor();
+      await apply.click();
+      await bounded(`${engine}: the theme applied`, page.waitForFunction(({ id, late }) => document.getElementById(id)?.localName === 'style' && !document.documentElement.hasAttribute(late), { id: LOOK_SHEET_ID, late: LATE_ATTR }, { timeout: 60_000 }));
+      assert.equal((await root(page)).look, CUSTOM_LOOK);
+      await Promise.all(held.map((route) => route.abort().catch(() => undefined)));
+      await context.close();
+    });
+
     test('the next page is drawn in a gallery example from its first frame: the look’s stylesheet is in before anything is drawn', LIMIT, async () => {
       // The page before: the reader chooses the look in the panel, and that page puts its stylesheet in. The next page is
       // the button's, about 1 MB of markup: a stylesheet a script appended was handled in Firefox only after its parse.

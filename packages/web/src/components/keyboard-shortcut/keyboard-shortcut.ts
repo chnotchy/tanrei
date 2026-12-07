@@ -163,10 +163,11 @@ export class TanreiKeyboardShortcut extends TanreiElement implements ConventionR
       report(this, 'KBS-2', `convention "${this.convention}" is not auto, apple or standard; it is read as auto`);
     }
     if (changed.has('convention') && this.isConnected) this.resolved = this.resolveConvention();
-    // KBS-18: what is drawn as it can be is reported in debug builds, chord by chord.
-    if (changed.has('keys') || changed.has('resolved')) {
+    // KBS-18: what is drawn as it can be is reported in debug builds, chord by chord. The chords are written here for the
+    // report alone (render writes its own), so a production build writes none here.
+    if (DEBUG && (changed.has('keys') || changed.has('resolved'))) {
       for (const { chord, problems } of this.write(this.resolved)) {
-        for (const problem of problems) DEBUG && report(this, 'KBS-18', `the chord "${chord}": ${problem}`);
+        for (const problem of problems) report(this, 'KBS-18', `the chord "${chord}": ${problem}`);
       }
     }
   }
