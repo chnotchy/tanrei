@@ -1497,6 +1497,93 @@ test.describe('inline, groups, separators and the overflow menu', () => {
     });
   }
 
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test(`TBR-18, TBR-19: a docked, floating or inline toolbar that has hidden every item, then is zoomed and given more room, shows the items that fit there — measured in its own pixels, as the room is — under the zoom and after it, the same items as one placed there from the start (${dir})`, async ({ page }) => {
+      await mountFixtures(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => f.id === 'inline-overflow') });
+      const result = await page.evaluate(async (direction) => {
+        const errors: string[] = [];
+        window.addEventListener('error', (event) => errors.push(event.message));
+        const frame = () => new Promise<number>(requestAnimationFrame);
+        const glyphs = ['archive', 'delete', 'mark_email_unread', 'drive_file_move', 'label', 'print'];
+        // The box that holds the toolbar: the room it has, at a CSS zoom.
+        const stage = (variant: string, width: number, zoom: number) => {
+          const holder = document.createElement('div');
+          holder.dir = direction;
+          holder.style.inlineSize = `${width}px`;
+          holder.style.zoom = String(zoom);
+          const toolbar = document.createElement('tanrei-toolbar');
+          toolbar.setAttribute('variant', variant);
+          toolbar.setAttribute('label', 'Actions');
+          toolbar.setAttribute('overflow-label', 'More actions');
+          toolbar.innerHTML = glyphs.map((g) => `<tanrei-button variant="text" label="${g}"><span slot="icon">${g}</span></tanrei-button>`).join('');
+          holder.append(toolbar);
+          document.body.append(holder);
+          return { holder, toolbar };
+        };
+        // What the toolbar draws: the items it shows, which of their slots it leaves out (`data-off`, in order), and
+        // whether the overflow button is drawn.
+        const drawn = (toolbar: Element) => ({
+          shown: [...toolbar.children].filter((child) => child.getBoundingClientRect().width > 0).length,
+          off: [...toolbar.children].map((child) => (child.assignedSlot?.hasAttribute('data-off') ? 1 : 0)).join(''),
+          overflow: (toolbar.shadowRoot!.querySelector('.overflow')?.getBoundingClientRect().width ?? 0) > 0,
+        });
+        type Drawn = ReturnType<typeof drawn>;
+        const placedThere = async (variant: string, width: number, zoom: number) => {
+          const { holder, toolbar } = stage(variant, width, zoom);
+          for (let i = 0; i < 3; i++) await frame();
+          const seen = drawn(toolbar);
+          holder.remove();
+          return seen;
+        };
+        const out: Record<string, { hidden: Drawn; there: Record<string, Drawn>; moved: Record<string, Drawn>; settled: Record<string, Drawn> }> = {};
+        for (const variant of ['docked', 'floating', 'inline']) {
+          const there = {
+            wideZoomed: await placedThere(variant, 300, 1.5),
+            wide: await placedThere(variant, 300, 1),
+            mid: await placedThere(variant, 240, 1),
+          };
+          const { holder, toolbar } = stage(variant, 60, 1);
+          for (let i = 0; i < 3; i++) await frame();
+          const hidden = drawn(toolbar);
+          const moved: Record<string, Drawn> = {};
+          const settled: Record<string, Drawn> = {};
+          // Each made in a frame callback, before that frame's layout; read in the next one (what the frame of the
+          // change drew) and once it has settled.
+          const steps: [string, () => void][] = [
+            ['zoomed', () => (holder.style.zoom = '1.5')],
+            ['wideZoomed', () => (holder.style.inlineSize = '300px')],
+            ['wide', () => (holder.style.zoom = '1')],
+            ['mid', () => (holder.style.inlineSize = '240px')],
+          ];
+          for (const [name, change] of steps) {
+            change();
+            await frame();
+            moved[name] = drawn(toolbar);
+            for (let i = 0; i < 3; i++) await frame();
+            settled[name] = drawn(toolbar);
+          }
+          holder.remove();
+          out[variant] = { hidden, there, moved, settled };
+        }
+        return { out, errors };
+      }, dir);
+      for (const [variant, { hidden, there, moved, settled }] of Object.entries(result.out)) {
+        const at = `${variant} ${JSON.stringify({ hidden, there, moved, settled })}`;
+        // The narrow box hides every item into the overflow menu, and the wide one shows some.
+        expect.soft(hidden, `${at}: every item hidden`).toEqual({ shown: 0, off: '111111', overflow: true });
+        expect.soft(there.wide.shown, `${at}: the wide box shows some`).toBeGreaterThan(0);
+        // A zoom changes no length in the toolbar's own pixels: placed there from the start, it shows the same items.
+        expect.soft(there.wideZoomed, at).toEqual(there.wide);
+        // Zoomed, it still hides every item; widened, zoomed back and narrowed, it shows what a toolbar placed there
+        // from the start shows, in the frame of each change.
+        const expected = { zoomed: hidden, wideZoomed: there.wideZoomed, wide: there.wide, mid: there.mid };
+        expect.soft(moved, at).toEqual(expected);
+        expect.soft(settled, at).toEqual(expected);
+      }
+      expect(result.errors).toEqual([]);
+    });
+  }
+
   test('TBR-19: what is hidden is decided before the first frame and in the frame the length changes — no item is drawn and then hidden, nothing moves for it, and nothing is animated', async ({ page, browserName }) => {
     await mountFixtures(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => f.id === 'inline-overflow') });
     const result = await page.evaluate(async () => {
