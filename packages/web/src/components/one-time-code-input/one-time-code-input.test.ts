@@ -7,6 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { type Fixture, type FixtureItem, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, tab, tabTo, rootTokens, typeRole, warnings } from '../../../test/harness.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { pointerAway } from '../../../test/pointer-away.js';
 
 const spec = loadSpec('one-time-code-input');
 const fieldSpec = loadSpec('field');
@@ -477,6 +478,74 @@ test.describe('behavior', () => {
     // The default system: the focus-ring role at the thick width.
     expect(focusLine).toBe(await resolveColor(page, '--tanrei-sys-color-focus-ring'));
     expect(focusWidth).toBe(await resolveToken(page, '--tanrei-sys-border-thick'));
+  });
+
+  // The hovered look is a rule on the native element's sibling (`.input:hover ~ .row`). WebKit restyles no such rule
+  // keyed on a form control's state (its form states, focus, a class or an attribute of its own) when another attribute
+  // of the control changed before it in the same task and the shadow root has a rule for one of the control's own
+  // pseudo-elements, as this one has (its autofill buttons). Hover was not seen missed: the hit test that moves it
+  // brings style and layout up to date first. This holds that: before each arrival of the pointer the element's render
+  // rewrites attributes of the native element, nothing reads a style after it, and the cells are read in the task of
+  // the arrival — the `mousemove` it dispatches.
+  test('OTC-7: hovered, every cell reads the hovered tokens in the task the pointer arrives in, and the resting ones once it leaves — also right after a render that rewrote the native element’s attributes (mask, read-only, type, error, label); hover is the field’s only rule on a sibling', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(page, [fx('code', { value: '1234', groupSize: 3 })]);
+    const fills = () => cells(page, 'code').evaluateAll((list) => list.map((cell) => getComputedStyle(cell).backgroundColor));
+    // Every rule of the shadow root that reads a sibling, at any depth of its group rules.
+    const siblingRules = await host(page, 'code').evaluate((el) => {
+      const found: string[] = [];
+      const walk = (rules: CSSRuleList) => {
+        for (const rule of [...rules]) {
+          if (rule instanceof CSSStyleRule && /[~+]/.test(rule.selectorText)) found.push(rule.selectorText);
+          if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
+        }
+      };
+      for (const sheet of [...el.shadowRoot!.adoptedStyleSheets, ...el.shadowRoot!.styleSheets]) walk(sheet.cssRules);
+      return found;
+    });
+    expect(siblingRules).toHaveLength(1);
+    expect(siblingRules[0]).toMatch(/\.input:hover ~ \.row/);
+    const looks = {
+      plain: { rest: await color(page, 'standard-container-color'), hovered: await color(page, 'standard-hovered-container-color') },
+      error: { rest: await color(page, 'standard-error-container-color'), hovered: await color(page, 'standard-hovered-error-container-color') },
+    };
+    expect(looks.plain.hovered).not.toBe(looks.plain.rest);
+    expect(looks.error.hovered).not.toBe(looks.error.rest);
+    const b = await box(cells(page, 'code').nth(4));
+    const changes: [string, Record<string, unknown>][] = [
+      ['nothing', {}],
+      ['mask', { mask: true }],
+      ['read-only', { readOnly: true }],
+      ['type', { type: 'alphanumeric' }],
+      ['error', { error: true }],
+      ['label', { label: `${LABEL} 2` }],
+      ['all back', { mask: false, readOnly: false, type: 'numeric', error: false, label: LABEL }],
+    ];
+    let look: keyof typeof looks = 'plain';
+    for (const [what, props] of changes) {
+      await pointerAway(page, host(page, 'code'));
+      expect(await fills(), `${what}: at rest`).toEqual(Array(6).fill(looks[look].rest));
+      // In one task: the change, the render it makes, and a listener for the pointer's arrival — no style read after it.
+      const { written, error } = await native(page, 'code').evaluate(async (input: HTMLInputElement, p) => {
+        const root = input.getRootNode() as ShadowRoot;
+        const element = root.host as HTMLElement & { updateComplete: Promise<unknown>; error: boolean };
+        const attributes = () => [...input.attributes].map((a) => `${a.name}=${a.value}`).join(' ');
+        const before = attributes();
+        Object.assign(element, p);
+        await element.updateComplete;
+        (window as unknown as { arrived: Promise<string[]> }).arrived = new Promise((resolve) =>
+          input.addEventListener('mousemove', () => resolve([...root.querySelectorAll('.cell')].map((cell) => getComputedStyle(cell).backgroundColor)), { once: true }),
+        );
+        return { written: attributes() !== before, error: element.error };
+      }, props);
+      expect(written, `${what}: the render rewrote an attribute of the native element`).toBe(what !== 'nothing');
+      look = error ? 'error' : 'plain';
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      expect(await page.evaluate(() => (window as unknown as { arrived: Promise<string[]> }).arrived), `${what}: in the task of the pointer’s arrival`).toEqual(Array(6).fill(looks[look].hovered));
+      expect(await fills(), `${what}: hovered`).toEqual(Array(6).fill(looks[look].hovered));
+    }
+    await pointerAway(page, host(page, 'code'));
+    expect(await fills(), 'left').toEqual(Array(6).fill(looks.plain.rest));
   });
 
   test('OTC-7: an empty active cell draws a caret centred in it, one line of the input’s text style high, in the caret color (the error caret color in error), blinking, and steady where motion is reduced; a filled active cell and a read-only field draw none; colors and line widths change over motion.state-duration, and at once where motion is reduced', async ({ page }) => {

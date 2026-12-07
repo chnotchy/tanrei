@@ -1251,26 +1251,28 @@ export class TanreiList extends TanreiElement {
       }
     }
     this.settle(items);
-    this.scheduleReports();
+    if (DEBUG) this.scheduleReports();
   };
 
   private reportFrame = 0;
 
-  /** LST-25: an option without a value, a value two options share, and a selected value that names no option — reported a frame after the list changed. */
+  /** LST-25: an option without a value, a value two options share, and a selected value that names no option — reported a frame after the list changed, in a debug build. */
   private scheduleReports() {
-    if (this.reportFrame || this.mode === 'none') return;
-    this.reportFrame = requestAnimationFrame(() => {
-      this.reportFrame = 0;
-      const items = this.items;
-      if (this.mode === 'none' || !this.isConnected) return;
-      const seen = new Set<string>();
-      items.forEach((item, index) => {
-        if (!item.value) DEBUG && report(this, 'LST-25', `option ${index + 1} ("${item.name}") has no value, so it can never be selected`);
-        else if (DEBUG && seen.has(item.value)) report(this, 'LST-25', `option ${index + 1} ("${item.name}") repeats the value "${item.value}"; values must be unique within the list`);
-        seen.add(item.value);
+    if (DEBUG) {
+      if (this.reportFrame || this.mode === 'none') return;
+      this.reportFrame = requestAnimationFrame(() => {
+        this.reportFrame = 0;
+        const items = this.items;
+        if (this.mode === 'none' || !this.isConnected) return;
+        const seen = new Set<string>();
+        items.forEach((item, index) => {
+          if (!item.value) report(this, 'LST-25', `option ${index + 1} ("${item.name}") has no value, so it can never be selected`);
+          else if (seen.has(item.value)) report(this, 'LST-25', `option ${index + 1} ("${item.name}") repeats the value "${item.value}"; values must be unique within the list`);
+          seen.add(item.value);
+        });
+        for (const named of this.chosen) if (!items.some((item) => item.value === named)) report(this, 'LST-25', `the selection names "${named}", which no option has as its value`);
       });
-      for (const named of this.chosen) if (DEBUG && !items.some((item) => item.value === named)) report(this, 'LST-25', `the selection names "${named}", which no option has as its value`);
-    });
+    }
   }
 
   // ── Moves ────────────────────────────────────────────────────────────────────────────────────────────────────────
