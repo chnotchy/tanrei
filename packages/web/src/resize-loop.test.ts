@@ -31,7 +31,10 @@
 // frame late when the frame of the change draws nothing new and the next draws it all. And the start edge must settle
 // where the subject says its placement puts it (`placedStart`): a surface drawn at the wrong edge in the frame of a
 // change, and left there, passes the comparison with where it settles. Each anchor stands away from the window's
-// edges, in either direction, so that the window's margin moves no surface off the edge it is placed at.
+// edges, in either direction, so that the window's margin moves no surface off the edge it is placed at. A subject that
+// places a further surface against another anchor (`surfaces`: a submenu, against the menu's surface) has its edges read
+// and compared the same way, and states where it settles after each change (`Settles`): beside its anchor, on which
+// side and how far, or laid over it.
 // A subject that still fails is marked `known`, with what it does, and expected to fail until it is fixed.
 // affected: each component — each test names in its title the components it draws.
 import { type Page, expect, test } from '@playwright/test';
@@ -70,11 +73,16 @@ interface Step {
   slot?: string;
   window?: { width: number; height: number };
   /**
+   * Where each further surface of the subject (`Subject.surfaces`, by name) settles after this change and the changes
+   * after it, until a step says otherwise: not a change, what the change is expected to do.
+   */
+  settles?: Record<string, Settles>;
+  /**
    * A change made while the motion this step starts still runs (a subject whose motion is played): in the frame
    * callback two frames after the step's, and the frames are counted from it. What it changes — the motion it cuts
    * short included — is drawn whole in its own frame.
    */
-  during?: Omit<Step, 'during' | 'window'>;
+  during?: Omit<Step, 'during' | 'window' | 'settles'>;
 }
 
 interface Subject {
@@ -84,6 +92,8 @@ interface Subject {
   props: Record<string, unknown>;
   /** The element's children. */
   html?: string;
+  /** Further surfaces it places, each against an anchor of its own, and where each settles (`Surface`). */
+  surfaces?: Surface[];
   /**
    * Known to fail in every engine, and why: the test then expects the failure (`test.fail`), and fails once the
    * subject passes, to be taken off.
@@ -221,9 +231,54 @@ const PLACED: Record<string, Placed> = {
   },
 };
 
+/**
+ * A further surface a placed subject (`PLACED`) draws against an anchor of its own (a submenu's, against the surface it
+ * opened from), each found from the holder as `Placed`'s are. Its edges and its anchor's are read in the same frames as
+ * the placed surface's (`Span`): those drawn in the frame of a change must be where they settle, and they must settle
+ * where `first` says as it is first drawn, and after each change where the last step that states it (`Step.settles`,
+ * by `name`) says.
+ */
+interface Surface extends Omit<Placed, 'when'> {
+  name: string;
+  first: Settles;
+}
+
+/**
+ * Where a further surface settles against its anchor, along the inline axis in its own direction, each length in drawn
+ * CSS pixels within half a pixel, and `block` from the anchor's top to its top:
+ * - `beside`: wholly past the anchor's end edge (`end`) or before its start edge (`start`), `gap` between the two;
+ * - `over`: laid over the anchor toward that side of it, as far as the window's `margin` on that side allows, the part
+ *   of the anchor it leaves `uncovered` on the other;
+ * - `null`: not drawn;
+ * - `leaving`: closed by the change and still drawn on its way out (under reduced motion its exit is a cross-fade, which
+ *   outlasts the frames a change is read in in some engines): neither compared nor held to its first frame.
+ */
+type Settles =
+  | { beside: 'start' | 'end'; gap: number; block: number }
+  | { over: 'start' | 'end'; uncovered: number; margin: number; block: number }
+  | null
+  | 'leaving';
+
 const placedOf = (subject: Subject): Placed | undefined => {
   const placed = PLACED[subject.tag];
   return placed && (placed.when?.(subject) ?? true) ? placed : undefined;
+};
+
+/**
+ * A menu's submenu, against the menu's surface (`Surface`), and where it settles as measured in every engine
+ * (`Settles`): beside the menu, `comp.menu.submenu.offset` (4) from it, with its first row level with its item's, the
+ * menu's second row — its top 36 below the menu's (MNU-46); under a zoom of 1.5, both 1.5 times as long. Laid over it where
+ * neither side has the room, as far toward the side with more as the window's margin (`comp.menu.surface.viewport-margin`,
+ * 8) allows, `sys.target.touch` (36) of the menu left uncovered on the other side (MNU-47).
+ */
+const SUBMENU = {
+  anchor: 'tanrei-menu >>> .surface',
+  surface: 'tanrei-menu > tanrei-submenu >>> .surface',
+  end: { beside: 'end', gap: 4, block: 36 } satisfies Settles,
+  start: { beside: 'start', gap: 4, block: 36 } satisfies Settles,
+  zoomed: { end: { beside: 'end', gap: 6, block: 54 } satisfies Settles, start: { beside: 'start', gap: 6, block: 54 } satisfies Settles },
+  overEnd: { over: 'end', uncovered: 36, margin: 8, block: 36 } satisfies Settles,
+  overStart: { over: 'start', uncovered: 36, margin: 8, block: 36 } satisfies Settles,
 };
 
 const SUBJECTS: Subject[] = [
@@ -1122,16 +1177,18 @@ const SUBJECTS: Subject[] = [
     // report of them or in the frame's read phase. The page's rule on the submenu's items changes their labels alone,
     // and the submenu's surface with them, heard by nothing but the report of that surface; a narrow window turns the
     // submenu to the other side, or narrows it over the menu (MNU-47), where it is placed at the height its narrowed
-    // items take. The surface whose start edge is stated (`placedStart`) is the menu's, against its anchor, as for every
-    // menu subject (`PLACED`): placed bottom-start, their start edges align (MNU-2). The submenu's is not one edge to
-    // state: past the menu's inline end, on its inline-start side or over it, by the room the window leaves (MNU-46,
-    // MNU-47). The anchor stands a quarter of the box in, 80px or more from the window's edge in either direction.
+    // items take. The menu's surface settles with its start edge at its anchor's (`placedStart`, MNU-2), and the
+    // submenu's where each step says (`SUBMENU`): past the menu's inline end in a wide window, left to right; right to
+    // left, the holder stays at the window's left edge, which leaves the menu's inline end less room than the submenu
+    // needs, and it flips to the inline-start side (MNU-46); over the menu at 360px (MNU-47). The anchor stands a
+    // quarter of the box in, 80px or more from the window's edge in either direction.
     name: 'menu, below its anchor, with a submenu open from the first frame, in either direction (MNU-2, MNU-32, MNU-43, MNU-46, MNU-47)',
     tag: 'tanrei-menu',
     props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
     html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="Share" open><tanrei-menu-item label="Copy the link"></tanrei-menu-item><tanrei-menu-item label="Send the photos to everyone in the family"></tanrei-menu-item></tanrei-submenu><tanrei-menu-item label="Paste"></tanrei-menu-item>',
     before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
     placedStart: 0,
+    surfaces: [{ name: 'submenu', anchor: SUBMENU.anchor, surface: SUBMENU.surface, first: SUBMENU.end }],
     width: 480,
     height: 120,
     fill: false,
@@ -1141,56 +1198,59 @@ const SUBJECTS: Subject[] = [
       { width: 480 },
       { sheet: 'tanrei-submenu > tanrei-menu-item::part(label) { letter-spacing: 2px }' },
       { sheet: '' },
-      { dir: 'rtl' },
+      { dir: 'rtl', settles: { submenu: SUBMENU.start } },
       { width: 320 },
       { width: 640 },
       { sheet: 'tanrei-submenu > tanrei-menu-item::part(label) { letter-spacing: 2px }' },
       { sheet: '' },
-      { dir: 'ltr' },
-      { zoom: 1.5 },
+      { dir: 'ltr', settles: { submenu: SUBMENU.end } },
+      { zoom: 1.5, settles: { submenu: SUBMENU.zoomed.end } },
       { width: 320 },
-      { dir: 'rtl' },
-      { dir: 'ltr' },
-      { zoom: 1 },
+      { dir: 'rtl', settles: { submenu: SUBMENU.zoomed.start } },
+      { dir: 'ltr', settles: { submenu: SUBMENU.zoomed.end } },
+      { zoom: 1, settles: { submenu: SUBMENU.end } },
+      // Narrowed to the window's margin, beside the menu still.
       { window: { width: 520, height: 600 } },
-      { window: { width: 360, height: 640 } },
-      { dir: 'rtl' },
-      { window: { width: 520, height: 600 } },
-      { dir: 'ltr' },
+      { window: { width: 360, height: 640 }, settles: { submenu: SUBMENU.overEnd } },
+      { dir: 'rtl', settles: { submenu: SUBMENU.overStart } },
+      { window: { width: 520, height: 600 }, settles: { submenu: SUBMENU.start } },
+      { dir: 'ltr', settles: { submenu: SUBMENU.end } },
       { window: { width: 1280, height: 720 } },
     ],
   },
   {
     // The same, its submenu opened and closed by the product (MNU-43, MNU-48) once the menu is drawn: the submenu's
     // surface is placed in the frame of the change, as the box's width changes, the direction flips and a zoom applies
-    // while it is open.
-    name: 'menu, below its anchor, whose submenu the product opens after the menu is drawn, in either direction (MNU-2, MNU-32, MNU-43, MNU-46, MNU-48)',
+    // while it is open, and settles where each step says (`SUBMENU`); in a window 420px wide, over the menu toward its
+    // inline start, where the menu leaves more room (MNU-47).
+    name: 'menu, below its anchor, whose submenu the product opens after the menu is drawn, in either direction (MNU-2, MNU-32, MNU-43, MNU-46, MNU-47, MNU-48)',
     tag: 'tanrei-menu',
     props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
     html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="Share"><tanrei-menu-item label="Copy the link"></tanrei-menu-item><tanrei-menu-item label="Send the photos to everyone in the family"></tanrei-menu-item></tanrei-submenu><tanrei-menu-item label="Paste"></tanrei-menu-item>',
     before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
     placedStart: 0,
+    surfaces: [{ name: 'submenu', anchor: SUBMENU.anchor, surface: SUBMENU.surface, first: null }],
     width: 480,
     height: 120,
     fill: false,
     steps: [
-      { set: { 'tanrei-submenu': { open: true } } },
+      { set: { 'tanrei-submenu': { open: true } }, settles: { submenu: SUBMENU.end } },
       { width: 320 },
       { width: 640 },
-      { set: { 'tanrei-submenu': { open: false } } },
-      { dir: 'rtl' },
-      { set: { 'tanrei-submenu': { open: true } } },
+      { set: { 'tanrei-submenu': { open: false } }, settles: { submenu: 'leaving' } },
+      { dir: 'rtl', settles: { submenu: null } },
+      { set: { 'tanrei-submenu': { open: true } }, settles: { submenu: SUBMENU.start } },
       { width: 320 },
-      { dir: 'ltr' },
-      { zoom: 1.5 },
-      { set: { 'tanrei-submenu': { open: false } } },
-      { set: { 'tanrei-submenu': { open: true } } },
+      { dir: 'ltr', settles: { submenu: SUBMENU.end } },
+      { zoom: 1.5, settles: { submenu: SUBMENU.zoomed.end } },
+      { set: { 'tanrei-submenu': { open: false } }, settles: { submenu: 'leaving' } },
+      { set: { 'tanrei-submenu': { open: true } }, settles: { submenu: SUBMENU.zoomed.end } },
       { width: 640 },
-      { zoom: 1 },
-      { window: { width: 420, height: 600 } },
-      { set: { 'tanrei-submenu': { open: false } } },
-      { set: { 'tanrei-submenu': { open: true } } },
-      { window: { width: 1280, height: 720 } },
+      { zoom: 1, settles: { submenu: SUBMENU.end } },
+      { window: { width: 420, height: 600 }, settles: { submenu: SUBMENU.overStart } },
+      { set: { 'tanrei-submenu': { open: false } }, settles: { submenu: 'leaving' } },
+      { set: { 'tanrei-submenu': { open: true } }, settles: { submenu: SUBMENU.overStart } },
+      { window: { width: 1280, height: 720 }, settles: { submenu: SUBMENU.end } },
     ],
   },
 ];
@@ -1202,8 +1262,10 @@ interface Seen {
   mount: number;
   /** The placed surface's edges in each frame drawn from the first one on, for a placed subject. */
   mountEdges: (Edges | null)[];
-  /** For each change, the frames that changed what is drawn, the loop errors counted so far and the placed surface's edges in each frame drawn from the change on. */
-  steps: { frames: number; errors: number; edges: (Edges | null)[] }[];
+  /** Each further surface's edges (`surfaces`) in each frame drawn from the first one on. */
+  mountSurfaces: (Span | null)[][];
+  /** For each change, the frames that changed what is drawn, the loop errors counted so far, the placed surface's edges and each further surface's in each frame drawn from the change on. */
+  steps: { frames: number; errors: number; edges: (Edges | null)[]; surfaces: (Span | null)[][] }[];
 }
 
 /**
@@ -1219,10 +1281,26 @@ interface Edges {
   block: number;
 }
 
-type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; sheet: HTMLStyleElement; append: boolean; window: string | null; framed: string; edges: (Edges | null)[] };
+/**
+ * Where a further surface (`Surface`) and its anchor are drawn in one frame, along the inline axis in the surface's own
+ * direction: CSS pixels from the window's start edge (its right edge, right to left), each start edge before its end
+ * edge. `null` where the anchor or the surface is not found or not drawn.
+ */
+interface Span {
+  anchorStart: number;
+  anchorEnd: number;
+  start: number;
+  end: number;
+  /** The window's end edge: its width. */
+  window: number;
+  /** From the anchor's top to the surface's top. */
+  block: number;
+}
+
+type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; sheet: HTMLStyleElement; append: boolean; window: string | null; framed: string; edges: (Edges | null)[]; surfaces: (Span | null)[][] };
 
 /** Builds the holder and the element, and starts counting the frames in which what it draws changes. */
-function setUp({ placed, ...subject }: Omit<Subject, 'steps' | 'name'> & { placed: Omit<Placed, 'when'> | null }): void {
+function setUp({ placed, surfaces, ...subject }: Omit<Subject, 'steps' | 'name' | 'surfaces'> & { placed: Omit<Placed, 'when'> | null; surfaces: Omit<Placed, 'when'>[] }): void {
   const errors: string[] = [];
   const onError = (event: ErrorEvent) => {
     if (/ResizeObserver/.test(event.message)) errors.push(event.message);
@@ -1252,26 +1330,48 @@ function setUp({ placed, ...subject }: Omit<Subject, 'steps' | 'name'> & { place
   } else holder.append(element);
   const sheet = document.createElement('style');
   document.head.append(sheet);
-  const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, sheet, append: true, window: null, framed: '', edges: [] };
+  const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, sheet, append: true, window: null, framed: '', edges: [], surfaces: surfaces.map(() => []) };
   // The element a path of selectors names, through the shadow roots between them (`Placed`).
   const find = (path: string) => {
     let found: Element | null = null;
     for (const selector of path.split(' >>> ')) found = (found ? found.shadowRoot : holder)?.querySelector(selector) ?? null;
     return found;
   };
-  // Where the placed surface is drawn against its anchor, read with the boxes of the same frame (`Edges`).
-  const edges = (): Edges | null => {
-    const anchor = placed && find(placed.anchor);
-    const surface = placed && find(placed.surface);
+  const round = (n: number) => Math.round(n * 100) / 100;
+  // The boxes of a surface and its anchor, both drawn, and the surface's direction.
+  const boxes = (of: Omit<Placed, 'when'>) => {
+    const anchor = find(of.anchor);
+    const surface = find(of.surface);
     if (!anchor || !surface) return null;
     const a = anchor.getBoundingClientRect();
     const s = surface.getBoundingClientRect();
     if (!a.width || !s.width || !s.height) return null;
-    const rtl = getComputedStyle(surface).direction === 'rtl';
-    const round = (n: number) => Math.round(n * 100) / 100;
+    return { a, s, rtl: getComputedStyle(surface).direction === 'rtl' };
+  };
+  // Where the placed surface is drawn against its anchor, read with the boxes of the same frame (`Edges`).
+  const edges = (of: Omit<Placed, 'when'>): Edges | null => {
+    const drawn = boxes(of);
+    if (!drawn) return null;
+    const { a, s, rtl } = drawn;
     return {
       start: round(rtl ? a.right - s.right : s.left - a.left),
       end: round(rtl ? s.left : document.documentElement.clientWidth - s.right),
+      block: round(s.top - a.top),
+    };
+  };
+  // Where a further surface and its anchor are drawn, read with the boxes of the same frame (`Span`).
+  const span = (of: Omit<Placed, 'when'>): Span | null => {
+    const drawn = boxes(of);
+    if (!drawn) return null;
+    const { a, s, rtl } = drawn;
+    const width = document.documentElement.clientWidth;
+    const along = (x: number) => round(rtl ? width - x : x);
+    return {
+      anchorStart: along(rtl ? a.right : a.left),
+      anchorEnd: along(rtl ? a.left : a.right),
+      start: along(rtl ? s.right : s.left),
+      end: along(rtl ? s.left : s.right),
+      window: width,
       block: round(s.top - a.top),
     };
   };
@@ -1315,7 +1415,8 @@ function setUp({ placed, ...subject }: Omit<Subject, 'steps' | 'name'> & { place
       if (now !== probe.last && !between) probe.changed++;
       probe.last = now;
       // Read in the same task as the boxes, after the frame that drew them: no read inside the frames measured.
-      if (placed && !between) probe.edges.push(holder.isConnected ? edges() : null);
+      if (placed && !between) probe.edges.push(holder.isConnected ? edges(placed) : null);
+      if (!between) surfaces.forEach((each, i) => probe.surfaces[i]!.push(holder.isConnected ? span(each) : null));
     }
     // Appended in a task, as a product draws a view: in the task that read the frame before, so that the next frame
     // is the first to draw it and the next reading is of that frame.
@@ -1334,7 +1435,7 @@ function setUp({ placed, ...subject }: Omit<Subject, 'steps' | 'name'> & { place
  * Makes `step` in a frame callback, before that frame's layout, then counts the frames in the next eight that change
  * what the element draws. With `reset` false the count goes on from what it was.
  */
-async function apply({ step, reset }: { step: Step | null; reset: boolean }): Promise<{ frames: number; errors: number; edges: (Edges | null)[] }> {
+async function apply({ step, reset }: { step: Step | null; reset: boolean }): Promise<{ frames: number; errors: number; edges: (Edges | null)[]; surfaces: (Span | null)[][] }> {
   const probe = (window as unknown as { probe: Probe }).probe;
   const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   const make = (change: Step) => {
@@ -1357,6 +1458,7 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
   if (reset) {
     probe.changed = 0;
     probe.edges = [];
+    probe.surfaces = probe.surfaces.map(() => []);
   }
   if (step) make(step);
   if (step?.during) {
@@ -1365,10 +1467,11 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
     await frame();
     probe.changed = 0;
     probe.edges = [];
+    probe.surfaces = probe.surfaces.map(() => []);
     make(step.during);
   }
   for (let i = 0; i < 8; i++) await frame();
-  return { frames: probe.changed, errors: probe.errors.length, edges: probe.edges };
+  return { frames: probe.changed, errors: probe.errors.length, edges: probe.edges, surfaces: probe.surfaces };
 }
 
 function tearDown(): string[] {
@@ -1380,12 +1483,12 @@ function tearDown(): string[] {
 }
 
 async function run(page: Page, whole: Subject): Promise<Seen> {
-  const { steps, name: _name, ...subject } = whole;
+  const { steps, name: _name, surfaces = [], ...subject } = whole;
   const placed = placedOf(whole);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.evaluate(setUp, { ...subject, placed: placed ? { anchor: placed.anchor, surface: placed.surface } : null });
+  await page.evaluate(setUp, { ...subject, placed: placed ? { anchor: placed.anchor, surface: placed.surface } : null, surfaces: surfaces.map(({ anchor, surface }) => ({ anchor, surface })) });
   await page.evaluate(`window.writeRootTokens = ${writeRootTokens.toString()}`);
-  const { frames: mount, edges: mountEdges } = await page.evaluate(apply, { step: null, reset: false });
+  const { frames: mount, edges: mountEdges, surfaces: mountSurfaces } = await page.evaluate(apply, { step: null, reset: false });
   if (subject.shown) {
     const drawn = await page.evaluate((selector) => {
       const shown = (window as unknown as { probe: Probe }).probe.element.querySelector(selector);
@@ -1401,6 +1504,7 @@ async function run(page: Page, whole: Subject): Promise<Seen> {
         const probe = (window as unknown as { probe: Probe }).probe;
         probe.changed = 0;
         probe.edges = [];
+        probe.surfaces = probe.surfaces.map(() => []);
         probe.window = size;
       }, `${step.window.width}x${step.window.height}`);
       await page.setViewportSize(step.window);
@@ -1413,7 +1517,7 @@ async function run(page: Page, whole: Subject): Promise<Seen> {
   // The browser says what a frame left undelivered after that frame: one more task.
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
   const errors = await page.evaluate(tearDown);
-  return { errors, mount, mountEdges, steps: seen };
+  return { errors, mount, mountEdges, mountSurfaces, steps: seen };
 }
 
 /**
@@ -1437,11 +1541,43 @@ function misplacedStart(frames: (Edges | null)[], expected: number): { settled: 
   return settled !== null && Math.abs(settled - expected) <= 0.5 ? undefined : { settled };
 }
 
+/** Where a further surface stands against its anchor in one frame, in the terms of `Settles`. */
+function placementOf(span: Span | null): Exclude<Settles, 'leaving'> {
+  if (!span) return null;
+  const { anchorStart, anchorEnd, start, end, window, block } = span;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  if (start >= anchorEnd) return { beside: 'end', gap: round(start - anchorEnd), block };
+  if (end <= anchorStart) return { beside: 'start', gap: round(anchorStart - end), block };
+  return start > anchorStart
+    ? { over: 'end', uncovered: round(start - anchorStart), margin: round(window - end), block }
+    : { over: 'start', uncovered: round(anchorEnd - end), margin: round(start), block };
+}
+
+/** Whether a placement seen is the one expected: the same side, and each length within half a pixel. */
+function placedAs(seen: Exclude<Settles, 'leaving'>, expected: Exclude<Settles, 'leaving'>): boolean {
+  if (!seen || !expected) return seen === expected;
+  const near = (a: unknown, b: unknown) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 0.5 : a === b);
+  const keys = new Set([...Object.keys(seen), ...Object.keys(expected)]);
+  return [...keys].every((key) => near((seen as Record<string, unknown>)[key], (expected as Record<string, unknown>)[key]));
+}
+
+/**
+ * Where a further surface drawn in the first frame after a change is not where it settles, by more than half a pixel on
+ * any edge (or drawn in one and not the other): `undefined` where it is.
+ */
+function lateSpan(frames: (Span | null)[]): { first: Span | null; settled: Span | null } | undefined {
+  const first = frames[0] ?? null;
+  const settled = frames.at(-1) ?? null;
+  if (!first || !settled) return first === settled ? undefined : { first, settled };
+  return (Object.keys(first) as (keyof Span)[]).some((key) => Math.abs(first[key] - settled[key]) > 0.5) ? { first, settled } : undefined;
+}
+
 test.describe('resize observer reports write no size', () => {
   for (const subject of SUBJECTS) {
     test(`${subject.name}: in a box of fixed size whose width, text, direction and zoom change, no frame leaves a change of size undelivered — the browser reports no "ResizeObserver loop" error`, async ({ page }) => {
       test.fail(!!subject.known, subject.known);
       if (placedOf(subject)) expect(subject.placedStart, 'a subject that places a surface states where its start edge settles (placedStart)').toBeDefined();
+      if (subject.surfaces) expect(placedOf(subject), 'a subject that names further surfaces places one (PLACED)').toBeDefined();
       const spec = loadSpec(subject.spec ?? subject.tag.replace(/^tanrei-/, ''));
       const pageErrors: string[] = [];
       page.on('pageerror', (error) => {
@@ -1481,6 +1617,29 @@ test.describe('resize observer reports write no size', () => {
           ...seen.steps.map(({ edges }, i) => ({ change: JSON.stringify(subject.steps[i]), ...misplacedStart(edges, expected) })),
         ].filter((each) => 'settled' in each);
         expect.soft(misplaced, `the changes after which ${placed.surface}'s start edge settles other than ${expected}px from ${placed.anchor}'s start edge`).toEqual([]);
+        for (const [i, surface] of (subject.surfaces ?? []).entries()) {
+          // Read from the first frame the placed surface is drawn in, as it is (`mountEdges`).
+          const first = seen.mountSurfaces[i]!.slice(seen.mountSurfaces[i]!.length - mountEdges.length);
+          const changes = [
+            { change: 'drawn first', frames: first, expected: surface.first },
+            ...seen.steps.map(({ surfaces }, j) => ({
+              change: JSON.stringify(subject.steps[j]),
+              frames: surfaces[i]!,
+              // The last step up to this one that states where it settles.
+              expected: subject.steps.slice(0, j + 1).reduce<Settles>((was, step) => (step.settles && surface.name in step.settles ? step.settles[surface.name]! : was), surface.first),
+            })),
+          ];
+          const settled = changes.map(({ frames, expected }) => (expected === 'leaving' ? ('leaving' as const) : placementOf(frames.at(-1) ?? null)));
+          test.info().annotations.push({ type: surface.name, description: JSON.stringify(settled) });
+          // Its edges drawn in the frame of each change where they settle, as the placed surface's are. Soft too.
+          const lateSurface = changes.filter(({ expected }) => expected !== 'leaving').map(({ change, frames }) => ({ change, ...lateSpan(frames) })).filter((each) => 'first' in each);
+          expect.soft(lateSurface, `the changes after which ${surface.surface} is drawn in its first frame other than where it settles against ${surface.anchor}`).toEqual([]);
+          // And where it settles is where the subject says. Soft too.
+          const elsewhere = changes
+            .map(({ change, expected }, j) => ({ change, expected, settled: settled[j]! }))
+            .filter(({ expected, settled }) => expected !== 'leaving' && settled !== 'leaving' && !placedAs(settled, expected));
+          expect.soft(elsewhere, `the changes after which ${surface.surface} settles against ${surface.anchor} other than the subject says`).toEqual([]);
+        }
       }
       expect(seen.mount, 'the frames that changed what it draws from the first one it is drawn in').toBe(1);
       // Each change is drawn whole in the frame of the change: nothing it draws changes again in a later frame.
