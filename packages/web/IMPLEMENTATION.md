@@ -384,9 +384,9 @@ whole CSS pixels (the last dash falls short) and every engine rounds a fractiona
 are an SVG of round-capped strokes shortened by half the thickness; Firefox and WebKit draw nothing from an image under
 a device pixel tall, so round caps appear only from two device pixels up.
 
-**Wavy** is an SVG path of circular arcs, laid out again on resize: a whole number of waves nearest `wavelength`, the
-crest capped at a quarter of the fitted wavelength. The dashes and the wave are laid out when a prop or the size
-changes; a change to a pattern token alone is not seen until then.
+**Wavy** is one SVG path of circular arcs: a whole number of waves nearest `wavelength`, each crest capped at a quarter
+of the fitted wavelength. The dashes and the wave are laid out when a prop, the size or the direction (DIV-15) changes;
+a change to a pattern token alone is not seen until then.
 
 ## `<tanrei-badge>`
 
