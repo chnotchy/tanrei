@@ -1598,13 +1598,17 @@ export class TanreiTabs extends TanreiElement {
     // Each value's first tab and first panel, looked up once each: a row of N tabs is read in O(N), never a search of
     // every tab for each tab or panel.
     const tabOfValue = new Map<string, TanreiTab>();
-    const repeated = new Set<string>();
-    for (const tab of tabs) {
-      if (!tab.value) DEBUG && report(this, 'TAB-11', `the tab "${tab.label}" has an empty value; it cannot be selected by value`);
-      else if (tabOfValue.has(tab.value)) repeated.add(tab.value);
-      else tabOfValue.set(tab.value, tab);
+    for (const tab of tabs) if (tab.value && !tabOfValue.has(tab.value)) tabOfValue.set(tab.value, tab);
+    // TAB-11: a tab with no value, and a value two tabs share, are reported in a debug build; the values shared are
+    // gathered there alone.
+    if (DEBUG) {
+      const repeated = new Set<string>();
+      for (const tab of tabs) {
+        if (!tab.value) report(this, 'TAB-11', `the tab "${tab.label}" has an empty value; it cannot be selected by value`);
+        else if (tabOfValue.get(tab.value) !== tab) repeated.add(tab.value);
+      }
+      for (const value of repeated) report(this, 'TAB-11', `the value "${value}" is given to more than one tab; the first of them is the one it selects`);
     }
-    for (const value of repeated) DEBUG && report(this, 'TAB-11', `the value "${value}" is given to more than one tab; the first of them is the one it selects`);
     // TAB-2, TAB-12: one Tab stop — the selected tab, or the first enabled tab when that is disabled or there is none.
     const stop = selected && !selected.disabled ? selected : (tabs.find((tab) => !tab.disabled) ?? null);
     const secondary = INLINE_VARIANTS.includes(this.variant);

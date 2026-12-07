@@ -725,8 +725,10 @@ export class TanreiButtonWithMenu extends TanreiElement {
       if (child && !sameNodes(slot.assignedNodes(), [child])) slot.assign(child);
     });
     // SPB-21: each chevron slot draws its first glyph; a debug build reports the rest.
-    for (const [key, name] of [['chevronChildren', 'chevron'], ['chevronOpenChildren', 'chevron-open']] as const) {
-      if (DEBUG && changed.has(key) && this[key].length > 1) report(this, 'SPB-21', `the ${name} slot holds ${this[key].length} glyphs; only the first is drawn`);
+    if (DEBUG) {
+      for (const [key, name] of [['chevronChildren', 'chevron'], ['chevronOpenChildren', 'chevron-open']] as const) {
+        if (changed.has(key) && this[key].length > 1) report(this, 'SPB-21', `the ${name} slot holds ${this[key].length} glyphs; only the first is drawn`);
+      }
     }
     if (this.turning && (changed.has('open') || changed.has('disabled'))) this.startTurn();
     // SPB-8: a separation or a trailing width it does not define is drawn as the default (no rule matches it) and reported.
