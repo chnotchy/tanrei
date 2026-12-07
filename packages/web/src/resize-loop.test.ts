@@ -25,6 +25,10 @@
 // drawn at (a reading made after the window resized, before a frame drew that size, is not one): one as it is first drawn (MOT-3),
 // and at most one after each change — what the change makes is drawn whole in the frame of the change, and never put
 // off to a later frame to keep the observer quiet (IMPLEMENTATION.md "Write nothing in a resize observer's report").
+// A subject that places a surface against an anchor (`PLACED`, by its tag) has the surface's edges read too, in the
+// same task as the boxes: its start edge from the anchor's, the room from its end edge to the window's edge and its top,
+// in each frame. The edges drawn in the frame of a change must be where they settle: a frame count misses an edge a
+// frame late when the frame of the change draws nothing new and the next draws it all.
 // A subject that still fails is marked `known`, with what it does, and expected to fail until it is fixed.
 // affected: each component — each test names in its title the components it draws.
 import { type Page, expect, test } from '@playwright/test';
@@ -142,6 +146,49 @@ const boxSteps = (wide: number, narrow: number, text: (long: boolean) => Step): 
   { width: narrow },
   { width: wide },
 ];
+
+/**
+ * A surface placed against an anchor, each found from the holder by selectors joined by ` >>> `: every selector after
+ * the first is looked up in the shadow root of the element the one before it found.
+ */
+interface Placed {
+  anchor: string;
+  surface: string;
+  /** Whether a subject of the tag places its surface at all (a date-time picker inline or modal has no anchor). */
+  when?: (subject: Subject) => boolean;
+}
+
+/**
+ * The subjects that place a surface against an anchor, by their tag: every subject of the tag, the ones to come
+ * included, has the edges of its surface read in each frame (`Edges`), and those drawn in the frame of a change must be
+ * where they settle. A frame count misses an edge a frame late when the frame of the change draws nothing new and the
+ * next one draws it all, or when the edge is the only thing late.
+ */
+const PLACED: Record<string, Placed> = {
+  // MNU-2, MNU-32.
+  'tanrei-menu': { anchor: '#probe-anchor', surface: 'tanrei-menu >>> .surface' },
+  // POP-30, POP-34.
+  'tanrei-popover': { anchor: '#probe-anchor', surface: 'tanrei-popover >>> [part~="container"]' },
+  // SEL-24, SEL-55, SEL-56: the list, against the field's container.
+  'tanrei-select': { anchor: 'tanrei-select >>> [part~="container"]', surface: 'tanrei-select >>> .list' },
+  // TIP-9, TIP-20, TIP-22: the bubble, against the element it wraps.
+  'tanrei-tooltip': { anchor: 'tanrei-tooltip > *', surface: 'tanrei-tooltip >>> [part~="container"]' },
+  // SRC-7, SRC-31: the view, under the bar.
+  'tanrei-search': { anchor: 'tanrei-search >>> .bar', surface: 'tanrei-search >>> .view' },
+  // FBM-13, FBM-22: the list, against the toggle.
+  'tanrei-fab-menu': { anchor: 'tanrei-fab-menu >>> #toggle', surface: 'tanrei-fab-menu >>> #list' },
+  // DTM-2, DTM-41: docked, below its anchor.
+  'tanrei-date-time-picker': {
+    anchor: '#probe-anchor',
+    surface: 'tanrei-date-time-picker >>> [part~="container"]',
+    when: ({ props }) => props.presentation === 'docked' && !props.inline,
+  },
+};
+
+const placedOf = (subject: Subject): Placed | undefined => {
+  const placed = PLACED[subject.tag];
+  return placed && (placed.when?.(subject) ?? true) ? placed : undefined;
+};
 
 const SUBJECTS: Subject[] = [
   {
@@ -963,14 +1010,29 @@ interface Seen {
   errors: string[];
   /** Frames that changed from the first frame drawn on: 1 where the first frame drawn is already at rest. */
   mount: number;
-  /** For each change, the frames that changed what is drawn, and the loop errors counted so far. */
-  steps: { frames: number; errors: number }[];
+  /** The placed surface's edges in each frame drawn from the first one on, for a placed subject. */
+  mountEdges: (Edges | null)[];
+  /** For each change, the frames that changed what is drawn, the loop errors counted so far and the placed surface's edges in each frame drawn from the change on. */
+  steps: { frames: number; errors: number; edges: (Edges | null)[] }[];
 }
 
-type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; sheet: HTMLStyleElement; append: boolean; window: string | null; framed: string };
+/**
+ * Where a placed surface's edges are drawn in one frame, in CSS pixels along the surface's own direction (right to
+ * left, its start edge is its right edge): `null` where the anchor or the surface is not found or not drawn.
+ */
+interface Edges {
+  /** From the anchor's start edge to the surface's start edge, toward the end. */
+  start: number;
+  /** From the surface's end edge to the window's end edge: the room the window's margin keeps. */
+  end: number;
+  /** From the anchor's top to the surface's top. */
+  block: number;
+}
+
+type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; sheet: HTMLStyleElement; append: boolean; window: string | null; framed: string; edges: (Edges | null)[] };
 
 /** Builds the holder and the element, and starts counting the frames in which what it draws changes. */
-function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
+function setUp({ placed, ...subject }: Omit<Subject, 'steps' | 'name'> & { placed: Omit<Placed, 'when'> | null }): void {
   const errors: string[] = [];
   const onError = (event: ErrorEvent) => {
     if (/ResizeObserver/.test(event.message)) errors.push(event.message);
@@ -992,7 +1054,29 @@ function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
   } else holder.append(element);
   const sheet = document.createElement('style');
   document.head.append(sheet);
-  const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, sheet, append: true, window: null, framed: '' };
+  const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, sheet, append: true, window: null, framed: '', edges: [] };
+  // The element a path of selectors names, through the shadow roots between them (`Placed`).
+  const find = (path: string) => {
+    let found: Element | null = null;
+    for (const selector of path.split(' >>> ')) found = (found ? found.shadowRoot : holder)?.querySelector(selector) ?? null;
+    return found;
+  };
+  // Where the placed surface is drawn against its anchor, read with the boxes of the same frame (`Edges`).
+  const edges = (): Edges | null => {
+    const anchor = placed && find(placed.anchor);
+    const surface = placed && find(placed.surface);
+    if (!anchor || !surface) return null;
+    const a = anchor.getBoundingClientRect();
+    const s = surface.getBoundingClientRect();
+    if (!a.width || !s.width || !s.height) return null;
+    const rtl = getComputedStyle(surface).direction === 'rtl';
+    const round = (n: number) => Math.round(n * 100) / 100;
+    return {
+      start: round(rtl ? a.right - s.right : s.left - a.left),
+      end: round(rtl ? s.left : document.documentElement.clientWidth - s.right),
+      block: round(s.top - a.top),
+    };
+  };
   // Every box the element draws, read in a task after each frame: what that frame drew.
   const signature = () => {
     // The element, what it holds, and what the shadow roots of each of them hold.
@@ -1032,6 +1116,8 @@ function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
       const between = probe.window !== null && probe.framed !== probe.window;
       if (now !== probe.last && !between) probe.changed++;
       probe.last = now;
+      // Read in the same task as the boxes, after the frame that drew them: no read inside the frames measured.
+      if (placed && !between) probe.edges.push(holder.isConnected ? edges() : null);
     }
     // Appended in a task, as a product draws a view: in the task that read the frame before, so that the next frame
     // is the first to draw it and the next reading is of that frame.
@@ -1050,7 +1136,7 @@ function setUp(subject: Omit<Subject, 'steps' | 'name'>): void {
  * Makes `step` in a frame callback, before that frame's layout, then counts the frames in the next eight that change
  * what the element draws. With `reset` false the count goes on from what it was.
  */
-async function apply({ step, reset }: { step: Step | null; reset: boolean }): Promise<{ frames: number; errors: number }> {
+async function apply({ step, reset }: { step: Step | null; reset: boolean }): Promise<{ frames: number; errors: number; edges: (Edges | null)[] }> {
   const probe = (window as unknown as { probe: Probe }).probe;
   const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   const make = (change: Step) => {
@@ -1068,17 +1154,21 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
     if (change.zoom !== undefined) probe.holder.style.zoom = String(change.zoom);
   };
   await frame();
-  if (reset) probe.changed = 0;
+  if (reset) {
+    probe.changed = 0;
+    probe.edges = [];
+  }
   if (step) make(step);
   if (step?.during) {
     // The motion the step started is under way: it has drawn a frame, and has more to draw.
     await frame();
     await frame();
     probe.changed = 0;
+    probe.edges = [];
     make(step.during);
   }
   for (let i = 0; i < 8; i++) await frame();
-  return { frames: probe.changed, errors: probe.errors.length };
+  return { frames: probe.changed, errors: probe.errors.length, edges: probe.edges };
 }
 
 function tearDown(): string[] {
@@ -1089,11 +1179,13 @@ function tearDown(): string[] {
   return probe.errors;
 }
 
-async function run(page: Page, { steps, name: _name, ...subject }: Subject): Promise<Seen> {
+async function run(page: Page, whole: Subject): Promise<Seen> {
+  const { steps, name: _name, ...subject } = whole;
+  const placed = placedOf(whole);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.evaluate(setUp, subject);
+  await page.evaluate(setUp, { ...subject, placed: placed ? { anchor: placed.anchor, surface: placed.surface } : null });
   await page.evaluate(`window.writeRootTokens = ${writeRootTokens.toString()}`);
-  const { frames: mount } = await page.evaluate(apply, { step: null, reset: false });
+  const { frames: mount, edges: mountEdges } = await page.evaluate(apply, { step: null, reset: false });
   if (subject.shown) {
     const drawn = await page.evaluate((selector) => {
       const shown = (window as unknown as { probe: Probe }).probe.element.querySelector(selector);
@@ -1108,6 +1200,7 @@ async function run(page: Page, { steps, name: _name, ...subject }: Subject): Pro
       await page.evaluate((size) => {
         const probe = (window as unknown as { probe: Probe }).probe;
         probe.changed = 0;
+        probe.edges = [];
         probe.window = size;
       }, `${step.window.width}x${step.window.height}`);
       await page.setViewportSize(step.window);
@@ -1120,7 +1213,19 @@ async function run(page: Page, { steps, name: _name, ...subject }: Subject): Pro
   // The browser says what a frame left undelivered after that frame: one more task.
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
   const errors = await page.evaluate(tearDown);
-  return { errors, mount, steps: seen };
+  return { errors, mount, mountEdges, steps: seen };
+}
+
+/**
+ * Where the edges drawn in the first frame after a change are not where they settle, by more than half a pixel:
+ * `undefined` where they are. No frame read, or a surface not drawn where they settle, is reported too: the check would
+ * see nothing.
+ */
+function lateEdges(frames: (Edges | null)[]): { first: Edges | null; settled: Edges | null } | undefined {
+  const first = frames[0] ?? null;
+  const settled = frames.at(-1) ?? null;
+  const off = (key: keyof Edges) => !first || !settled || Math.abs(first[key] - settled[key]) > 0.5;
+  return off('start') || off('end') || off('block') ? { first, settled } : undefined;
 }
 
 test.describe('resize observer reports write no size', () => {
@@ -1135,8 +1240,30 @@ test.describe('resize observer reports write no size', () => {
       await mountFixtures(page, spec, { fixtures: [], reducedMotion: !subject.motion });
       const seen = await run(page, subject);
       test.info().annotations.push({ type: 'probe', description: JSON.stringify({ errors: seen.errors.length, pageErrors: pageErrors.length, mount: seen.mount, steps: seen.steps.map(({ frames, errors }) => `${frames}/${errors}`).join(' ') }) });
+      const placed = placedOf(subject);
+      // As it is first drawn, counted from the first frame that draws it (none drawn: the one frame read last, which is
+      // reported).
+      const mountEdges = seen.mountEdges.slice(seen.mountEdges.findIndex((edges) => edges !== null));
+      if (placed) {
+        // The settled start edge and end room of each change, and `!` where the first frame drew another edge.
+        const settled = (frames: (Edges | null)[]) => {
+          const last = frames.at(-1);
+          return `${last ? `${last.start}|${last.end}` : '-'}${lateEdges(frames) ? '!' : ''}`;
+        };
+        test.info().annotations.push({ type: 'edges', description: JSON.stringify({ mount: settled(mountEdges), steps: seen.steps.map(({ edges }) => settled(edges)).join(' ') }) });
+      }
       expect(seen.errors).toEqual([]);
       expect(pageErrors).toEqual([]);
+      if (placed) {
+        // Its surface's start edge, its end edge's room in the window and its top, drawn in the frame of each change
+        // where they settle (MOT-3 for its first frame drawn): one a frame late is a bug whatever the frames count. Soft,
+        // so that the frame count below is reported for the same run; it fails the test all the same.
+        const late = [
+          { change: 'drawn first', ...lateEdges(mountEdges) },
+          ...seen.steps.map(({ edges }, i) => ({ change: JSON.stringify(subject.steps[i]), ...lateEdges(edges) })),
+        ].filter((each) => 'first' in each);
+        expect.soft(late, `the changes after which ${placed.surface} is drawn in its first frame other than where it settles against ${placed.anchor}`).toEqual([]);
+      }
       expect(seen.mount, 'the frames that changed what it draws from the first one it is drawn in').toBe(1);
       // Each change is drawn whole in the frame of the change: nothing it draws changes again in a later frame.
       expect(
