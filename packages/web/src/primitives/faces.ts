@@ -8,11 +8,21 @@
  * again). So a watcher told that it measured while `document.fonts.status` was `loading` (`measured()`) is also told
  * when `document.fonts.ready` resolves — a load that is over whether or not an event said so.
  *
+ * A face a script adds to the set (`document.fonts.add()`) once it has loaded — one made from its bytes, or loaded
+ * with `load()` first — is never loading in the set, so no event tells of it, in any engine; nor of a face taken out
+ * (`delete()`, `clear()`). Each changes the face its family's text is drawn in all the same (a marquee text kept the
+ * fallback's 339 px where the added face drew 247.6). So the set's `add`, `delete` and `clear` are heard
+ * (`hearChanges`): a face added or taken out has every watcher told in the next frame, outside any resize observer's
+ * report, with no cost to a frame in which the set does not change.
+ *
  * One subscription to the page's fonts for every watcher (not one per host: a page of a thousand checkboxes had two
  * thousand), none once no watcher is connected, and one wait on `ready` for every watcher that measured while loading.
  */
 
-/** What a watcher is told: the faces whose load ended when an event names them; none when `ready` resolved. */
+/**
+ * What a watcher is told: the faces whose load ended when an event names them; none when `ready` resolved, or when a
+ * script added a face to the set or took faces out of it.
+ */
 export type FacesChanged = (faces?: readonly FontFace[]) => void;
 
 const fontSet = (): FontFaceSet | undefined => (typeof document === 'undefined' ? undefined : document.fonts);
@@ -26,6 +36,64 @@ let awaited: Promise<FontFaceSet> | null = null;
 function loadEnded(event: Event) {
   const faces = (event as Event & { fontfaces?: readonly FontFace[] }).fontfaces;
   for (const changed of [...connected.values()]) changed(faces);
+}
+
+type SetMethod = (this: FontFaceSet, face?: FontFace) => unknown;
+/**
+ * Ours, standing in front of each of the set's methods that add a face or take faces out (`hearChanges`): the method it
+ * calls, and whether that was the set's own property (else the method of `FontFaceSet.prototype`) — put back when the
+ * last watcher leaves.
+ */
+const hearing = new Map<string, [ours: SetMethod, method: SetMethod, own: boolean]>();
+/** Whether a face was added to the set or taken out of it since the last frame callback (`askStatus`). */
+let setChanged = false;
+
+/**
+ * A face was added to the set, or taken out of it: every watcher is told in the next frame callback (`askStatus`) —
+ * once for every change made meanwhile (a product adds its faces one after another), and outside any resize observer's
+ * report, which a measurement's write inside would leave undelivered.
+ */
+function heard() {
+  if (!connected.size) return;
+  setChanged = true;
+  askSoon();
+}
+
+/**
+ * Stands in front of the set's `add`, `delete` and `clear` (on the set itself, not on `FontFaceSet.prototype`: another
+ * set — a worker's — draws no text of the page): each does what it did, then tells the watchers once the face it added
+ * or took out has loaded (`loaded`: at once for a face that has; a face added while loading, or reported `error` while
+ * its file is still on the way as WebKit does for a `swap` face, when that load ends). A method still ours from before
+ * (one that something stood in front of when the last watcher left) is not stood in front of twice.
+ */
+function hearChanges(fonts: FontFaceSet) {
+  const methods = fonts as unknown as Record<string, SetMethod>;
+  for (const name of ['add', 'delete', 'clear']) {
+    if (hearing.has(name)) continue;
+    const method = methods[name]!;
+    const ours: SetMethod = function (face) {
+      const result = method.call(this, face);
+      void Promise.resolve(face?.loaded).then(heard, heard);
+      return result;
+    };
+    hearing.set(name, [ours, method, Object.hasOwn(fonts, name)]);
+    methods[name] = ours;
+  }
+}
+
+/**
+ * Puts the set's own methods back. One that something else now stands in front of (it took ours to call, as ours took
+ * the set's) is left there: taking ours away would take that one with it. Ours then tells no watcher, as none is
+ * connected (`heard`), and it is used again when one is.
+ */
+function stopHearing(fonts: FontFaceSet) {
+  const methods = fonts as unknown as Record<string, SetMethod>;
+  for (const [name, [ours, method, own]] of hearing) {
+    if (methods[name] !== ours) continue;
+    if (own) methods[name] = method;
+    else delete methods[name];
+    hearing.delete(name);
+  }
 }
 
 /**
@@ -60,6 +128,10 @@ function askStatus() {
   const fonts = fontSet();
   const watches = [...asked].filter((watch) => connected.has(watch));
   asked.clear();
+  if (setChanged) {
+    setChanged = false;
+    for (const changed of [...connected.values()]) changed();
+  }
   if (!fonts) return;
   const loading = fonts.status === 'loading';
   if (connecting) {
@@ -108,6 +180,7 @@ export class FacesWatch {
     if (!connected.size) {
       fonts.addEventListener('loadingdone', loadEnded);
       fonts.addEventListener('loadingerror', loadEnded);
+      hearChanges(fonts);
       // A load already under way is one no `loadingdone` may tell of (WebKit on Linux): until the faces are ready, a
       // measurement waits for them without asking. While the document is still loading one is taken to be under way,
       // and the set is asked in the next frame callback (`askStatus`), with the style that frame computes anyway:
@@ -134,6 +207,7 @@ export class FacesWatch {
     const fonts = fontSet();
     fonts?.removeEventListener('loadingdone', loadEnded);
     fonts?.removeEventListener('loadingerror', loadEnded);
+    if (fonts) stopHearing(fonts);
   }
 
   /**
