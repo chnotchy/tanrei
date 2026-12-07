@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
+import { build } from 'esbuild';
 import { type Fixture, acmeSystemCss, fixturesDocument, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, setWords, tab, tabTo, rootTokens } from '../../../test/harness.js';
 import { drawnOpticalSize, opticalSize } from '../../../test/icons.js';
 import { holdClock, releaseClock } from '../../../test/page-clock.js';
@@ -52,6 +53,28 @@ const PLACES = '<a href="#top-level">Home</a><a href="#docs">Documentation</a><a
 /** The same, with a glyph on a level and a level without a destination among those the narrow trail takes out. */
 const MENU_PLACES = '<a href="#top-level">Home</a><a href="#docs" data-icon="home">Documentation</a><span>Design tokens</span><a href="#states">State tokens</a><span aria-current="page">How a disabled container is derived</span>';
 const override = (page: P, vars: Record<string, string>) => rootTokens(page, vars);
+/**
+ * The element as a product's production build makes it (`process.env.NODE_ENV` "production", by the package's own
+ * entry points, so from their bundled forms): no debug report runs. It puts the bundle's `missingWords()` on
+ * `productionWords`.
+ */
+let trailBundle: Promise<string> | undefined;
+const productionTrail = () =>
+  (trailBundle ??= (() => {
+    const name = (JSON.parse(fs.readFileSync(path.join(pkg, 'package.json'), 'utf8')) as { name: string }).name;
+    return build({
+      stdin: { contents: `import '${name}/components/breadcrumbs';\nimport { missingWords } from '${name}/words';\nglobalThis.productionWords = { missingWords };\n`, resolveDir: pkg, loader: 'js' },
+      absWorkingDir: pkg,
+      bundle: true,
+      format: 'esm',
+      target: 'es2022',
+      platform: 'browser',
+      minify: true,
+      write: false,
+      logLevel: 'silent',
+      define: { 'process.env.NODE_ENV': '"production"' },
+    }).then((result) => result.outputFiles[0]!.text.replace(/<\/script/gi, '<\\/script'));
+  })());
 function warnings(page: P) {
   const seen: string[] = [];
   page.on('console', (message) => {
@@ -490,6 +513,19 @@ test.describe('one line, and what is folded away', () => {
     // No level out: no button is drawn or exposed.
     await expect(more(page, 'default')).toBeHidden();
     await expect(host(page, 'default').getByRole('button')).toHaveCount(0);
+  });
+
+  test('BRC-10: in a production build too, an overflow button drawn without a name records its word as lacking (missingWords()), and reports nothing', async ({ page }) => {
+    const seen = warnings(page);
+    // The same document, with the element as a product's production build makes it in place of the harness's bundle.
+    const markup = await fixturesDocument(spec, { icons: true, fixtures: [own('unnamed-button', PLACES, { label: 'Breadcrumbs' })] });
+    await page.setContent(`${markup.slice(0, markup.lastIndexOf('<script type="module">'))}<script type="module">${await productionTrail()}</script></body></html>`);
+    await give(page, 'unnamed-button', 300);
+    await expect(more(page, 'unnamed-button')).toBeVisible();
+    expect(await more(page, 'unnamed-button').getAttribute('aria-label')).toBeNull();
+    expect(await page.evaluate(() => (globalThis as unknown as { productionWords: { missingWords: () => string[] } }).productionWords.missingWords())).toEqual(['breadcrumbsOverflowLabel']);
+    // A production build: no debug report ran.
+    expect(seen).toEqual([]);
   });
 
   test('BRC-11: activating the overflow button by Enter, Space or a press opens a menu anchored below it with the start edges aligned that lists the levels taken out in the trail’s order, each named by its label with its glyph — a level with a destination as a link to it, one without as a disabled item; focus enters the menu, Escape closes it and returns focus to the button; a level chosen there is one click on that level’s own anchor, which the product can cancel', async ({ page }) => {
