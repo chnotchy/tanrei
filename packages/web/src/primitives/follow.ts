@@ -128,6 +128,8 @@ export class FollowController implements ReactiveController {
   private phased = false;
   private quiet = 0;
   private reobserve = 0;
+  /** What the next frame callback gives to the resize observer (`observeLater`). */
+  private readonly toObserve = new Set<Element>();
   private followed: Element[] = [];
   private sized: Element[] = [];
   /** Every flat-tree ancestor of what is watched, and the watched elements themselves. */
@@ -199,6 +201,7 @@ export class FollowController implements ReactiveController {
     cancelAnimationFrame(this.frame);
     cancelAnimationFrame(this.reobserve);
     this.frame = this.reobserve = 0;
+    this.toObserve.clear();
     cancelPhaseRead(this);
     this.phased = false;
     window.removeEventListener('scroll', this.request, { capture: true });
@@ -317,10 +320,8 @@ export class FollowController implements ReactiveController {
     const followed = [...this.options.followed()].filter((element): element is Element => !!element);
     const sized = [...(this.options.sized?.() ?? [])].filter((element): element is Element => !!element);
     const same = (a: Element[], b: Element[]) => a.length === b.length && a.every((element, index) => element === b[index]);
-    if (!same(followed, this.followed) || !same(sized, this.sized)) {
-      this.unwatch();
-      this.watch(followed, sized);
-    } else if (changed) {
+    if (!same(followed, this.followed) || !same(sized, this.sized)) this.rewatch(followed, sized);
+    else if (changed) {
       // Set again at its new box, each one that moved: one that has not (the anchor, while a submenu's item moves with
       // its surface) is still watched where it is.
       for (const element of this.followed) if (!this.places.has(element) || boxOf(element.getBoundingClientRect()) !== this.armedAt.get(element)) this.arm(element);
@@ -334,9 +335,45 @@ export class FollowController implements ReactiveController {
     if (this.run()) this.request();
   }
 
+  /**
+   * What is followed or sized changed while the overlay is shown (a menu's submenu opened or closed): watched anew, with
+   * the resize observer's own observations kept — the root element and every element still watched stay observed, one
+   * no longer watched is let go of at once, and one newly watched is given to the observer in the next frame callback
+   * (`observeLater`). A check runs in a report (the read phase's, of the root element; this observer's own), and a frame
+   * delivers in a report only the boxes deeper than every box reported before it: the root element given again, or a
+   * surface no deeper than the boxes this observer just reported, would be left undelivered there, and the browser would
+   * raise "ResizeObserver loop completed with undelivered notifications" (src/primitives/first-observer.ts). Given in a
+   * frame callback, each is reported after that frame's layout, at its first size, which no report has told yet — a
+   * change, checked like any other.
+   */
+  private rewatch(followed: Element[], sized: Element[]) {
+    const now = new Set([...followed, ...sized]);
+    const before = new Set([...this.followed, ...this.sized]);
+    this.unwatch(false);
+    for (const element of before) if (!now.has(element)) this.resizes?.unobserve(element);
+    this.watch(followed, sized, false);
+    this.observeLater([...now].filter((element) => !before.has(element)));
+  }
+
+  /** Gives `elements` to the resize observer in the next frame callback, each one still watched then. */
+  private observeLater(elements: Iterable<Element>) {
+    for (const element of elements) this.toObserve.add(element);
+    if (!this.toObserve.size || this.reobserve) return;
+    this.reobserve = requestAnimationFrame(() => {
+      this.reobserve = 0;
+      const watched = new Set([...this.followed, ...this.sized]);
+      const due = [...this.toObserve];
+      this.toObserve.clear();
+      if (!this.active) return;
+      for (const element of due) if (watched.has(element)) this.resizes?.observe(element);
+    });
+  }
+
+  /** `observe`: the root element and what is followed and sized are given to the resize observer now (not in a report). */
   private watch(
     followed = [...this.options.followed()].filter((element): element is Element => !!element),
     sized = [...(this.options.sized?.() ?? [])].filter((element): element is Element => !!element),
+    observe = true,
   ) {
     this.followed = followed;
     this.sized = sized;
@@ -358,12 +395,15 @@ export class FollowController implements ReactiveController {
       for (const type of MOTION_EVENTS) root.addEventListener(type, this.onMotion, { capture: true, passive: true });
     }
     for (const element of this.chain) this.attributes?.observe(element, { attributes: true });
-    this.resizes?.observe(document.documentElement);
-    for (const element of [...followed, ...sized]) this.resizes?.observe(element);
+    if (observe) {
+      this.resizes?.observe(document.documentElement);
+      for (const element of [...followed, ...sized]) this.resizes?.observe(element);
+    }
     for (const element of followed) this.arm(element);
   }
 
-  private unwatch() {
+  /** `sizes`: the resize observer lets go of everything too; without it, its observations are kept (`rewatch`). */
+  private unwatch(sizes = true) {
     for (const root of this.roots) {
       root.removeEventListener('scroll', this.request, { capture: true });
       for (const type of MOTION_EVENTS) root.removeEventListener(type, this.onMotion, { capture: true });
@@ -371,7 +411,7 @@ export class FollowController implements ReactiveController {
     this.roots.clear();
     this.chain.clear();
     this.attributes?.disconnect();
-    this.resizes?.disconnect();
+    if (sizes) this.resizes?.disconnect();
     for (const observer of this.places.values()) observer.disconnect();
     this.places.clear();
   }
@@ -440,12 +480,7 @@ export class FollowController implements ReactiveController {
     if (!this.active) return;
     for (const element of this.sized) this.resizes?.unobserve(element);
     during?.();
-    if (!this.active || this.reobserve) return;
-    this.reobserve = requestAnimationFrame(() => {
-      this.reobserve = 0;
-      if (!this.active) return;
-      for (const element of this.sized) this.resizes?.observe(element);
-    });
+    if (this.active) this.observeLater(this.sized);
   }
 
   /**
