@@ -34,7 +34,9 @@
 // edges, in either direction, so that the window's margin moves no surface off the edge it is placed at. A subject that
 // places a further surface against another anchor (`surfaces`: a submenu, against the menu's surface) has its edges read
 // and compared the same way, and states where it settles after each change (`Settles`): beside its anchor, on which
-// side and how far, or laid over it.
+// side and how far, or laid over it. A subject that fits its items to its room (`fit`: a toolbar) states what it settles
+// at after each change (`Fitted`): its length, and how many items it shows; a frame count misses one that does not fit
+// its new room at all.
 // A subject that still fails is marked `known`, with what it does, and expected to fail until it is fixed.
 // affected: each component — each test names in its title the components it draws.
 import { type Page, expect, test } from '@playwright/test';
@@ -78,11 +80,16 @@ interface Step {
    */
   settles?: Record<string, Settles>;
   /**
+   * What a subject that fits its items to its room (`Subject.fit`) settles at after this change and the changes after
+   * it, until a step says otherwise: not a change, what the change is expected to do.
+   */
+  fits?: Fitted;
+  /**
    * A change made while the motion this step starts still runs (a subject whose motion is played): in the frame
    * callback two frames after the step's, and the frames are counted from it. What it changes — the motion it cuts
    * short included — is drawn whole in its own frame.
    */
-  during?: Omit<Step, 'during' | 'window' | 'settles'>;
+  during?: Omit<Step, 'during' | 'window' | 'settles' | 'fits'>;
 }
 
 interface Subject {
@@ -94,6 +101,8 @@ interface Subject {
   html?: string;
   /** Further surfaces it places, each against an anchor of its own, and where each settles (`Surface`). */
   surfaces?: Surface[];
+  /** What it fits to its room, and what it settles at (`Fit`). */
+  fit?: Fit;
   /**
    * Known to fail in every engine, and why: the test then expects the failure (`test.fail`), and fails once the
    * subject passes, to be taken off.
@@ -128,6 +137,13 @@ interface Subject {
    * that holds it below the product's element and nothing the element hears.
    */
   slotted?: { shadow: string; slot: string };
+  /** The holder's direction as the element is first drawn: left to right unless it says otherwise. */
+  dir?: 'ltr' | 'rtl';
+  /**
+   * The window's edge the holder stands at: its left unless it says otherwise. At the right, a right-to-left anchor
+   * leaves its surface the window's width toward the inline end, as a left-to-right one at the left does.
+   */
+  edge?: 'left' | 'right';
   /** The holder's size; the element fills its width unless `fill` is false. */
   width: number;
   height: number;
@@ -260,6 +276,32 @@ type Settles =
   | { over: 'start' | 'end'; uncovered: number; margin: number; block: number }
   | null
   | 'leaving';
+
+/**
+ * A subject that fits its items to the room it is given (a toolbar: TBR-18, TBR-19), and what it settles at as it is
+ * first drawn (`first`) and after each change (`Step.fits`). Read in each frame with the boxes, in the same task: what
+ * is drawn in the last frame of a change must be what the subject says. A frame count misses a toolbar that does not
+ * fit its new room at all — drawn whole in the frame of the change, as it was before it.
+ */
+interface Fit {
+  /** The box whose length is read, found from the holder as `Placed`'s are. */
+  box: string;
+  first: Fitted;
+}
+
+/**
+ * What a `Fit` settles at: the box's width in drawn CSS pixels, within half a pixel, and how many of the element's
+ * children are drawn — the others hidden in its overflow menu.
+ */
+interface Fitted {
+  length: number;
+  shown: number;
+  /**
+   * Known to settle elsewhere after this change, where and why: the check then expects what it settles at now, and
+   * fails once it settles as stated, to have the mark taken off.
+   */
+  known?: { length: number; shown: number; why: string };
+}
 
 const placedOf = (subject: Subject): Placed | undefined => {
   const placed = PLACED[subject.tag];
@@ -1117,63 +1159,67 @@ const SUBJECTS: Subject[] = [
     // change of them only in its own report. A product that gives it to another slot of its own moves it under boxes it
     // has never watched, with nothing it hears: the report of its container, wider or narrower there, decides what is
     // shown and watches the new boxes, which lie above the container it was just told of. Docked, it is as wide as the
-    // slot's box, which is narrower at the start, so a move changes the room its items have (TBR-18). What is checked
-    // here is what every subject is checked for: no loop error, and each move drawn whole in the frame of the change.
-    // Where the toolbar settles after a move — its width, and which items it shows or hides into the overflow menu —
-    // is not.
+    // slot's box, which is half the holder's width at the start, so a move changes the room its items have (TBR-18), and
+    // it settles where each step says (`fit`, as measured in every engine): its container's width, and how many items it
+    // shows — the others hidden in its overflow menu (TBR-19). Under a zoom of 1.5 it is drawn 1.5 times as wide, and
+    // shows what it shows at zoom 1, in every box it is moved to, and once the zoom is taken off.
     name: 'toolbar, docked, which a product moves between the slots of its own shadow root (TBR-6, TBR-9, TBR-18, TBR-19)',
     tag: 'tanrei-toolbar',
     props: { variant: 'docked', label: 'Message actions', overflowLabel: 'More actions' },
     html: TOOLBAR_ITEMS,
     slotted: { shadow: TOOLBAR_SLOTS, slot: 'start' },
+    fit: { box: 'tanrei-toolbar >>> .container', first: { length: 240, shown: 3 } },
     width: 480,
     height: 240,
     steps: [
-      { slot: 'end' },
-      { slot: 'start' },
-      { width: 240 },
-      { slot: 'end' },
-      { slot: 'start' },
-      { width: 480 },
-      { dir: 'rtl' },
-      { slot: 'end' },
-      { width: 200 },
-      { slot: 'start' },
-      { dir: 'ltr' },
-      { zoom: 1.5 },
-      { slot: 'end' },
-      { width: 480 },
-      { slot: 'start' },
-      { zoom: 1 },
-      { slot: 'end' },
+      { slot: 'end', fits: { length: 480, shown: 6 } },
+      { slot: 'start', fits: { length: 240, shown: 3 } },
+      { width: 240, fits: { length: 120, shown: 1 } },
+      { slot: 'end', fits: { length: 240, shown: 3 } },
+      { slot: 'start', fits: { length: 120, shown: 1 } },
+      { width: 480, fits: { length: 240, shown: 3 } },
+      { dir: 'rtl', fits: { length: 240, shown: 3 } },
+      { slot: 'end', fits: { length: 480, shown: 6 } },
+      { width: 200, fits: { length: 200, shown: 3 } },
+      { slot: 'start', fits: { length: 100, shown: 0 } },
+      { dir: 'ltr', fits: { length: 100, shown: 0 } },
+      { zoom: 1.5, fits: { length: 150, shown: 0 } },
+      { slot: 'end', fits: { length: 300, shown: 3 } },
+      { width: 480, fits: { length: 720, shown: 6 } },
+      { slot: 'start', fits: { length: 360, shown: 3 } },
+      { zoom: 1, fits: { length: 240, shown: 3 } },
+      { slot: 'end', fits: { length: 480, shown: 6 } },
     ],
   },
   {
     // The same, floating: as long as its items, up to its slot's box, it has no length of its own, and the box that
-    // holds it is the room it takes, which a move into the narrow box and out again changes. Checked as the docked one
-    // is, for loop errors and frames only: its length after a move, and which items it then shows, are not checked here.
+    // holds it is the room it takes, which a move into the narrow box and out again changes. It settles where each step
+    // says, as the docked one does: as long as its six items where they fit, or as its first two and its overflow
+    // button in the start box 160px wide. Under a zoom of 1.5 it is drawn 1.5 times as long, and moved into a box it
+    // fits, it shows all six, under the zoom and once the zoom is taken off.
     name: 'toolbar, floating, which a product moves between the slots of its own shadow root (TBR-9, TBR-18, TBR-19)',
     tag: 'tanrei-toolbar',
     props: { variant: 'floating', label: 'Message actions', overflowLabel: 'More actions' },
     html: TOOLBAR_ITEMS,
     slotted: { shadow: TOOLBAR_SLOTS, slot: 'end' },
+    fit: { box: 'tanrei-toolbar >>> .container', first: { length: 240, shown: 6 } },
     width: 480,
     height: 240,
     steps: [
-      { slot: 'start' },
-      { slot: 'end' },
-      { width: 320 },
-      { slot: 'start' },
-      { slot: 'end' },
-      { dir: 'rtl' },
-      { slot: 'start' },
-      { width: 480 },
-      { slot: 'end' },
-      { dir: 'ltr' },
-      { zoom: 1.5 },
-      { slot: 'start' },
-      { zoom: 1 },
-      { slot: 'end' },
+      { slot: 'start', fits: { length: 240, shown: 6 } },
+      { slot: 'end', fits: { length: 240, shown: 6 } },
+      { width: 320, fits: { length: 240, shown: 6 } },
+      { slot: 'start', fits: { length: 132, shown: 2 } },
+      { slot: 'end', fits: { length: 240, shown: 6 } },
+      { dir: 'rtl', fits: { length: 240, shown: 6 } },
+      { slot: 'start', fits: { length: 132, shown: 2 } },
+      { width: 480, fits: { length: 240, shown: 6 } },
+      { slot: 'end', fits: { length: 240, shown: 6 } },
+      { dir: 'ltr', fits: { length: 240, shown: 6 } },
+      { zoom: 1.5, fits: { length: 360, shown: 6 } },
+      { slot: 'start', fits: { length: 360, shown: 6 } },
+      { zoom: 1, fits: { length: 240, shown: 6 } },
+      { slot: 'end', fits: { length: 240, shown: 6 } },
     ],
   },
   {
@@ -1258,6 +1304,48 @@ const SUBJECTS: Subject[] = [
       { window: { width: 1280, height: 720 }, settles: { submenu: SUBMENU.end } },
     ],
   },
+  {
+    // The first subject mirrored: right to left, the holder at the window's right edge, so that the menu's inline end
+    // (its left) has the room the submenu needs in a wide window, and the submenu settles beside it on that side.
+    name: 'menu, below its anchor at the window’s right, with a submenu open from the first frame, right to left first (MNU-2, MNU-32, MNU-43, MNU-46, MNU-47)',
+    tag: 'tanrei-menu',
+    props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
+    html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="Share" open><tanrei-menu-item label="Copy the link"></tanrei-menu-item><tanrei-menu-item label="Send the photos to everyone in the family"></tanrei-menu-item></tanrei-submenu><tanrei-menu-item label="Paste"></tanrei-menu-item>',
+    before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
+    dir: 'rtl',
+    edge: 'right',
+    placedStart: 0,
+    surfaces: [{ name: 'submenu', anchor: SUBMENU.anchor, surface: SUBMENU.surface, first: SUBMENU.end }],
+    width: 480,
+    height: 120,
+    fill: false,
+    steps: [
+      { width: 320, settles: { submenu: SUBMENU.end } },
+      { width: 640, settles: { submenu: SUBMENU.end } },
+      { width: 480, settles: { submenu: SUBMENU.end } },
+      { sheet: 'tanrei-submenu > tanrei-menu-item::part(label) { letter-spacing: 2px }', settles: { submenu: SUBMENU.end } },
+      { sheet: '', settles: { submenu: SUBMENU.end } },
+      // Left to right at the window's right edge, the menu's inline end has too little room: the inline-start side.
+      { dir: 'ltr', settles: { submenu: SUBMENU.start } },
+      { width: 320, settles: { submenu: SUBMENU.start } },
+      { width: 640, settles: { submenu: SUBMENU.start } },
+      { sheet: 'tanrei-submenu > tanrei-menu-item::part(label) { letter-spacing: 2px }', settles: { submenu: SUBMENU.start } },
+      { sheet: '', settles: { submenu: SUBMENU.start } },
+      { dir: 'rtl', settles: { submenu: SUBMENU.end } },
+      { zoom: 1.5, settles: { submenu: SUBMENU.zoomed.end } },
+      { width: 320, settles: { submenu: SUBMENU.zoomed.end } },
+      { dir: 'ltr', settles: { submenu: SUBMENU.zoomed.start } },
+      { dir: 'rtl', settles: { submenu: SUBMENU.zoomed.end } },
+      { zoom: 1, settles: { submenu: SUBMENU.end } },
+      // Narrowed to the window's margin, beside the menu still; at 360px over it, toward its inline end right to left.
+      { window: { width: 520, height: 600 }, settles: { submenu: SUBMENU.end } },
+      { window: { width: 360, height: 640 }, settles: { submenu: SUBMENU.overEnd } },
+      { dir: 'ltr', settles: { submenu: SUBMENU.overStart } },
+      { window: { width: 520, height: 600 }, settles: { submenu: SUBMENU.start } },
+      { dir: 'rtl', settles: { submenu: SUBMENU.end } },
+      { window: { width: 1280, height: 720 }, settles: { submenu: SUBMENU.end } },
+    ],
+  },
 ];
 
 /** What a run saw: the loop errors, and the frames in which what the element draws changed — as it was drawn first, and after each change. */
@@ -1269,9 +1357,13 @@ interface Seen {
   mountEdges: (Edges | null)[];
   /** Each further surface's edges (`surfaces`) in each frame drawn from the first one on. */
   mountSurfaces: (Span | null)[][];
-  /** For each change, the frames that changed what is drawn, the loop errors counted so far, the placed surface's edges and each further surface's in each frame drawn from the change on. */
-  steps: { frames: number; errors: number; edges: (Edges | null)[]; surfaces: (Span | null)[][] }[];
+  /** What the subject fits (`fit`) in each frame drawn from the first one on. */
+  mountFits: (Fitted | null)[];
+  /** For each change, the frames that changed what is drawn, the loop errors counted so far, the placed surface's edges, each further surface's and what the subject fits in each frame drawn from the change on. */
+  steps: Applied[];
 }
+
+type Applied = { frames: number; errors: number; edges: (Edges | null)[]; surfaces: (Span | null)[][]; fits: (Fitted | null)[] };
 
 /**
  * Where a placed surface's edges are drawn in one frame, in CSS pixels along the surface's own direction (right to
@@ -1302,20 +1394,22 @@ interface Span {
   block: number;
 }
 
-type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; sheet: HTMLStyleElement; append: boolean; window: string | null; framed: string; edges: (Edges | null)[]; surfaces: (Span | null)[][] };
+type Probe = { errors: string[]; changed: number; last: string; running: boolean; holder: HTMLElement; element: HTMLElement; sheet: HTMLStyleElement; append: boolean; window: string | null; framed: string; edges: (Edges | null)[]; surfaces: (Span | null)[][]; fits: (Fitted | null)[] };
 
 /** Builds the holder and the element, and starts counting the frames in which what it draws changes. */
-function setUp({ placed, surfaces, ...subject }: Omit<Subject, 'steps' | 'name' | 'surfaces'> & { placed: Omit<Placed, 'when'> | null; surfaces: Omit<Placed, 'when'>[] }): void {
+function setUp({ placed, surfaces, fit, ...subject }: Omit<Subject, 'steps' | 'name' | 'surfaces' | 'fit'> & { placed: Omit<Placed, 'when'> | null; surfaces: Omit<Placed, 'when'>[]; fit: string | null }): void {
   const errors: string[] = [];
   const onError = (event: ErrorEvent) => {
     if (/ResizeObserver/.test(event.message)) errors.push(event.message);
   };
   window.addEventListener('error', onError);
   // Fixed: the element changes the size of nothing above it, so that its own boxes are the shallowest a frame reports.
-  // At the window's top left in either direction: `left`, not `inset-inline-start`, which the holder's own direction
-  // turns into `right` and which put a right-to-left anchor against the window's right edge.
+  // At the window's top left in either direction, or its top right where the subject says (`edge`): `left` or `right`,
+  // not `inset-inline-start`, which the holder's own direction turns into the other and which put a right-to-left
+  // anchor against the window's right edge.
   const holder = document.createElement('div');
-  holder.style.cssText = `position: fixed; top: 0; left: 0; inline-size: ${subject.width}px; block-size: ${subject.height}px; display: flex; flex-direction: column; align-items: ${subject.fill === false ? 'flex-start' : 'stretch'}`;
+  if (subject.dir) holder.dir = subject.dir;
+  holder.style.cssText = `position: fixed; top: 0; ${subject.edge ?? 'left'}: 0; inline-size: ${subject.width}px; block-size: ${subject.height}px; display: flex; flex-direction: column; align-items: ${subject.fill === false ? 'flex-start' : 'stretch'}`;
   holder.innerHTML = subject.before ?? '';
   const element = document.createElement(subject.tag);
   Object.assign(element, subject.props);
@@ -1335,7 +1429,7 @@ function setUp({ placed, surfaces, ...subject }: Omit<Subject, 'steps' | 'name' 
   } else holder.append(element);
   const sheet = document.createElement('style');
   document.head.append(sheet);
-  const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, sheet, append: true, window: null, framed: '', edges: [], surfaces: surfaces.map(() => []) };
+  const probe: Probe = { errors, changed: 0, last: '', running: true, holder, element, sheet, append: true, window: null, framed: '', edges: [], surfaces: surfaces.map(() => []), fits: [] };
   // The element a path of selectors names, through the shadow roots between them (`Placed`).
   const find = (path: string) => {
     let found: Element | null = null;
@@ -1380,6 +1474,12 @@ function setUp({ placed, surfaces, ...subject }: Omit<Subject, 'steps' | 'name' 
       block: round(s.top - a.top),
     };
   };
+  // What the subject fits to its room, read with the boxes of the same frame (`Fitted`).
+  const fitted = (box: string): Fitted | null => {
+    const found = find(box);
+    if (!found) return null;
+    return { length: round(found.getBoundingClientRect().width), shown: [...element.children].filter((child) => child.getBoundingClientRect().width > 0).length };
+  };
   // Every box the element draws, read in a task after each frame: what that frame drew.
   const signature = () => {
     // The element, what it holds, and what the shadow roots of each of them hold.
@@ -1422,6 +1522,7 @@ function setUp({ placed, surfaces, ...subject }: Omit<Subject, 'steps' | 'name' 
       // Read in the same task as the boxes, after the frame that drew them: no read inside the frames measured.
       if (placed && !between) probe.edges.push(holder.isConnected ? edges(placed) : null);
       if (!between) surfaces.forEach((each, i) => probe.surfaces[i]!.push(holder.isConnected ? span(each) : null));
+      if (fit && !between) probe.fits.push(holder.isConnected ? fitted(fit) : null);
     }
     // Appended in a task, as a product draws a view: in the task that read the frame before, so that the next frame
     // is the first to draw it and the next reading is of that frame.
@@ -1440,7 +1541,7 @@ function setUp({ placed, surfaces, ...subject }: Omit<Subject, 'steps' | 'name' 
  * Makes `step` in a frame callback, before that frame's layout, then counts the frames in the next eight that change
  * what the element draws. With `reset` false the count goes on from what it was.
  */
-async function apply({ step, reset }: { step: Step | null; reset: boolean }): Promise<{ frames: number; errors: number; edges: (Edges | null)[]; surfaces: (Span | null)[][] }> {
+async function apply({ step, reset }: { step: Step | null; reset: boolean }): Promise<Applied> {
   const probe = (window as unknown as { probe: Probe }).probe;
   const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   const make = (change: Step) => {
@@ -1464,6 +1565,7 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
     probe.changed = 0;
     probe.edges = [];
     probe.surfaces = probe.surfaces.map(() => []);
+    probe.fits = [];
   }
   if (step) make(step);
   if (step?.during) {
@@ -1473,10 +1575,11 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
     probe.changed = 0;
     probe.edges = [];
     probe.surfaces = probe.surfaces.map(() => []);
+    probe.fits = [];
     make(step.during);
   }
   for (let i = 0; i < 8; i++) await frame();
-  return { frames: probe.changed, errors: probe.errors.length, edges: probe.edges, surfaces: probe.surfaces };
+  return { frames: probe.changed, errors: probe.errors.length, edges: probe.edges, surfaces: probe.surfaces, fits: probe.fits };
 }
 
 function tearDown(): string[] {
@@ -1488,12 +1591,12 @@ function tearDown(): string[] {
 }
 
 async function run(page: Page, whole: Subject): Promise<Seen> {
-  const { steps, name: _name, surfaces = [], ...subject } = whole;
+  const { steps, name: _name, surfaces = [], fit, ...subject } = whole;
   const placed = placedOf(whole);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.evaluate(setUp, { ...subject, placed: placed ? { anchor: placed.anchor, surface: placed.surface } : null, surfaces: surfaces.map(({ anchor, surface }) => ({ anchor, surface })) });
+  await page.evaluate(setUp, { ...subject, placed: placed ? { anchor: placed.anchor, surface: placed.surface } : null, surfaces: surfaces.map(({ anchor, surface }) => ({ anchor, surface })), fit: fit?.box ?? null });
   await page.evaluate(`window.writeRootTokens = ${writeRootTokens.toString()}`);
-  const { frames: mount, edges: mountEdges, surfaces: mountSurfaces } = await page.evaluate(apply, { step: null, reset: false });
+  const { frames: mount, edges: mountEdges, surfaces: mountSurfaces, fits: mountFits } = await page.evaluate(apply, { step: null, reset: false });
   if (subject.shown) {
     const drawn = await page.evaluate((selector) => {
       const shown = (window as unknown as { probe: Probe }).probe.element.querySelector(selector);
@@ -1510,6 +1613,7 @@ async function run(page: Page, whole: Subject): Promise<Seen> {
         probe.changed = 0;
         probe.edges = [];
         probe.surfaces = probe.surfaces.map(() => []);
+        probe.fits = [];
         probe.window = size;
       }, `${step.window.width}x${step.window.height}`);
       await page.setViewportSize(step.window);
@@ -1522,7 +1626,7 @@ async function run(page: Page, whole: Subject): Promise<Seen> {
   // The browser says what a frame left undelivered after that frame: one more task.
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
   const errors = await page.evaluate(tearDown);
-  return { errors, mount, mountEdges, mountSurfaces, steps: seen };
+  return { errors, mount, mountEdges, mountSurfaces, mountFits, steps: seen };
 }
 
 /**
@@ -1645,6 +1749,26 @@ test.describe('resize observer reports write no size', () => {
             .filter(({ expected, settled }) => expected !== 'leaving' && settled !== 'leaving' && !placedAs(settled, expected));
           expect.soft(elsewhere, `the changes after which ${surface.surface} settles against ${surface.anchor} other than the subject says`).toEqual([]);
         }
+      }
+      if (subject.fit) {
+        const fit = subject.fit;
+        // What it fits, as it is first drawn and after each change: read in the last frame of each, against the last
+        // step up to it that states it.
+        const changes = [
+          { change: 'drawn first', frames: seen.mountFits, expected: fit.first },
+          ...seen.steps.map(({ fits }, j) => ({
+            change: JSON.stringify(subject.steps[j]),
+            frames: fits,
+            expected: subject.steps.slice(0, j + 1).reduce<Fitted>((was, step) => step.fits ?? was, fit.first),
+          })),
+        ].map(({ change, frames, expected }) => ({ change, expected, settled: frames.at(-1) ?? null }));
+        test.info().annotations.push({ type: 'fit', description: JSON.stringify(changes.map(({ settled }) => (settled ? `${settled.length}/${settled.shown}` : null))) });
+        // Where it is known to settle elsewhere, what it settles at now (`Fitted.known`): one that settles as stated is
+        // reported too, to have the mark taken off. Soft, so that the frame count below is reported for the same run; it
+        // fails the test all the same.
+        const as = (settled: Fitted | null, { length, shown }: Omit<Fitted, 'known'>) => !!settled && Math.abs(settled.length - length) <= 0.5 && settled.shown === shown;
+        const otherwise = changes.filter(({ expected, settled }) => !as(settled, expected.known ?? expected));
+        expect.soft(otherwise, `the changes after which ${fit.box} settles at another length, or shows another number of items, than the subject says, or than it is known to (one marked known that settles as stated has the mark taken off)`).toEqual([]);
       }
       expect(seen.mount, 'the frames that changed what it draws from the first one it is drawn in').toBe(1);
       // Each change is drawn whole in the frame of the change: nothing it draws changes again in a later frame.
