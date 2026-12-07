@@ -28,7 +28,10 @@
 // A subject that places a surface against an anchor (`PLACED`, by its tag) has the surface's edges read too, in the
 // same task as the boxes: its start edge from the anchor's, the room from its end edge to the window's edge and its top,
 // in each frame. The edges drawn in the frame of a change must be where they settle: a frame count misses an edge a
-// frame late when the frame of the change draws nothing new and the next draws it all.
+// frame late when the frame of the change draws nothing new and the next draws it all. And the start edge must settle
+// where the subject says its placement puts it (`placedStart`): a surface drawn at the wrong edge in the frame of a
+// change, and left there, passes the comparison with where it settles. Each anchor stands away from the window's
+// edges, in either direction, so that the window's margin moves no surface off the edge it is placed at.
 // A subject that still fails is marked `known`, with what it does, and expected to fail until it is fixed.
 // affected: each component — each test names in its title the components it draws.
 import { type Page, expect, test } from '@playwright/test';
@@ -92,6 +95,12 @@ interface Subject {
   motion?: boolean;
   /** Markup of the holder's own, before the element (an anchor). */
   before?: string;
+  /**
+   * For a subject that places a surface (`PLACED`), where the surface's start edge settles as it is first drawn and
+   * after each change: in drawn CSS pixels from the anchor's start edge toward the end (`Edges.start`), 0 where their
+   * start edges align. The edge each change settles at is compared with it, within half a pixel.
+   */
+  placedStart?: number;
   /**
    * The page's own resize observer watches a box of the page's around the element, as tall as the element: a product
    * that lays out by the size of what holds the element. A size the element writes in its report changes that box after
@@ -164,7 +173,8 @@ interface Placed {
  * The subjects that place a surface against an anchor, by their tag: every subject of the tag, the ones to come
  * included, has the edges of its surface read in each frame (`Edges`), and those drawn in the frame of a change must be
  * where they settle. A frame count misses an edge a frame late when the frame of the change draws nothing new and the
- * next one draws it all, or when the edge is the only thing late.
+ * next one draws it all, or when the edge is the only thing late. Every such subject states where the start edge
+ * settles (`placedStart`), which that comparison cannot see: an edge drawn wrong from the frame of a change on.
  */
 const PLACED: Record<string, Placed> = {
   // MNU-2, MNU-32.
@@ -477,25 +487,28 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
+    // As wide as its anchor (POP-7), which is as wide as the holder less 40px on each side: the anchor's edges stand away
+    // from the window's, so the window's margin holds neither edge of the container, in either direction.
     name: 'popover, with a button anchor and button actions, whose labels the page restyles, in either direction (POP-7, POP-15, POP-30, POP-33, POP-34)',
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor', width: 'anchor', closable: true, closeLabel: 'Close' },
     html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,
-    before: '<tanrei-button id="probe-anchor" variant="outlined" style="inline-size: 100%">Storage</tanrei-button>',
-    width: 480,
+    before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 40px; inline-size: calc(100% - 80px)">Storage</tanrei-button>',
+    placedStart: 0,
+    width: 560,
     height: 120,
     steps: [
-      { width: 240 },
-      { width: 480 },
+      { width: 320 },
+      { width: 560 },
       { text: SHORT },
-      { width: 200 },
+      { width: 280 },
       { text: LONG },
-      { width: 360 },
+      { width: 440 },
       { dir: 'rtl' },
-      { width: 220 },
+      { width: 300 },
       { dir: 'ltr' },
       { zoom: 1.5 },
-      { width: 480 },
+      { width: 560 },
       { zoom: 1 },
       { window: { width: 900, height: 500 } },
       { window: { width: 1280, height: 720 } },
@@ -503,7 +516,7 @@ const SUBJECTS: Subject[] = [
       // width, they turn to a column and back (POP-15).
       { sheet: `tanrei-popover > tanrei-button { ${tracking('4px')} }` },
       { sheet: '' },
-      { width: 300 },
+      { width: 380 },
       { sheet: `tanrei-popover > tanrei-button { ${tracking('2px')} }` },
       { sheet: `tanrei-popover > tanrei-button { ${tracking('6px')} }` },
       { sheet: '' },
@@ -526,8 +539,9 @@ const SUBJECTS: Subject[] = [
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
     html: `<p data-probe-text>Moved to the shared album.</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming data-probe-action>Manage</tanrei-button>`,
-    before: '<tanrei-button id="probe-anchor" variant="outlined">Storage</tanrei-button>',
-    width: 480,
+    before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 200px">Storage</tanrei-button>',
+    placedStart: 0,
+    width: 720,
     height: 120,
     steps: [
       { styles: { '[data-probe-text]': 'font-size: 15px', '[data-probe-action]': `${LABEL}: 22px` } },
@@ -560,8 +574,9 @@ const SUBJECTS: Subject[] = [
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
     html: `<p data-probe-text>Moved.</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming data-probe-action>Manage</tanrei-button>`,
-    before: '<tanrei-button id="probe-anchor" variant="outlined">Storage</tanrei-button>',
-    width: 480,
+    before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 200px">Storage</tanrei-button>',
+    placedStart: 0,
+    width: 720,
     height: 120,
     steps: [
       { styles: { '[data-probe-action]': `${LABEL}: 22px` } },
@@ -594,8 +609,9 @@ const SUBJECTS: Subject[] = [
     tag: 'tanrei-popover',
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
     html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Cancel</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,
-    before: '<button id="probe-anchor">Storage</button>',
-    width: 480,
+    before: '<button id="probe-anchor" style="margin-inline-start: 200px">Storage</button>',
+    placedStart: 0,
+    width: 720,
     height: 120,
     steps: [
       { root: { [LABEL]: '20px' } },
@@ -630,8 +646,9 @@ const SUBJECTS: Subject[] = [
     props: { open: true, headline: 'Storage', anchor: 'probe-anchor' },
     style: '--tanrei-comp-popover-actions-arrangement: end',
     html: `<p data-probe-text>${LONG}</p><tanrei-button slot="actions" dismissive>Keep them where they are</tanrei-button><tanrei-button slot="actions" confirming>Manage the storage</tanrei-button>`,
-    before: '<button id="probe-anchor">Storage</button>',
-    width: 480,
+    before: '<button id="probe-anchor" style="margin-inline-start: 200px">Storage</button>',
+    placedStart: 0,
+    width: 720,
     height: 120,
     steps: [
       { root: { [LABEL]: '16px' } },
@@ -673,7 +690,8 @@ const SUBJECTS: Subject[] = [
     props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
     html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-menu-item label="Copy"></tanrei-menu-item><tanrei-menu-item label="Paste without formatting"></tanrei-menu-item>',
     before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 200px">Edit</tanrei-button>',
-    width: 480,
+    placedStart: 0,
+    width: 640,
     height: 120,
     fill: false,
     steps: [
@@ -705,7 +723,8 @@ const SUBJECTS: Subject[] = [
     props: { open: true, label: 'Country', value: 'jp' },
     html: '<tanrei-option label="Canada" value="ca"></tanrei-option><tanrei-option label="Japan" value="jp"></tanrei-option><tanrei-option label="New Zealand" value="nz"></tanrei-option>',
     style: 'margin-inline-start: 200px; inline-size: 160px',
-    width: 480,
+    placedStart: 0,
+    width: 640,
     height: 120,
     fill: false,
     steps: [
@@ -758,12 +777,15 @@ const SUBJECTS: Subject[] = [
     // observer of its own (src/primitives/follow.ts), beside the shared watch that hears the actions' labels: the
     // page's rule on the actions' part changes their labels alone, so it turns them to a column and back in the report
     // of the labels, and the surface or its body (the surface held at the room below the anchor) changes height in that
-    // report, above the labels it heard (DTM-2, DTM-34).
+    // report, above the labels it heard (DTM-2, DTM-34). Its anchor stands 200px in from the holder's start edge, in a
+    // holder 880px wide: the horizontal surface, some 650px wide, fits between the anchor's start edge and the window's
+    // margin in either direction, in a window 900px wide too.
     name: 'date-time-picker, docked below its anchor, whose actions the page restyles, in either direction (DTM-2, DTM-10, DTM-34, DTM-41)',
     tag: 'tanrei-date-time-picker',
     props: { open: true, presentation: 'docked', anchor: 'probe-anchor', mode: 'date-time', value: '2026-08-17T07:30', today: '2026-09-24', locale: 'en-US', label: 'Select date and time', dateLabel: 'Date', hourLabel: 'Hour', minuteLabel: 'Minute', periodLabel: 'Period', confirmLabel: 'Confirm the date', cancelLabel: 'Keep the date', previousMonthLabel: 'Previous month', nextMonthLabel: 'Next month', yearViewLabel: 'Choose a year', todayLabel: 'Today', wheelsLabel: 'Wheels', dialLabel: 'Dial', entryModeLabel: 'Time input' },
-    before: '<tanrei-button id="probe-anchor" variant="outlined">Date and time</tanrei-button>',
-    width: 720,
+    before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 200px">Date and time</tanrei-button>',
+    placedStart: 0,
+    width: 880,
     height: 120,
     fill: false,
     steps: [
@@ -1015,12 +1037,16 @@ const SUBJECTS: Subject[] = [
     // report of them or in the frame's read phase. The page's rule on the submenu's items changes their labels alone,
     // and the submenu's surface with them, heard by nothing but the report of that surface; a narrow window turns the
     // submenu to the other side, or narrows it over the menu (MNU-47), where it is placed at the height its narrowed
-    // items take.
+    // items take. The surface whose start edge is stated (`placedStart`) is the menu's, against its anchor, as for every
+    // menu subject (`PLACED`): placed bottom-start, their start edges align (MNU-2). The submenu's is not one edge to
+    // state: past the menu's inline end, on its inline-start side or over it, by the room the window leaves (MNU-46,
+    // MNU-47). The anchor stands a quarter of the box in, 80px or more from the window's edge in either direction.
     name: 'menu, below its anchor, with a submenu open from the first frame, in either direction (MNU-2, MNU-32, MNU-43, MNU-46, MNU-47)',
     tag: 'tanrei-menu',
     props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
     html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="Share" open><tanrei-menu-item label="Copy the link"></tanrei-menu-item><tanrei-menu-item label="Send the photos to everyone in the family"></tanrei-menu-item></tanrei-submenu><tanrei-menu-item label="Paste"></tanrei-menu-item>',
     before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
+    placedStart: 0,
     width: 480,
     height: 120,
     fill: false,
@@ -1058,6 +1084,7 @@ const SUBJECTS: Subject[] = [
     props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
     html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="Share"><tanrei-menu-item label="Copy the link"></tanrei-menu-item><tanrei-menu-item label="Send the photos to everyone in the family"></tanrei-menu-item></tanrei-submenu><tanrei-menu-item label="Paste"></tanrei-menu-item>',
     before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
+    placedStart: 0,
     width: 480,
     height: 120,
     fill: false,
@@ -1117,8 +1144,10 @@ function setUp({ placed, ...subject }: Omit<Subject, 'steps' | 'name'> & { place
   };
   window.addEventListener('error', onError);
   // Fixed: the element changes the size of nothing above it, so that its own boxes are the shallowest a frame reports.
+  // At the window's top left in either direction: `left`, not `inset-inline-start`, which the holder's own direction
+  // turns into `right` and which put a right-to-left anchor against the window's right edge.
   const holder = document.createElement('div');
-  holder.style.cssText = `position: fixed; inset-block-start: 0; inset-inline-start: 0; inline-size: ${subject.width}px; block-size: ${subject.height}px; display: flex; flex-direction: column; align-items: ${subject.fill === false ? 'flex-start' : 'stretch'}`;
+  holder.style.cssText = `position: fixed; top: 0; left: 0; inline-size: ${subject.width}px; block-size: ${subject.height}px; display: flex; flex-direction: column; align-items: ${subject.fill === false ? 'flex-start' : 'stretch'}`;
   holder.innerHTML = subject.before ?? '';
   const element = document.createElement(subject.tag);
   Object.assign(element, subject.props);
@@ -1307,10 +1336,20 @@ function lateEdges(frames: (Edges | null)[]): { first: Edges | null; settled: Ed
   return off('start') || off('end') || off('block') ? { first, settled } : undefined;
 }
 
+/**
+ * Where the start edge settles after a change, where that is not `expected` within half a pixel: `undefined` where it
+ * is. No frame read, or a surface not drawn where it settles, is reported too (`null`).
+ */
+function misplacedStart(frames: (Edges | null)[], expected: number): { settled: number | null } | undefined {
+  const settled = frames.at(-1)?.start ?? null;
+  return settled !== null && Math.abs(settled - expected) <= 0.5 ? undefined : { settled };
+}
+
 test.describe('resize observer reports write no size', () => {
   for (const subject of SUBJECTS) {
     test(`${subject.name}: in a box of fixed size whose width, text, direction and zoom change, no frame leaves a change of size undelivered — the browser reports no "ResizeObserver loop" error`, async ({ page }) => {
       test.fail(!!subject.known, subject.known);
+      if (placedOf(subject)) expect(subject.placedStart, 'a subject that places a surface states where its start edge settles (placedStart)').toBeDefined();
       const spec = loadSpec(subject.spec ?? subject.tag.replace(/^tanrei-/, ''));
       const pageErrors: string[] = [];
       page.on('pageerror', (error) => {
@@ -1342,6 +1381,14 @@ test.describe('resize observer reports write no size', () => {
           ...seen.steps.map(({ edges }, i) => ({ change: JSON.stringify(subject.steps[i]), ...lateEdges(edges) })),
         ].filter((each) => 'first' in each);
         expect.soft(late, `the changes after which ${placed.surface} is drawn in its first frame other than where it settles against ${placed.anchor}`).toEqual([]);
+        // And where it settles is where its placement puts it: a surface drawn at another edge from the frame of a
+        // change on passes the check above. Soft too.
+        const expected = subject.placedStart ?? Number.NaN;
+        const misplaced = [
+          { change: 'drawn first', ...misplacedStart(mountEdges, expected) },
+          ...seen.steps.map(({ edges }, i) => ({ change: JSON.stringify(subject.steps[i]), ...misplacedStart(edges, expected) })),
+        ].filter((each) => 'settled' in each);
+        expect.soft(misplaced, `the changes after which ${placed.surface}'s start edge settles other than ${expected}px from ${placed.anchor}'s start edge`).toEqual([]);
       }
       expect(seen.mount, 'the frames that changed what it draws from the first one it is drawn in').toBe(1);
       // Each change is drawn whole in the frame of the change: nothing it draws changes again in a later frame.
