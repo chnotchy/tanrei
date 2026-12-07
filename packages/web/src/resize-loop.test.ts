@@ -58,6 +58,11 @@ interface Step {
   sheet?: string;
   dir?: 'ltr' | 'rtl';
   zoom?: number;
+  /**
+   * The slot of the product's shadow root the element is given to (`slotted`): what changes the boxes that hold it,
+   * with no change the element hears (its attributes, its children, its connection).
+   */
+  slot?: string;
   window?: { width: number; height: number };
   /**
    * A change made while the motion this step starts still runs (a subject whose motion is played): in the frame
@@ -96,6 +101,12 @@ interface Subject {
    * the frame has reported it, or after a deeper box was reported, and leaves it undelivered.
    */
   watchedAround?: boolean;
+  /**
+   * A product's element around the element, whose shadow root (`shadow`, its markup) lays out what it is given in
+   * slots of its own, and the slot it is given to first: a step's `slot` moves it to another, which changes every box
+   * that holds it below the product's element and nothing the element hears.
+   */
+  slotted?: { shadow: string; slot: string };
   /** The holder's size; the element fills its width unless `fill` is false. */
   width: number;
   height: number;
@@ -125,6 +136,19 @@ const HEADER_SIZE = '--tanrei-comp-date-time-picker-header-value-typescale-font-
 const HEADER_LINE = '--tanrei-comp-date-time-picker-header-value-typescale-line-height';
 /** The embedded text input's letter spacing: it changes the lines of its placeholder and no size of its text area. */
 const ETI_TRACKING = '--tanrei-comp-embedded-text-input-input-typescale-letter-spacing';
+/** Six actions of a toolbar, each a text Button with its icon. */
+const TOOLBAR_ITEMS = [
+  ['Archive', 'archive'],
+  ['Delete', 'delete'],
+  ['Mark as unread', 'mark_email_unread'],
+  ['Move', 'drive_file_move'],
+  ['Label', 'label'],
+  ['Print', 'print'],
+]
+  .map(([label, glyph]) => `<tanrei-button variant="text" label="${label}"><span slot="icon">${glyph}</span></tanrei-button>`)
+  .join('');
+/** A product's two places for a toolbar, one above the other: a box at the start, half as wide as the other. */
+const TOOLBAR_SLOTS = '<div style="display: flex; flex-direction: column; align-items: flex-start"><div style="inline-size: 50%"><slot name="start"></slot></div><div style="inline-size: 100%"><slot name="end"></slot></div></div>';
 const WORDS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty';
 /** Changes every subject in a box goes through: narrower and wider, its text, the direction and a zoom. */
 const boxSteps = (wide: number, narrow: number, text: (long: boolean) => Step): Step[] => [
@@ -1003,6 +1027,67 @@ const SUBJECTS: Subject[] = [
     fill: false,
     steps: boxSteps(400, 120, (long) => ({ text: long ? `${LONG} ${LONG}` : SHORT })),
   },
+  {
+    // The toolbar watches every box that holds it, up to the root (TBR-18: the room an item may take), and learns of a
+    // change of them only in its own report. A product that gives it to another slot of its own moves it under boxes it
+    // has never watched, with nothing it hears: the report of its container, wider or narrower there, decides what is
+    // shown and watches the new boxes, which lie above the container it was just told of. Docked, it is as wide as the
+    // slot's box, which is narrower at the start; a narrow box hides items into the overflow menu, and a wide one shows
+    // them again.
+    name: 'toolbar, docked, which a product moves between the slots of its own shadow root (TBR-6, TBR-9, TBR-18, TBR-19)',
+    tag: 'tanrei-toolbar',
+    props: { variant: 'docked', label: 'Message actions', overflowLabel: 'More actions' },
+    html: TOOLBAR_ITEMS,
+    slotted: { shadow: TOOLBAR_SLOTS, slot: 'start' },
+    width: 480,
+    height: 240,
+    steps: [
+      { slot: 'end' },
+      { slot: 'start' },
+      { width: 240 },
+      { slot: 'end' },
+      { slot: 'start' },
+      { width: 480 },
+      { dir: 'rtl' },
+      { slot: 'end' },
+      { width: 200 },
+      { slot: 'start' },
+      { dir: 'ltr' },
+      { zoom: 1.5 },
+      { slot: 'end' },
+      { width: 480 },
+      { slot: 'start' },
+      { zoom: 1 },
+      { slot: 'end' },
+    ],
+  },
+  {
+    // The same, floating: as long as its items, up to its slot's box, it has no length of its own, and the box that
+    // holds it is the room it takes; moved into the narrow box it hides items, and moved out it shows them again.
+    name: 'toolbar, floating, which a product moves between the slots of its own shadow root (TBR-9, TBR-18, TBR-19)',
+    tag: 'tanrei-toolbar',
+    props: { variant: 'floating', label: 'Message actions', overflowLabel: 'More actions' },
+    html: TOOLBAR_ITEMS,
+    slotted: { shadow: TOOLBAR_SLOTS, slot: 'end' },
+    width: 480,
+    height: 240,
+    steps: [
+      { slot: 'start' },
+      { slot: 'end' },
+      { width: 320 },
+      { slot: 'start' },
+      { slot: 'end' },
+      { dir: 'rtl' },
+      { slot: 'start' },
+      { width: 480 },
+      { slot: 'end' },
+      { dir: 'ltr' },
+      { zoom: 1.5 },
+      { slot: 'start' },
+      { zoom: 1 },
+      { slot: 'end' },
+    ],
+  },
 ];
 
 /** What a run saw: the loop errors, and the frames in which what the element draws changed — as it was drawn first, and after each change. */
@@ -1051,6 +1136,12 @@ function setUp({ placed, ...subject }: Omit<Subject, 'steps' | 'name'> & { place
     around.append(element);
     holder.append(around);
     new ResizeObserver(() => {}).observe(around);
+  } else if (subject.slotted) {
+    const around = document.createElement('div');
+    around.attachShadow({ mode: 'open' }).innerHTML = subject.slotted.shadow;
+    element.slot = subject.slotted.slot;
+    around.append(element);
+    holder.append(around);
   } else holder.append(element);
   const sheet = document.createElement('style');
   document.head.append(sheet);
@@ -1152,6 +1243,7 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
     if (change.root) (window as unknown as { writeRootTokens: (vars: Record<string, string>) => void }).writeRootTokens(change.root);
     if (change.dir) probe.holder.dir = change.dir;
     if (change.zoom !== undefined) probe.holder.style.zoom = String(change.zoom);
+    if (change.slot !== undefined) probe.element.slot = change.slot;
   };
   await frame();
   if (reset) {
