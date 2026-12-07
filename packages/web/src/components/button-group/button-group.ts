@@ -217,7 +217,7 @@ export class TanreiButtonGroup extends TanreiElement implements PlacingGroup {
     const order = this.order();
     if (!sameOrder(order, this.placed)) this.placed = order;
     this.place();
-    this.checkContent();
+    if (DEBUG) this.checkContent();
     requestAnimationFrame(() => this.checkFit());
   }
 
@@ -283,13 +283,15 @@ export class TanreiButtonGroup extends TanreiElement implements PlacingGroup {
   /** BGR-24: whether the group has written its lines once (see drawSeams). */
   private seamsDrawn = false;
 
-  /** BGR-10: fewer than two items, or content that is not a Tanrei Button, still renders and is reported. */
+  /** BGR-10: fewer than two items, or content that is not a Tanrei Button, still renders and is reported, in a debug build. */
   private checkContent() {
-    const children = [...this.children];
-    const foreign = children.filter((child) => !ITEMS.includes(child.localName));
-    if (DEBUG && children.length < 2) report(this, 'BGR-10', `it holds ${children.length} item${children.length === 1 ? '' : 's'}; a button group holds two or more`);
-    for (const child of foreign) {
-      if (DEBUG) report(this, 'BGR-10', `it holds <${child.localName}>, which is not a <tanrei-button>; it is laid out, but the group cannot set its corners or width`);
+    if (DEBUG) {
+      const children = [...this.children];
+      const foreign = children.filter((child) => !ITEMS.includes(child.localName));
+      if (children.length < 2) report(this, 'BGR-10', `it holds ${children.length} item${children.length === 1 ? '' : 's'}; a button group holds two or more`);
+      for (const child of foreign) {
+        report(this, 'BGR-10', `it holds <${child.localName}>, which is not a <tanrei-button>; it is laid out, but the group cannot set its corners or width`);
+      }
     }
   }
 
