@@ -314,9 +314,11 @@ export class TanreiMarqueeText extends TanreiElement {
     if (DEBUG && changed.has('speed') && this.speed !== null && this.speed !== undefined && positive(this.speed) === null) {
       report(this, 'MRQ-15', `speed ${this.speed} is not a positive number of pixels per second; comp.marquee-text.speed is used`);
     }
-    for (const [name, value] of [['startPause', this.startPause], ['endPause', this.endPause], ['iterations', this.iterations]] as const) {
-      if (DEBUG && changed.has(name) && value !== null && value !== undefined && notNegative(value) === null) {
-        report(this, 'MRQ-15', `${name} ${value} is negative or not a number; it is treated as null`);
+    if (DEBUG) {
+      for (const [name, value] of [['startPause', this.startPause], ['endPause', this.endPause], ['iterations', this.iterations]] as const) {
+        if (changed.has(name) && value !== null && value !== undefined && notNegative(value) === null) {
+          report(this, 'MRQ-15', `${name} ${value} is negative or not a number; it is treated as null`);
+        }
       }
     }
   }
