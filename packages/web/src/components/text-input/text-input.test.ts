@@ -828,6 +828,63 @@ test.describe('behavior', () => {
     });
   }
 
+  test('TXI-16, TXI-34: an outlined field’s outline lies on its container’s padding box, to a layout unit (1/64 px), across fractional widths and offsets, left to right and right to left, with its label resting and floated — its first piece starting at the box’s left edge and its last ending at the right', async ({ page }) => {
+    // Mirrored for right to left, the outline stood off the container in WebKit, which mirrors a box about the centre of
+    // the box snapped to device pixels: 15/64 px toward the label at 329.74 px wide, -7/64 px at 211.11.
+    const fixtures = ['small', 'medium', 'large'].flatMap((size) =>
+      (['ltr', 'rtl'] as const).flatMap((direction) =>
+        [true, false].map((floated) => ({
+          ...fixture(`${size}-${direction}-${floated ? 'floated' : 'resting'}`, { variant: 'outlined', size, label: 'Country of residence', ...(floated ? { value: 'Japan' } : {}) }),
+          ...(direction === 'rtl' ? { direction } : {}),
+        })),
+      ),
+    );
+    await mountFixtures(page, spec, { fixtures, reducedMotion: true });
+    const seen = await page.evaluate((widths) => {
+      const hosts = Array.from(document.querySelectorAll<HTMLElement>('tanrei-text-input'));
+      const out = { measured: 0, rtl: 0, failures: [] as string[] };
+      for (const [step, width] of widths.entries()) {
+        hosts.forEach((host, i) => {
+          host.style.setProperty('inline-size', `${width}px`);
+          host.style.setProperty('margin-inline-start', `${((step * 7 + i * 3) % 50) + (i + step) / 97}px`);
+        });
+        // Read as laid out: the reads below lay the page out first.
+        for (const host of hosts) {
+          const root = host.shadowRoot!;
+          const container = root.querySelector<HTMLElement>('.field > .container')!;
+          const style = getComputedStyle(container);
+          const box = container.getBoundingClientRect();
+          const padding = {
+            left: box.left + Number.parseFloat(style.borderLeftWidth),
+            right: box.right - Number.parseFloat(style.borderRightWidth),
+            top: box.top + Number.parseFloat(style.borderTopWidth),
+            bottom: box.bottom - Number.parseFloat(style.borderBottomWidth),
+          };
+          const outline = root.querySelector<HTMLElement>('.outline')!.getBoundingClientRect();
+          const pieces = Array.from(root.querySelectorAll<HTMLElement>('.outline > span'), (piece) => piece.getBoundingClientRect());
+          const rtl = getComputedStyle(host).direction === 'rtl';
+          out.measured++;
+          if (rtl) out.rtl++;
+          const off = {
+            'outline left': outline.left - padding.left,
+            'outline right': outline.right - padding.right,
+            'outline top': outline.top - padding.top,
+            'outline bottom': outline.bottom - padding.bottom,
+            'first piece left': Math.min(...pieces.map((p) => p.left)) - padding.left,
+            'last piece right': Math.max(...pieces.map((p) => p.right)) - padding.right,
+          };
+          for (const [edge, by] of Object.entries(off)) {
+            if (Math.abs(by) > 1 / 64) out.failures.push(`${host.closest('[data-fixture]')!.getAttribute('data-fixture')} at ${width}px: the ${edge} edge is ${(by * 64).toFixed(2)}/64 px off the container's padding box`);
+          }
+        }
+      }
+      return out;
+    }, NOTCH_WIDTHS);
+    expect(seen.measured).toBe(fixtures.length * NOTCH_WIDTHS.length);
+    expect(seen.rtl).toBe(seen.measured / 2);
+    expect(seen.failures).toEqual([]);
+  });
+
   test('TXI-13, TXI-22: a field that is not rendered (an ancestor `display: none`) keeps what it measured — a wrapped label’s lines, the length of a slotted element wider than an icon — and is drawn so from the frame it is shown again in', async ({ page }) => {
     const BUTTON = '<tanrei-button variant="text" slot="trailing-icon" label="Clear"><span slot="icon">close</span></tanrei-button>';
     await mountFixtures(page, spec, {
