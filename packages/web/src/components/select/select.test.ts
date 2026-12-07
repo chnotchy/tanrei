@@ -605,9 +605,11 @@ test.describe('behavior: the trigger', () => {
   });
 
   for (const { system, direction, name } of NOTCH_CASES) {
-    test(`SEL-15: across widths, the outlined gap holds the floated label’s line on the top edge with notch-padding to spare at its end — near the label’s room too, wrapped or not, in every size, with and without a chevron — and the outline’s end piece keeps its corner (${name})`, async ({ page }) => {
+    test(`SEL-15: across widths, the outlined gap holds the floated label’s line on the top edge with notch-padding to spare at each side — near the label’s room too, wrapped or not, in every size, with and without a chevron — and the outline’s start and end pieces keep their corners (${name})`, async ({ page }) => {
       // Near its room the label used to end beyond the gap, crossed by up to notch-padding of outline: the gap's cap
-      // was the label's own, from a start notch-padding before the label's.
+      // was the label's own, from a start notch-padding before the label's. And where the corner as drawn is wider than
+      // padding-inline less notch-padding (cupertino's, smoothed, in small and medium), the start piece reached the
+      // label's first letter: the label started at padding-inline whatever the corner.
       const fixtures = ['small', 'medium', 'large'].flatMap((size) =>
         [false, true].flatMap((readOnly) => NOTCH_LABELS.map((label, i) => fx(`${size}-${readOnly ? 'read-only' : 'chevron'}-${i}`, { variant: 'outlined', size, readOnly, label, value: 'jp' }, COUNTRIES, { direction }))),
       );
