@@ -1037,12 +1037,16 @@ const SUBJECTS: Subject[] = [
     // report of them or in the frame's read phase. The page's rule on the submenu's items changes their labels alone,
     // and the submenu's surface with them, heard by nothing but the report of that surface; a narrow window turns the
     // submenu to the other side, or narrows it over the menu (MNU-47), where it is placed at the height its narrowed
-    // items take.
+    // items take. The surface whose start edge is stated (`placedStart`) is the menu's, against its anchor, as for every
+    // menu subject (`PLACED`): placed bottom-start, their start edges align (MNU-2). The submenu's is not one edge to
+    // state: past the menu's inline end, on its inline-start side or over it, by the room the window leaves (MNU-46,
+    // MNU-47). The anchor stands a quarter of the box in, 80px or more from the window's edge in either direction.
     name: 'menu, below its anchor, with a submenu open from the first frame, in either direction (MNU-2, MNU-32, MNU-43, MNU-46, MNU-47)',
     tag: 'tanrei-menu',
     props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
     html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="Share" open><tanrei-menu-item label="Copy the link"></tanrei-menu-item><tanrei-menu-item label="Send the photos to everyone in the family"></tanrei-menu-item></tanrei-submenu><tanrei-menu-item label="Paste"></tanrei-menu-item>',
     before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
+    placedStart: 0,
     width: 480,
     height: 120,
     fill: false,
@@ -1080,6 +1084,7 @@ const SUBJECTS: Subject[] = [
     props: { open: true, anchor: 'probe-anchor', label: 'Edit' },
     html: '<tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-submenu label="Share"><tanrei-menu-item label="Copy the link"></tanrei-menu-item><tanrei-menu-item label="Send the photos to everyone in the family"></tanrei-menu-item></tanrei-submenu><tanrei-menu-item label="Paste"></tanrei-menu-item>',
     before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
+    placedStart: 0,
     width: 480,
     height: 120,
     fill: false,
