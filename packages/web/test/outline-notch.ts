@@ -69,6 +69,11 @@ export const notchAcrossWidths = (page: Page, { tag, label, widths = NOTCH_WIDTH
         const start = root.querySelector<HTMLElement>('.outline-start')!;
         const end = root.querySelector<HTMLElement>('.outline-end')!;
         const gap = notch.getBoundingClientRect();
+        // The box the outline and the label are both laid out in: the container's padding box (the outline is inset 0
+        // in it, and it is the label's containing block).
+        const box = start.closest<HTMLElement>('[data-tanrei-shape]')!;
+        const boxRect = box.getBoundingClientRect();
+        const boxBorder = Number.parseFloat(getComputedStyle(box).borderInlineStartWidth);
         const edge = gap.top + Number.parseFloat(getComputedStyle(end, '::before').borderTopWidth) / 2;
         const range = document.createRange();
         range.selectNodeContents(floating);
@@ -81,6 +86,7 @@ export const notchAcrossWidths = (page: Page, { tag, label, widths = NOTCH_WIDTH
           // The line's start and end and the gap's, as lengths from the field's start edge.
           lineStart: onEdge.length ? (rtl ? -Math.max(...onEdge.map((r) => r.right)) : Math.min(...onEdge.map((r) => r.left))) : Number.NaN,
           gapStart: rtl ? -gap.right : gap.left,
+          boxStart: (rtl ? -boxRect.right : boxRect.left) + boxBorder,
           lineEnd: onEdge.length ? (rtl ? -Math.min(...onEdge.map((r) => r.left)) : Math.max(...onEdge.map((r) => r.right))) : Number.NaN,
           gapEnd: rtl ? -gap.left : gap.right,
           wraps: !!root.querySelector('.field[data-label-wraps]'),
@@ -136,6 +142,19 @@ export const notchAcrossWidths = (page: Page, { tag, label, widths = NOTCH_WIDTH
           const reached = seen.gapStart - seen.lineStart;
           if (reached > 1 / 64) out.failures.push(`${where}: the outline's start piece reaches over the label's line by ${reached.toFixed(3)}px (${detail})`);
           else if (seen.gapStart + seen.padding - seen.lineStart > 1 / devicePixelRatio) out.failures.push(`${where}: the gap opens ${(seen.lineStart - seen.gapStart).toFixed(3)}px before the label's line, less than notch-padding (${detail})`);
+          // And, in layout units, the line starts no nearer the outline's start than its start corner as drawn and
+          // notch-padding after it: the radius the start piece is drawn with (the container's corner times the scale
+          // smoothing gives it, src/styles/shape.ts) and notch-padding, both as the component resolves them, against
+          // the line's start in the box the outline and the label are laid out in. The bound is the layout unit, and
+          // it is noise, not slack: an engine places a box in whole units (1/64 px in Blink and WebKit), and a corner
+          // as drawn is often no whole number of them (cupertino's 10 px smoothed to 12.4 px), so a label laid out at
+          // exactly the corner and notch-padding stands less than one unit short of it (16.390625 for 16.4); a shortfall
+          // smaller than that cannot be laid out, and any whole unit of one is a label that starts too soon. It is
+          // measured from the box, not from the outline's pieces: those are where the gap checks above read the gap,
+          // and WebKit draws the text input's outline mirrored for right to left a quarter of a pixel less a layout
+          // unit from that box (15/64 px nearer the label), which is why those allow a device pixel.
+          const short = seen.startRadius + seen.padding - (seen.lineStart - seen.boxStart);
+          if (short >= 1 / 64) out.failures.push(`${where}: the label's line starts ${(seen.lineStart - seen.boxStart).toFixed(6)}px into the outline, ${short.toFixed(6)}px short of its start corner as drawn (${seen.startRadius}px) and notch-padding (${detail})`);
           if (seen.startWidth < seen.startRadius - 0.05) out.failures.push(`${where}: the outline's start piece is ${seen.startWidth.toFixed(3)}px, under its corner radius ${seen.startRadius}`);
           if (seen.endWidth < seen.endRadius - 0.05) out.failures.push(`${where}: the outline's end piece is ${seen.endWidth.toFixed(3)}px, under its corner radius ${seen.endRadius}`);
         });

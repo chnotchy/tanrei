@@ -8,6 +8,10 @@
 // The clipboard is the page's own `navigator.clipboard`, replaced before the page's scripts run by one that keeps what
 // it is given (a headless engine lets no page write the system's clipboard), as test/browser/page-actions.test.mjs does.
 //
+// What a live region says is kept in the page as it is said, not read afterwards: a message with no action leaves by
+// itself 4 s after it is shown (the snackbar's short timeout), and its host empties its live regions as it leaves, so a
+// read a few round trips later on a busy runner finds them empty.
+//
 //   pnpm --filter @tanrei/docs build && DOCS_ENGINES=chromium node --test test/browser/heading-link.test.mjs
 //
 // It reads `dist/` and serves it on a free port, as the host does (host.mjs).
@@ -42,10 +46,33 @@ after(async () => {
   await host?.close();
 });
 
-/** A clipboard that keeps what the page writes, in place of the system's, before any script of the page runs; `refuse` makes it refuse. */
+/**
+ * A clipboard that keeps what the page writes, in place of the system's, before any script of the page runs; `refuse`
+ * makes it refuse. And what the snackbars' live regions say, as they say it: each host's regions are watched from the
+ * moment a snackbar is about to be shown in it (`beforetoggle`, before the host writes the region a frame later).
+ */
 const KEEPING_CLIPBOARD = (refuse) => {
   const kept = [];
   window.__copied = kept;
+  window.__announced = [];
+  const watched = new WeakSet();
+  const observer = new MutationObserver((records) => {
+    for (const { target } of records) {
+      const region = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
+      if (!region?.matches('.announce') || !region.textContent) continue;
+      window.__announced.push({ role: region.getAttribute('role'), text: region.textContent, inHost: region.getRootNode().host?.matches('tanrei-snackbar-host.docs-snackbars') ?? false });
+    }
+  });
+  document.addEventListener(
+    'beforetoggle',
+    (event) => {
+      const root = event.target.localName === 'tanrei-snackbar' && event.newState === 'open' ? event.target.parentNode?.shadowRoot : null;
+      if (!root || watched.has(root)) return;
+      watched.add(root);
+      observer.observe(root, { childList: true, characterData: true, subtree: true });
+    },
+    true,
+  );
   const clipboard = {
     async writeText(text) {
       if (refuse) throw new DOMException('refused', 'NotAllowedError');
@@ -58,9 +85,9 @@ const KEEPING_CLIPBOARD = (refuse) => {
 /** The second heading's anchor of the page's content (the first is often the page's first section). */
 const ANCHOR = '.sl-markdown-content .tanrei-prose-heading > a.tanrei-prose-anchor >> nth=1';
 
-/** What the page's snackbars' live region of a kind holds, once it holds something. */
+/** What the page's snackbars' live region of a kind said first (KEEPING_CLIPBOARD), once it has said something. */
 const announced = (page, role) =>
-  page.waitForFunction((role) => document.querySelector('tanrei-snackbar-host.docs-snackbars')?.shadowRoot?.querySelector(`.announce[role="${role}"]`)?.textContent || false, role).then((handle) => handle.jsonValue());
+  page.waitForFunction((role) => window.__announced.find((said) => said.inHost && said.role === role)?.text || false, role).then((handle) => handle.jsonValue());
 
 for (const engine of ENGINES) {
   describe(`a heading's anchor in ${engine}`, () => {
