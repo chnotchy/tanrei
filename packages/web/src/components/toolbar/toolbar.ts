@@ -453,9 +453,11 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     super.connectedCallback();
     this.resize ??= new ResizeObserver(this.observed);
     // TBR-10: an item that becomes disabled leaves the arrow keys' order. TBR-18: an item's own length, its kind and
-    // whether it may be hidden decide what is shown.
+    // whether it may be hidden decide what is shown — and the room it has: the product that gives the toolbar to another
+    // slot of its own (`slot`) moves it under other boxes, of which a resize of a box it watches does not tell it where
+    // those boxes keep their size.
     this.mutations ??= new MutationObserver((records) => this.mutated(records));
-    this.mutations.observe(this, { childList: true, attributes: true, attributeFilter: ['disabled', 'toolbar-overflow', 'anchor', 'id', 'hidden', 'toggle', 'label'], subtree: true });
+    this.mutations.observe(this, { childList: true, attributes: true, attributeFilter: ['disabled', 'toolbar-overflow', 'anchor', 'id', 'hidden', 'toggle', 'label', 'slot'], subtree: true });
     this.readChildren();
   }
 
@@ -742,13 +744,17 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
    * in the next frame, with a loop error. So after a change the observation is laid down, and taken up again in the next
    * frame callback, where what is shown is decided once more and everything watched is observed again; its first report
    * then decides once more and finds nothing to change. Without a change, what is watched may still have changed — the
-   * boxes that hold the toolbar, when a product has given it to another slot of its own, which nothing but this report
-   * tells it of: what it no longer watches is let go of at once, and what it watches anew is given to the observer in
-   * the next frame callback (`watch`), never here. A box that holds the toolbar matters only by its length along the
-   * axis: a report of its other length alone decides nothing.
+   * boxes that hold the toolbar, when a product has given a box that holds it to another slot of its own, which nothing
+   * but this report tells it of (a move of the toolbar itself is heard as its `slot` attribute changes): what it no longer watches is let go of at once, and what it watches anew is given to the observer in
+   * the next frame callback (`watch`), never here. A box that holds the toolbar matters by its length along the axis; a
+   * report of its other length alone decides nothing, unless the boxes that hold the toolbar are no longer those it
+   * watches: a box the toolbar left — given by the product, or a box of the product's that holds it, to another slot of
+   * its own — is often reported by its other length alone (it no longer holds the toolbar's height), while the boxes
+   * that hold it now are not watched yet, and its container keeps its length where it shows the same items.
    */
   private readonly observed = (entries: ResizeObserverEntry[]) => {
     let moved = false;
+    let across = false;
     for (const entry of entries) {
       if (!this.watchedAncestors.has(entry.target)) {
         moved = true;
@@ -756,9 +762,10 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
       }
       const length = this.axis === 'block' ? entry.contentRect.height : entry.contentRect.width;
       if (this.watchedAncestors.get(entry.target) !== length) moved = true;
+      else across = true;
       this.watchedAncestors.set(entry.target, length);
     }
-    if (!moved) return;
+    if (!moved && !(across && this.holdersMoved())) return;
     const before = this.state();
     this.fit();
     const changed = this.state() !== before;
@@ -832,6 +839,19 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
       holders: [...holders].filter((box) => !this.watchedAncestors.has(box)),
     };
     this.joining = joining.container || joining.items.length || joining.holders.length ? joining : null;
+  }
+
+  /**
+   * Whether the boxes that hold the toolbar in the flat tree now are not those it watches, or is about to watch: one it
+   * watches holds it no longer, or one that holds it now is neither watched nor noted to be (`observed`).
+   */
+  private holdersMoved() {
+    const holders = new Set<Element>();
+    for (let box = flatParent(this); box; box = flatParent(box)) {
+      if (!this.watchedAncestors.has(box) && !this.joining?.holders.includes(box)) return true;
+      holders.add(box);
+    }
+    return [...this.watchedAncestors.keys()].some((box) => !holders.has(box));
   }
 
   /** Gives the observer what `watch` found to watch anew. Never called from the observer's report (see `watch`). */

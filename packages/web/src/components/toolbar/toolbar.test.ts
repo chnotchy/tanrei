@@ -1366,6 +1366,137 @@ test.describe('inline, groups, separators and the overflow menu', () => {
     expect(result.errors).toEqual([]);
   });
 
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test(`TBR-18, TBR-19: a floating or inline toolbar that a product moves to another slot of its own, or whose box it moves there, or that it moves to another parent, fits the room it is given there — in the frame it moves, as wide and with the same items hidden as one placed there from the start (${dir})`, async ({ page }) => {
+      await mountFixtures(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => f.id === 'inline-overflow') });
+      const result = await page.evaluate(async (direction) => {
+        const errors: string[] = [];
+        window.addEventListener('error', (event) => errors.push(event.message));
+        const frame = () => new Promise<number>(requestAnimationFrame);
+        // A product's two places for a toolbar, one above the other: a box at the start, half as wide as the other. The
+        // boxes are as tall as what they hold, so the one the toolbar leaves changes height alone — no length along the
+        // toolbar's axis changes in any box that held it; or (`fixed`) of a fixed height, so that no box changes at all.
+        const slots = (fixed: boolean) => {
+          const height = fixed ? 'block-size:64px;' : '';
+          return `<div style="display:flex;flex-direction:column;align-items:flex-start"><div style="${height}inline-size:50%"><slot name="start"></slot></div><div style="${height}inline-size:100%"><slot name="end"></slot></div></div>`;
+        };
+        const glyphs = ['archive', 'delete', 'mark_email_unread', 'drive_file_move', 'label', 'print'];
+        const make = (variant: string) => {
+          const toolbar = document.createElement('tanrei-toolbar');
+          toolbar.setAttribute('variant', variant);
+          toolbar.setAttribute('label', 'Actions');
+          toolbar.setAttribute('overflow-label', 'More actions');
+          toolbar.innerHTML = glyphs.map((g) => `<tanrei-button variant="text" label="${g}"><span slot="icon">${g}</span></tanrei-button>`).join('');
+          return toolbar;
+        };
+        const stage = (fixed: boolean) => {
+          const holder = document.createElement('div');
+          holder.dir = direction;
+          holder.style.inlineSize = '320px';
+          const product = document.createElement('div');
+          product.attachShadow({ mode: 'open' }).innerHTML = slots(fixed);
+          holder.append(product);
+          document.body.append(holder);
+          return { holder, product };
+        };
+        // What the toolbar draws: its container's length, the items it shows, how many of the slots, spaces and lines
+        // between them it leaves out, and whether the overflow button is drawn (one drawn once stays in its shadow root,
+        // left out, where one placed there from the start has none).
+        const drawn = (toolbar: Element) => {
+          const root = toolbar.shadowRoot!;
+          return {
+            length: Math.round(root.querySelector('.container')!.getBoundingClientRect().width * 100) / 100,
+            shown: [...toolbar.children].filter((child) => child.getBoundingClientRect().width > 0).length,
+            off: [...root.querySelectorAll('[data-off]:not(.overflow, .before-overflow)')].length,
+            overflow: (root.querySelector('.overflow')?.getBoundingClientRect().width ?? 0) > 0,
+          };
+        };
+        // A box of the product's as long as its content, which holds the toolbar: as long in either place as the items the
+        // toolbar shows there, so that the toolbar's move changes none of its lengths along the axis.
+        const wrap = (toolbar: Element) => {
+          const box = document.createElement('div');
+          box.style.cssText = 'display:inline-block;max-inline-size:100%';
+          box.append(toolbar);
+          return box;
+        };
+        // Where a toolbar is drawn from the start: in a box (`wrapped`) or alone, given to `slot`.
+        const placedThere = async (variant: string, slot: string, wrapped: boolean, fixed: boolean) => {
+          const { holder, product } = stage(fixed);
+          const toolbar = make(variant);
+          if (wrapped) {
+            const box = wrap(toolbar);
+            box.slot = slot;
+            product.append(box);
+          } else {
+            toolbar.slot = slot;
+            product.append(toolbar);
+          }
+          for (let i = 0; i < 3; i++) await frame();
+          const seen = drawn(toolbar);
+          holder.remove();
+          return seen;
+        };
+        type Drawn = ReturnType<typeof drawn>;
+        const out: Record<string, { start: Drawn; end: Drawn; moved: Drawn[]; settled: Drawn[] }> = {};
+        // How each case moves it: its own slot, its own slot between boxes of a fixed height, the slot of a box that holds
+        // it, or another parent in the other place.
+        const moves = ['slot', 'fixed', 'box', 'parent'] as const;
+        for (const variant of ['floating', 'inline']) {
+          for (const move of moves) {
+            const wrapped = move === 'box';
+            const fixed = move === 'fixed';
+            const start = await placedThere(variant, 'start', wrapped, fixed);
+            const end = await placedThere(variant, 'end', wrapped, fixed);
+            const { holder, product } = stage(fixed);
+            const toolbar = make(variant);
+            const target = wrapped ? wrap(toolbar) : toolbar;
+            const parents: Record<string, HTMLElement> = {};
+            if (move === 'parent') {
+              // Two boxes of the product's, each given to one of its slots: the toolbar is moved from one to the other.
+              for (const name of ['start', 'end']) {
+                const each = document.createElement('div');
+                each.slot = name;
+                product.append(each);
+                parents[name] = each;
+              }
+              parents.start.append(toolbar);
+            } else {
+              target.slot = 'start';
+              product.append(target);
+            }
+            for (let i = 0; i < 3; i++) await frame();
+            const moved: Drawn[] = [drawn(toolbar)];
+            const settled: Drawn[] = [];
+            for (const slot of ['end', 'start', 'end']) {
+              // Moved in a frame callback, before that frame's layout; read in the next one: what the frame of the move drew.
+              if (move === 'parent') parents[slot].append(toolbar);
+              else target.slot = slot;
+              await frame();
+              moved.push(drawn(toolbar));
+              for (let i = 0; i < 3; i++) await frame();
+              settled.push(drawn(toolbar));
+            }
+            holder.remove();
+            out[`${variant} ${move}`] = { start, end, moved, settled };
+          }
+        }
+        return { out, errors };
+      }, dir);
+      for (const [name, { start, end, moved, settled }] of Object.entries(result.out)) {
+        const at = `${name} ${JSON.stringify({ start, end, moved, settled })}`;
+        // The narrow box hides items that the wide one shows: a move between them changes what is shown.
+        expect.soft(start.shown, `${at}: the start box hides some`).toBeLessThan(6);
+        expect.soft(end.shown, `${at}: the end box shows more`).toBeGreaterThan(start.shown);
+        expect.soft(moved[0], `${at}: drawn first at the start`).toEqual(start);
+        // Moved to the end, back to the start and to the end again: drawn in the frame of each move as it settles, and
+        // as a toolbar placed there from the start is. Soft, so that every case is reported in the same run.
+        expect.soft(moved.slice(1), at).toEqual([end, start, end]);
+        expect.soft(settled, at).toEqual([end, start, end]);
+      }
+      expect(result.errors).toEqual([]);
+    });
+  }
+
   test('TBR-19: what is hidden is decided before the first frame and in the frame the length changes — no item is drawn and then hidden, nothing moves for it, and nothing is animated', async ({ page, browserName }) => {
     await mountFixtures(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => f.id === 'inline-overflow') });
     const result = await page.evaluate(async () => {
