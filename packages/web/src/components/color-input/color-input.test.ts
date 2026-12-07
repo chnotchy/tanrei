@@ -17,6 +17,7 @@ import { PICKER_START, channels, fromChannels, given, isValue, picked, read as r
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectBoxTakesContainerSize } from '../../../test/input-box-size.js';
 import { askForFrame } from '../../../test/frame-asked.js';
+import { expectDirectionChangeStill } from '../../../test/outline-direction.js';
 import { NOTCH_CASES, NOTCH_LABELS, NOTCH_WIDTHS, notchAcrossWidths } from '../../../test/outline-notch.js';
 
 const spec = loadSpec('color-input');
@@ -1837,6 +1838,11 @@ test.describe('behavior: forms, size, forced colors and direction', () => {
     const [fc, resting, fs] = [await box(container(page, 'filled')), await box(part(page, 'filled', '.floating')), await box(swatch(page, 'filled'))];
     near(fs.x - (resting.x + resting.width), await token(page, 'container-gap-medium'), 'filled: resting after the swatch, to its left');
     expect(resting.x, 'inside the container').toBeGreaterThan(fc.x);
+  });
+
+  test('CLI-38: a change of the layout direction while an outlined color input is shown, its label resting or floated, starts no motion, then or in the frames after: the outline is drawn for the new direction from the frame of the change — a side and two corners at each of the container’s left and right edges, none between, and the gap on the side the label floats from', async ({ page }) => {
+    await mountSpec(page, ['outlined-empty', 'outlined-filled']);
+    await expectDirectionChangeStill(page, spec, { resting: 'outlined-empty', floated: 'outlined-filled' });
   });
 
   test('CLI-38: the layout direction comes from the nearest ancestor that sets one, and a change of it while the color input is shown is drawn at once, keeping the value, the text as typed, the caret and focus; it has no direction setting of its own', async ({ page }) => {
