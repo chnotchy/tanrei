@@ -66,6 +66,7 @@ import {
   watchEscape,
   watchInput,
   WordsController,
+  writtenWidth,
 } from '../../primitives/index.js';
 import '../button/button.js';
 import { statesFromNextFrame } from '../../primitives/motion.js';
@@ -1014,8 +1015,9 @@ export class TanreiPopover extends TanreiElement implements VariantHost, Placing
       const measured = this.placement$.measure(actions, arrangement === 'end' ? 'packed' : 'fill');
       // Measured in a face that is still loading, they are laid out again once the faces are ready.
       this.faces.measured();
-      // POP-15, end: a column is as wide as its widest action.
-      const widest = arrangement === 'end' && measured.stacked ? `${measured.widest}px` : '';
+      // POP-15, end: a column is as wide as its widest action — never narrower than it was read, or its label wraps
+      // (`writtenWidth`: Gecko reads a width a rounding error short, and floors the column's width to its unit).
+      const widest = arrangement === 'end' && measured.stacked ? `${writtenWidth(measured.widest)}px` : '';
       const drawn = actions.style.getPropertyValue('--_widest');
       if (!mayArrange && (measured.changed || widest !== drawn)) {
         this.actionWatch.hold([...this.placement$.actions, ...this.actionWatch.labelBoxes]);

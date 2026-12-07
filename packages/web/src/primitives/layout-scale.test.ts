@@ -95,3 +95,64 @@ test.describe('the CSS zoom an element is drawn at', () => {
     expect(drawn).toBeCloseTo(1.5 * 0.96, 3);
   });
 });
+
+// A width read on the page and written back (`writtenWidth()`): a popover's column of actions at their own widths is as
+// wide as its widest action, read in a row and written into `min(calc(<width> + …), 100%)`. Gecko reports a box in
+// single precision, a rounding error either side of its laid-out width, and floors a length with a percentage in it to
+// its unit: written as read, the column can be one unit short, and the label wraps. Read at many sizes and places (the
+// error depends on where the box stands), every label written back through `writtenWidth()` stays on one line.
+test.describe('a width read on the page and written back', () => {
+  test('through writtenWidth(), a label written back at the width it was read at, in a length with a percentage in it, never wraps', async ({ page }) => {
+    await page.unroute(PAGE);
+    const html = `<!doctype html><html><body style="margin: 0"><div id="read"></div><div id="written"></div><script>${await scaleScript()}</script></body></html>`;
+    await page.route(PAGE, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+    await page.goto(PAGE);
+    const seen = await page.evaluate(() => {
+      const { writtenWidth } = (window as unknown as { scale: typeof import('./layout-scale.js') }).scale;
+      const read = document.getElementById('read')!;
+      const written = document.getElementById('written')!;
+      const labels: { label: HTMLElement; size: string }[] = [];
+      // Each label in a row at its own width, at an offset of its own (as the actions are measured), and twice in a box
+      // of the width read: as read, and through writtenWidth().
+      const box = (width: string, size: string) => {
+        const outer = document.createElement('div');
+        outer.style.cssText = 'inline-size: 600px';
+        const inner = document.createElement('div');
+        inner.style.cssText = `box-sizing: border-box; padding-inline: 16px; inline-size: min(calc(${width} + 2 * 16px), 100%)`;
+        const label = document.createElement('div');
+        label.style.cssText = `font: ${size} sans-serif; line-height: 20px`;
+        label.textContent = 'Keep them where they are';
+        inner.append(label);
+        outer.append(inner);
+        written.append(outer);
+        return label;
+      };
+      for (let tenths = 120; tenths <= 180; tenths++) {
+        for (let offset = 0; offset < 300; offset += 13) {
+          const size = `${tenths / 10}px`;
+          const row = document.createElement('div');
+          row.style.cssText = `display: flex; padding-inline-start: ${offset + tenths / 100}px; inline-size: 900px`;
+          const label = document.createElement('div');
+          label.style.cssText = `flex: none; font: ${size} sans-serif; line-height: 20px`;
+          label.textContent = 'Keep them where they are';
+          row.append(label);
+          read.append(row);
+          labels.push({ label, size });
+        }
+      }
+      // Every reading first, then every write: one layout for each.
+      const widths = labels.map(({ label }) => label.getBoundingClientRect().width);
+      const cases = labels.map(({ size }, i) => ({ size, width: widths[i], asRead: box(`${widths[i]}px`, size), through: box(`${writtenWidth(widths[i])}px`, size) }));
+      // One line is 20px high; a wrapped label, two.
+      const wraps = (label: HTMLElement) => label.getBoundingClientRect().height > 30;
+      return {
+        cases: cases.length,
+        asRead: cases.filter(({ asRead }) => wraps(asRead)).length,
+        through: cases.filter(({ through }) => wraps(through)).map(({ size, width }) => `${size} read ${width}`),
+      };
+    });
+    // How many wrap written as read: Gecko's, where a reading falls short (Blink and WebKit read their unit exactly).
+    test.info().annotations.push({ type: 'wrapped as read', description: `${seen.asRead} of ${seen.cases}` });
+    expect(seen.through, 'the labels that wrap at the width written through writtenWidth()').toEqual([]);
+  });
+});

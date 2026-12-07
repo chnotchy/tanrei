@@ -522,9 +522,11 @@ export class TanreiPagination extends TanreiElement {
     if (DEBUG && (changed.has('page') || changed.has('count')) && this.current !== this.page) {
       report(this, 'PGN-3', `page ${String(this.page)} is not a whole number from 1 to the count (${pages}); page ${this.current} is drawn as the current one`, { once: false });
     }
-    for (const prop of ['siblings', 'boundaries'] as const) {
-      if (DEBUG && changed.has(prop) && TanreiPagination.atLeastZero(this[prop]) !== this[prop]) {
-        report(this, 'PGN-3', `${prop} ${String(this[prop])} is not a whole number of 0 or more; it is read as ${TanreiPagination.atLeastZero(this[prop])}`);
+    if (DEBUG) {
+      for (const prop of ['siblings', 'boundaries'] as const) {
+        if (changed.has(prop) && TanreiPagination.atLeastZero(this[prop]) !== this[prop]) {
+          report(this, 'PGN-3', `${prop} ${String(this[prop])} is not a whole number of 0 or more; it is read as ${TanreiPagination.atLeastZero(this[prop])}`);
+        }
       }
     }
     if (DEBUG && !(this.label ?? '').trim() && !namedByProduct(this)) report(this, 'PGN-1', 'label is empty, so the navigation landmark has no accessible name; give it the words ("Pages")');
