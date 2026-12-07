@@ -7,11 +7,3 @@
 #
 # Two sites of the same call in the same place are two lines. A member renamed takes its lines with it, in the same
 # commit; a line is never added for a new site.
-
-# The toolbar's own report (`observed`) decides what is shown (`fit()`), which watches the container, the items shown
-# and the boxes that hold the toolbar (`watch()`). An item shown by that report is observed in it; the report then
-# finds that what is shown changed and disconnects the observer before the frame's next round, so nothing is left
-# undelivered today. It holds only as long as every new observation there comes with a change of what is shown.
-components/toolbar/toolbar.ts TanreiToolbar.watch observe
-components/toolbar/toolbar.ts TanreiToolbar.watch observe
-components/toolbar/toolbar.ts TanreiToolbar.watch observe
