@@ -249,9 +249,11 @@ interface Surface extends Omit<Placed, 'when'> {
  * - `beside`: wholly past the anchor's end edge (`end`) or before its start edge (`start`), `gap` between the two;
  * - `over`: laid over the anchor toward that side of it, as far as the window's `margin` on that side allows, the part
  *   of the anchor it leaves `uncovered` on the other;
- * - `null`: not drawn;
- * - `leaving`: closed by the change and still drawn on its way out (under reduced motion its exit is a cross-fade, which
- *   outlasts the frames a change is read in in some engines): neither compared nor held to its first frame.
+ * - `null`: not drawn (a surface not yet opened);
+ * - `leaving`: closed by the change, and from then until a step opens it again: on its way out it is still drawn, for
+ *   a time no count of frames holds (under reduced motion its exit is a cross-fade, which outlasts the frames of one
+ *   change in Chromium, and of two in harsh mode, which plays Chromium's motion slower), so it is neither compared nor
+ *   held to its first frame.
  */
 type Settles =
   | { beside: 'start' | 'end'; gap: number; block: number }
@@ -1241,7 +1243,7 @@ const SUBJECTS: Subject[] = [
       { width: 320 },
       { width: 640 },
       { set: { 'tanrei-submenu': { open: false } }, settles: { submenu: 'leaving' } },
-      { dir: 'rtl', settles: { submenu: null } },
+      { dir: 'rtl' },
       { set: { 'tanrei-submenu': { open: true } }, settles: { submenu: SUBMENU.start } },
       { width: 320 },
       { dir: 'ltr', settles: { submenu: SUBMENU.end } },
