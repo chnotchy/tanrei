@@ -296,11 +296,6 @@ interface Fit {
 interface Fitted {
   length: number;
   shown: number;
-  /**
-   * Known to settle elsewhere after this change, where and why: the check then expects what it settles at now, and
-   * fails once it settles as stated, to have the mark taken off.
-   */
-  known?: { length: number; shown: number; why: string };
 }
 
 const placedOf = (subject: Subject): Placed | undefined => {
@@ -1763,12 +1758,10 @@ test.describe('resize observer reports write no size', () => {
           })),
         ].map(({ change, frames, expected }) => ({ change, expected, settled: frames.at(-1) ?? null }));
         test.info().annotations.push({ type: 'fit', description: JSON.stringify(changes.map(({ settled }) => (settled ? `${settled.length}/${settled.shown}` : null))) });
-        // Where it is known to settle elsewhere, what it settles at now (`Fitted.known`): one that settles as stated is
-        // reported too, to have the mark taken off. Soft, so that the frame count below is reported for the same run; it
-        // fails the test all the same.
-        const as = (settled: Fitted | null, { length, shown }: Omit<Fitted, 'known'>) => !!settled && Math.abs(settled.length - length) <= 0.5 && settled.shown === shown;
-        const otherwise = changes.filter(({ expected, settled }) => !as(settled, expected.known ?? expected));
-        expect.soft(otherwise, `the changes after which ${fit.box} settles at another length, or shows another number of items, than the subject says, or than it is known to (one marked known that settles as stated has the mark taken off)`).toEqual([]);
+        // Soft, so that the frame count below is reported for the same run; it fails the test all the same.
+        const as = (settled: Fitted | null, { length, shown }: Fitted) => !!settled && Math.abs(settled.length - length) <= 0.5 && settled.shown === shown;
+        const otherwise = changes.filter(({ expected, settled }) => !as(settled, expected));
+        expect.soft(otherwise, `the changes after which ${fit.box} settles at another length, or shows another number of items, than the subject says`).toEqual([]);
       }
       expect(seen.mount, 'the frames that changed what it draws from the first one it is drawn in').toBe(1);
       // Each change is drawn whole in the frame of the change: nothing it draws changes again in a later frame.
