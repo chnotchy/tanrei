@@ -8,7 +8,8 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
  * connection to its disconnection, a menu or a list of options that notes where each pointer last was, to tell a move
  * from what WebKit sends after a scroll (`PointerMovedController`: MNU-8, SEL-32, CMB-26). A press also hears how it
  * ends — the window's `pointerup` and `pointercancel` — where it gives `ended`; a menu's press that closed a covering
- * submenu (MNU-47) hears only that.
+ * submenu (MNU-47), a number input's press on a stepper (NMI-27) and a resizable frame's on a handle (RSF-10) hear
+ * only that.
  *
  * Playwright's WebKit on Linux keeps in every element's style whether the document listens for pointer moves, and
  * how: a `pointermove` listener added to the document or taken off it has the next read of a style restyle and lay out

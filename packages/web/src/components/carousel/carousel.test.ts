@@ -23,6 +23,7 @@ import { contrastChecked } from '../../../test/contrast-checked.js';
 import { type Frame, type Frames, expectAnimated, sampleFrames } from '../../../test/frames.js';
 import { bezierOf, cubicBezier, resolveEasing } from '../../../test/appear.js';
 import { restyle } from '../../../test/restyle.js';
+import { countListeners, listenersCounted } from '../../../test/window-listeners.js';
 
 const spec = loadSpec('carousel');
 type P = Page;
@@ -2925,6 +2926,38 @@ test.describe('behavior', () => {
     expect(await offset(page, id)).toBe(2 * s);
     await page.clock.runFor(400);
     await expect.poll(() => offset(page, id)).toBe(3 * s);
+  });
+
+  test('CRL-33: a press holds the time until its release or its cancel, heard by listeners kept from the connection: no press adds a listener to the window or the document, or takes one off', async ({ page }) => {
+    await clockPage(page, only('autoplay'));
+    const id = 'autoplay';
+    const every = await interval(page);
+    const s = await step(page, id);
+    await countListeners(page, 'pointer(move|up|cancel)');
+    // A touch, which no hover comes with, held over two intervals and then cancelled by the browser.
+    const touch = (type: string) =>
+      carousel(page, id).evaluate((el, t) => {
+        const init = { bubbles: true, composed: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0 };
+        (t === 'pointerdown' ? el : window).dispatchEvent(new PointerEvent(t, init));
+      }, type);
+    await page.clock.runFor(every / 2);
+    await touch('pointerdown');
+    await page.clock.runFor(every * 2);
+    expect(await offset(page, id), 'held by the press').toBe(0);
+    // It continues from the time it held: half an interval to go.
+    await touch('pointercancel');
+    await page.clock.runFor(every / 2 - 100);
+    expect(await offset(page, id)).toBe(0);
+    await page.clock.runFor(200);
+    await expect.poll(() => offset(page, id), 'its cancel ends the hold').toBe(s);
+    // A mouse's presses, each released.
+    for (let i = 0; i < 2; i++) {
+      await item(page, id, 0).hover();
+      await page.mouse.down();
+      await page.mouse.up();
+    }
+    await away(page);
+    expect(await listenersCounted(page)).toEqual([]);
   });
 
   test('CRL-33: pressing play lifts the hover and focus holds in effect until the pointer and focus leave and come back', async ({ page }) => {

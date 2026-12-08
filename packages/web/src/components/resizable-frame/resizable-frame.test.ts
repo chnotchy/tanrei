@@ -10,6 +10,7 @@ import { motionEnded } from '../../../test/motions.js';
 import { transitionsRun, watchTransitions } from '../../../test/transitions.js';
 import { expectBaseline } from '../../../test/baseline.js';
 import { restyle } from '../../../test/restyle.js';
+import { countListeners, listenersCounted } from '../../../test/window-listeners.js';
 
 const spec = loadSpec('resizable-frame');
 type P = Page;
@@ -429,6 +430,28 @@ test.describe('the size indicator', () => {
     await page.mouse.up();
     await away(page);
     await expect(indicator(page, 'default')).toHaveCSS('opacity', '0');
+  });
+
+  test('RSF-10: a handle is held from a press to its release or its cancel, whichever comes first — heard by listeners kept from the connection: no press adds a listener to the window or the document, or takes one off', async ({ page }) => {
+    await mount(page, [fixtureOf('default')], { reducedMotion: true });
+    await countListeners(page, 'pointer(move|up|cancel)');
+    for (const ending of ['release', 'drag', 'cancel'] as const) {
+      // Where the handle is now: a drag moved it.
+      const c = await centreOf(handle(page, 'default', 'end'));
+      await page.mouse.move(c.x, c.y);
+      await page.mouse.down();
+      await expect(indicator(page, 'default'), `held, until its ${ending}`).toHaveCSS('opacity', '1');
+      if (ending === 'drag') await page.mouse.move(c.x + 30, c.y, { steps: 3 });
+      if (ending === 'cancel') {
+        // The pointer stays where it is: a move with the button down would be a drag, which holds the handle again.
+        await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true })));
+        await expect(indicator(page, 'default'), 'no longer held once the press is cancelled').toHaveCSS('opacity', '0');
+      }
+      await page.mouse.up();
+      await away(page);
+      await expect(indicator(page, 'default'), `no longer held after its ${ending}`).toHaveCSS('opacity', '0');
+    }
+    expect(await listenersCounted(page)).toEqual([]);
   });
 
   test('RSF-11: it fades in over indicator-enter-duration and out over indicator-exit-duration, with their curves; at once where motion is reduced', async ({ page }) => {

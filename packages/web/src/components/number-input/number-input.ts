@@ -33,6 +33,7 @@ import { disabledWaitsWhileFocused } from '../../primitives/disabled-while-focus
 import { focusedAtFirst } from '../../primitives/autofocus.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { DocumentPointerMoves } from '../../primitives/document-pointer-moves.js';
 
 /** The three looks of the input box (`comp.input-box`): a filled box whose label is the row of its Field (`stacked`), or the label floating inside a `filled` or `outlined` box. A design system may leave some out or add values. */
 export type TanreiNumberInputVariant = keyof TanreiInputBoxVariantRegistry;
@@ -352,6 +353,16 @@ export class TanreiNumberInput extends TanreiElement {
    * input, or the control it was on, for the page.
    */
   protected pressing: 1 | -1 | 0 = 0;
+  /**
+   * NMI-26, NMI-27: how a press on a stepper ends — its release or its cancel, whichever comes first — followed from the
+   * press to its end, both heard by the listeners `DocumentPointerMoves` keeps from the connection, never a pair added
+   * for each press (WebKit on Linux restyles the whole document for each).
+   */
+  private readonly pressEnd = new DocumentPointerMoves(
+    this,
+    () => {},
+    () => this.onPointerEnd(),
+  );
 
   /** NMI-43: sizes and variants a design system adds, and a value the active system does not have (src/primitives/axes.ts). */
   private readonly axes = new OpenAxesController(this, { component: 'number-input', behavior: 'NMI-43', axes: AXES });
@@ -754,8 +765,7 @@ export class TanreiNumberInput extends TanreiElement {
     this.release();
     this.pressed = true;
     this.pressing = direction;
-    window.addEventListener('pointerup', this.onPointerEnd, true);
-    window.addEventListener('pointercancel', this.onPointerEnd, true);
+    this.pressEnd.follow(true);
     if (this.inert_ || this.readOnly || this.atLimit(direction)) return;
     // A touch is captured by what it lands on: without the capture, leaving the stepper is heard (NMI-27).
     const target = event.composedPath()[0];
@@ -788,8 +798,7 @@ export class TanreiNumberInput extends TanreiElement {
   }
 
   private readonly onPointerEnd = () => {
-    window.removeEventListener('pointerup', this.onPointerEnd, true);
-    window.removeEventListener('pointercancel', this.onPointerEnd, true);
+    this.pressEnd.follow(false);
     this.release();
     // The `click` that ends this press follows at once; one that comes later is assistive technology's. A touch's
     // `mousedown` comes with it.
@@ -950,8 +959,6 @@ export class TanreiNumberInput extends TanreiElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    window.removeEventListener('pointerup', this.onPointerEnd, true);
-    window.removeEventListener('pointercancel', this.onPointerEnd, true);
     this.release();
     this.pressing = 0;
     this.kept.clear();
