@@ -496,7 +496,7 @@ export class TanreiCarousel extends TanreiElement {
    * element that hears them: not a pair of the carousel's own added at each connection, nor one at each press (WebKit
    * on Linux restyles the whole document for each one added or taken off). It follows no move.
    */
-  private readonly pressEnd = new DocumentPointerMoves(this, null, () => this.onPointerUp());
+  private readonly pressEnd = new DocumentPointerMoves(this, null, () => this.#onPointerUp());
   private documentHidden = false;
 
   /** The last reported values, so a debug build reports each once per change. */
@@ -1170,7 +1170,7 @@ export class TanreiCarousel extends TanreiElement {
   };
 
   /** CRL-33: the press ends, by its release or its cancel: the press hold is lifted. */
-  private onPointerUp() {
+  #onPointerUp() {
     this.pressEnd.follow(false);
     if (!this.pressing) return;
     this.pressing = false;
