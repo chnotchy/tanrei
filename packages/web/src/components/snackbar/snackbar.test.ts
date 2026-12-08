@@ -11,7 +11,7 @@ import { pressHoldAsRun } from '../../../test/harsh.js';
 import { type Turn, bezierOf, expectAppearStart, expectExitEnd, expectTurnedAlone, resolveEasing } from '../../../test/appear.js';
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { type Frame, type Frames, type Probe, expectNoFlicker, sampleFrames } from '../../../test/frames.js';
-import { motionCount, motionEnded } from '../../../test/motions.js';
+import { expectFromNextFrame, motionCount, motionEnded } from '../../../test/motions.js';
 import { entrances, loadOpen, runsAtRest } from '../../../test/mounted-open.js';
 import { holdClock, releaseClock } from '../../../test/page-clock.js';
 import { attachPressLog, logPresses, notePress } from '../../../test/press-log.js';
@@ -1274,6 +1274,22 @@ test.describe('the appearance', () => {
     expectExitEnd(endedAtNothing(leaving), { duration: exit, easing: bezierOf(exitEasing) });
     expect(leaving.rest.probe.count, 'taken away once its exit has played').toBe(0);
     expectNoFlicker(leaving);
+  });
+
+  test('SNK-17: closed at the end of a task that outlasts its motions, once its entrance has played out, the bar goes back the same way from the first frame drawn after that task — none of it over before a frame draws it', async ({ page }) => {
+    // An exit from rest is held at its start and played from the next frame (AppearController.exit,
+    // src/primitives/motion.ts). Firefox cancels an entrance's transitions once they have ended, and an exit taken for
+    // one turned round from its entrance was left to the engine, which dated it from early in the long task: the bar
+    // stood at its start in the first frame after it and was over in the next. Timeouts far longer than the test: the
+    // host closes it, not the clock.
+    await mountHost(page, { short: '60s', long: '60s' });
+    // The host mountHost() puts in the page is drawn before anything is waited for.
+    await askForFrame(page);
+    await show(page, { message: 'Conversation archived', action: 'Undo' });
+    await expect.poll(() => showing(page)).toEqual(['Conversation archived']);
+    await motionEnded(shown(page).locator('.bar'));
+    await expectFromNextFrame(host(page), '(h) => { h.dismissCurrent(); }', ['tanrei-snackbar div.bar opacity', 'tanrei-snackbar div.bar scale'], 'closed');
+    await expect.poll(() => showing(page)).toEqual([]);
   });
 
   test('SNK-17, SNK-36: the bar travels sys.motion.appear.distance toward the edge it stands at — up into place at the bottom, down into place at the top end, grown from the middle of its top edge there — and back the same way', async ({ page }) => {

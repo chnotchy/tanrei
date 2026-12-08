@@ -12,6 +12,7 @@ import { coveredText } from '../../../test/covered-text.js';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { type FixtureItem, loadSpec, missingWords, mountFixtures, resolveColor, resolveToken, setWords, tab, inputBoxSetApart, warnings } from '../../../test/harness.js';
 import { expectBaseline } from '../../../test/baseline.js';
+import { expectFromNextFrame, motionEnded } from '../../../test/motions.js';
 
 const spec = loadSpec('select-field');
 type P = Page;
@@ -441,6 +442,30 @@ test.describe('behavior', () => {
     await pressAt(field(el).locator('.label-row > .label'));
     await expect.poll(() => shown(el)).toBe(false);
     expect(await el.evaluate((node) => (node as HTMLElement & { value: string }).value)).toBe('fr');
+  });
+
+  test('SEF-1, SEL-30, SEL-38: closed by Escape at the end of a task that outlasts its motions, once its entrance has played out, its select’s list leaves the same way back, and the option that was active loses its focused colors, from the first frame drawn after that task — none of it over before a frame draws it, nor left to the engine to date', async ({ page }) => {
+    // The select field has no motion of its own: the list's is its select's (SEL-30), and its select draws its options
+    // (SEL-38). An exit from rest is held at its start and played from the next frame
+    // (AppearController.exit, src/primitives/motion.ts); Firefox cancels an entrance's transitions once they have ended,
+    // and an exit taken for one turned round from its entrance was left to the engine, which dated it from early in the
+    // long task: the list stood at its start in the first frame after it and was over in the next.
+    // The option that was active loses its focused colors as the list closes: begun in the closing task, they still
+    // waited for the engine to give them a start time in the first frame after it, in every engine, until closing held
+    // them too (AnchoredSurfaceController.hide, src/primitives/anchored.ts).
+    await mountFixtures(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => f.id === 'stacked-value') });
+    const el = host(page, 'stacked-value');
+    await el.evaluate((node: HTMLElement) => node.focus());
+    await page.keyboard.press('Enter');
+    await expect.poll(() => shown(el)).toBe(true);
+    await motionEnded(select(el).locator('.motion'));
+    await expectFromNextFrame(
+      el,
+      "(el, active) => { active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })); }",
+      ['tanrei-select div.motion opacity', 'tanrei-select div.motion scale', 'tanrei-select div.row background-color'],
+      'closed by Escape',
+    );
+    await expect.poll(() => shown(el)).toBe(false);
   });
 
   test('SEF-4: placed in a Field it is drawn as it is and reported as a field already, with the bare control named — the select; in a field group it follows the group’s disabled through its own Field and takes nothing else from the group', async ({ page }) => {

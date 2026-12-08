@@ -2,7 +2,7 @@ import { type CSSResult, type ReactiveController, type ReactiveControllerHost, u
 import { type ShadowLayer, shadeOn, shadowLayers } from './arrow.js';
 import { FollowController, anchorDrawn } from './follow.js';
 import { deepActive } from './modal.js';
-import { AppearController, type AppearTiming, appearStyles } from './motion.js';
+import { AppearController, type AppearTiming, appearStyles, statesFromNextFrame } from './motion.js';
 import { type AnchoredArrow, type AnchoredPlace, type AnchoredPlacement, type AnchoredSide, ANCHORED_PLACEMENTS, type NamedSide, anchorGone, placeAnchored, usableLength, visibleViewport } from './placement.js';
 import { keyboardCover } from './sheet.js';
 import { flatParent } from './flat-tree.js';
@@ -749,6 +749,12 @@ export class AnchoredSurfaceController implements ReactiveController {
       finish();
       return;
     }
+    // What closing began inside the host while the surface is still drawn — the colors of the option that loses its
+    // focused state as the list stops having an active one (SEL-30, SEL-38; CMB-45, CMB-35) — begins in the first frame
+    // drawn after this task, as its exit does (statesFromNextFrame). Left to the engine, it still waited in that frame for
+    // a start time, in Chromium, Firefox and WebKit alike — a motion the engine then dates as it will (WebKit from the
+    // frame drawn before the task, Firefox from early in a long one), not from the frame that first draws it.
+    statesFromNextFrame([this.host]);
     // Out of the top layer once its exit has played; told to open again before that, it stays.
     void this.appear.exit().then((left) => left && finish());
   }
