@@ -158,14 +158,10 @@ export const notchAcrossWidths = (page: Page, { tag, label, widths = NOTCH_WIDTH
           // The outline never crosses the line, the line measured from its glyphs and the gap from a box.
           const crossed = seen.lineEnd - seen.gapEnd;
           if (crossed >= UNIT) out.failures.push(`${where}: the outline crosses the label's line by ${crossed.toFixed(6)}px (${detail})`);
-          // And the gap leaves notch-padding after it. TODO: fail at one unit here too, as at the start, once a wrapped
-          // label's widest line is written no narrower than it is laid out. In Chromium it is written a hair narrower and
-          // laid out a whole unit short: src/primitives/label-lines.ts divides the line's width by a scale, the copy's
-          // box over its computed width, and Chromium serializes a computed width to six significant digits, so where
-          // nothing scales the copy the scale is a hair over 1 (127.453125 px over "127.453px"), the width written for
-          // the gap's label a hair under the line's (124.43738 px for 124.4375) and the label laid out a unit short of it
-          // (124.421875). Until then this side fails at more than one unit.
-          else if (seen.lineEnd + seen.padding - seen.gapEnd > UNIT) out.failures.push(`${where}: the gap leaves ${(seen.gapEnd - seen.lineEnd).toFixed(6)}px after the label's line, less than notch-padding (${detail})`);
+          // And the gap leaves notch-padding after it, to the unit as at the start: a wrapped label's widest line is
+          // written as wide as it is laid out (src/primitives/label-lines.ts reads no scale from a width Chromium
+          // rounds to six digits, which wrote it a hair narrower and laid the gap out a unit short).
+          else if (seen.lineEnd + seen.padding - seen.gapEnd >= UNIT) out.failures.push(`${where}: the gap leaves ${(seen.gapEnd - seen.lineEnd).toFixed(6)}px after the label's line, less than notch-padding (${detail})`);
           // At its start the same: the outline's start piece never reaches the line's first letters, and the gap opens
           // notch-padding before them.
           const reached = seen.gapStart - seen.lineStart;

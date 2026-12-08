@@ -29,7 +29,7 @@ import {
 import { missingValueMessage } from '../../primitives/missing-value.js';
 import { stillMoving } from '../../primitives/auto-height.js';
 import { cancelPhaseRead, readInPhase } from '../../primitives/read-phase.js';
-import { labelLines } from '../../primitives/label-lines.js';
+import { labelLines, noteCopySizes } from '../../primitives/label-lines.js';
 import type { TanreiInputBoxSizeRegistry, TanreiInputBoxVariantRegistry } from '../../registry.js';
 import {
   EMPTY_SEGMENTS,
@@ -1966,8 +1966,12 @@ export class TanreiTextInput extends TanreiElement {
     return copies.length > 0;
   }
 
-  /** TXI-13: the label's lines are measured in the next frame's read phase. */
-  private readonly askLabel = () => {
+  /**
+   * TXI-13: the label's lines are measured in the next frame's read phase; a report of the copies' observer hands their
+   * sizes over first (src/primitives/label-lines.ts: the widths it reports are not rounded).
+   */
+  private readonly askLabel = (entries?: readonly ResizeObserverEntry[]) => {
+    if (entries) noteCopySizes(entries);
     readInPhase(this.labelRead, this.readLabel);
   };
 
