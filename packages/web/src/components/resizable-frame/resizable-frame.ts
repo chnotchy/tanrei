@@ -449,7 +449,7 @@ export class TanreiResizableFrame extends TanreiElement {
    */
   private readonly pressEnd = new DocumentPointerMoves(
     this,
-    () => {},
+    null,
     () => {
       this.pressEnd.follow(false);
       this.held = false;
