@@ -8,6 +8,7 @@ import { carouselStyles, itemStyles } from './carousel.styles.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { playFromThisFrame } from '../../primitives/motion.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { DocumentPointerMoves } from '../../primitives/document-pointer-moves.js';
 
 export type { TanreiCarouselHeroAlignment } from './carousel-geometry.js';
 
@@ -489,6 +490,13 @@ export class TanreiCarousel extends TanreiElement {
   private focusWithin = false;
   private focusLifted = false;
   private pressing = false;
+  /**
+   * CRL-33: how a press on the carousel ends — its release or its cancel, wherever it comes — followed from the press to
+   * its end, heard by the listeners on the window that `DocumentPointerMoves` keeps from the first connection of any
+   * element that hears them: not a pair of the carousel's own added at each connection, nor one at each press (WebKit
+   * on Linux restyles the whole document for each one added or taken off). It follows no move.
+   */
+  private readonly pressEnd = new DocumentPointerMoves(this, null, () => this.#onPointerUp());
   private documentHidden = false;
 
   /** The last reported values, so a debug build reports each once per change. */
@@ -510,8 +518,8 @@ export class TanreiCarousel extends TanreiElement {
     this.stopWatchingMotion ??= watchMotionReduced(this.onMotionChange);
     this.documentHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
     document.addEventListener('visibilitychange', this.onVisibilityChange);
-    window.addEventListener('pointerup', this.onPointerUp, true);
-    window.addEventListener('pointercancel', this.onPointerUp, true);
+    // A press still held when the carousel was taken out and put back holds it until it ends, as before.
+    if (this.pressing) this.pressEnd.follow(true);
     if (this.hasUpdated) {
       this.observeRow();
       this.arrange();
@@ -524,8 +532,6 @@ export class TanreiCarousel extends TanreiElement {
     this.stopWatchingMotion?.();
     this.stopWatchingMotion = null;
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
-    window.removeEventListener('pointerup', this.onPointerUp, true);
-    window.removeEventListener('pointercancel', this.onPointerUp, true);
     this.stopScrolling();
     this.stopClock();
     this.endProgress();
@@ -1159,14 +1165,17 @@ export class TanreiCarousel extends TanreiElement {
   private readonly onPointerDown = (event: PointerEvent) => {
     if (event.pointerType !== 'touch') this.takeOver();
     this.pressing = true;
+    this.pressEnd.follow(true);
     this.syncClock();
   };
 
-  private readonly onPointerUp = () => {
+  /** CRL-33: the press ends, by its release or its cancel: the press hold is lifted. */
+  #onPointerUp() {
+    this.pressEnd.follow(false);
     if (!this.pressing) return;
     this.pressing = false;
     this.syncClock();
-  };
+  }
 
   /** CRL-33: the hover hold; leaving ends a hold that playing lifted. */
   private readonly onPointerEnter = () => {

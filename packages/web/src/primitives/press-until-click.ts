@@ -22,7 +22,7 @@ export class PressUntilClick implements ReactiveController {
     host.addController(this);
     this.ends = new DocumentPointerMoves(
       host,
-      () => {},
+      null,
       () => {
         this.ends.follow(false);
         // The click of this press, if it comes, comes in this task: the press is over in the next one.
