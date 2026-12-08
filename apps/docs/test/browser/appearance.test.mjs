@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { bounded, engines, launch, settlePage } from './launch.mjs';
 import { siteBuilt } from './site-built.mjs';
+import { KEEP_SNACKBARS } from './snackbars-shown.mjs';
 
 register('../vite-shim.mjs', import.meta.url);
 const { strings } = await import('../../src/lib/i18n.ts');
@@ -469,19 +470,17 @@ for (const engine of ENGINES) {
       assert.deepEqual((await root(page)).stored, { mode: 'dark', contrast: 'medium', look: GALLERY_LOOK });
       assert.equal(new URL(page.url()).search, '', 'the address loses the shared names');
 
-      // The copy: a link to this page as it looks now. What a snackbar says is kept as it is shown: a message with no
-      // action leaves by itself 4 s after it is shown, and on a busy runner a read after the copy could come later.
+      // The copy: a link to this page as it looks now. What a snackbar says is kept as it is shown (snackbars-shown.mjs).
       await page.evaluate(() => {
         window.copied = [];
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => void window.copied.push(text) } });
-        window.shown = [];
-        document.addEventListener('toggle', (event) => event.target.localName === 'tanrei-snackbar' && event.newState === 'open' && window.shown.push(event.target.message), true);
       });
+      await page.evaluate(KEEP_SNACKBARS);
       const panel = await openPanel(page);
       await panel.getByRole('button', { name: en.frame.copyLink, exact: true }).click();
       await page.waitForFunction(() => window.copied.length === 1);
       assert.equal(await page.evaluate(() => window.copied[0]), `${origin}${PAGE}?look=${GALLERY_LOOK}&mode=dark&contrast=medium`);
-      await page.waitForFunction((text) => window.shown.includes(text), en.frame.linkCopied);
+      await page.waitForFunction((text) => window.__snackbars.some(({ message }) => message === text), en.frame.linkCopied);
       await context.close();
     });
 

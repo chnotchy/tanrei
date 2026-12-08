@@ -9,9 +9,7 @@
 // The clipboard is the page's own `navigator.clipboard`, replaced before the page's scripts run by one that keeps what
 // it is given (a headless engine lets no page write the system's clipboard): what is asked is what the page writes.
 //
-// What a snackbar says is read in the page as it is shown, not asked for afterwards: a message with no action leaves by
-// itself 4 s after it is shown (the snackbar's short timeout), and on a busy CI runner the steps between the copy and
-// a read of the snackbar took longer than that (it had left, and the read waited 30 s for it in vain).
+// What a snackbar says is kept in the page as it is shown, not asked for afterwards (snackbars-shown.mjs).
 //
 //   pnpm --filter @tanrei/docs build && pnpm --filter @tanrei/docs test:browser
 //   DOCS_ENGINES=chromium node --test test/browser/page-actions.test.mjs   # in one engine (all three by default)
@@ -24,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { serveDist } from './host.mjs';
 import { engines, launch, settlePage } from './launch.mjs';
 import { siteBuilt } from './site-built.mjs';
+import { KEEP_SNACKBARS, snackbarsShown } from './snackbars-shown.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, their room in the six
 // languages, in WebKit, took 135 s in CI.
@@ -60,28 +59,11 @@ const LANGUAGES = [source, ...translations].map(({ dir, lang }) => ({ lang, page
 const en = strings('en').pageActions;
 
 /**
- * A clipboard that keeps what the page writes, in place of the system's, before any script of the page runs; and each
- * snackbar as it is shown (its popover opens): what it says, its status, whether it is in the page's host of
- * snackbars, and the main action's glyph at that moment.
+ * A clipboard that keeps what the page writes, in place of the system's, before any script of the page runs.
  */
 const KEEPING_CLIPBOARD = () => {
   const kept = [];
   window.__copied = kept;
-  window.__told = [];
-  document.addEventListener(
-    'toggle',
-    (event) => {
-      const snackbar = event.target;
-      if (snackbar.localName !== 'tanrei-snackbar' || event.newState !== 'open') return;
-      window.__told.push({
-        message: snackbar.message,
-        status: snackbar.status,
-        inHost: !!snackbar.closest('tanrei-snackbar-host.docs-snackbars'),
-        glyph: document.querySelector('.docs-page-actions-icon')?.textContent ?? null,
-      });
-    },
-    true,
-  );
   const clipboard = {
     async write(items) {
       for (const item of items) kept.push(await (await item.getType('text/plain')).text());
@@ -93,8 +75,8 @@ const KEEPING_CLIPBOARD = () => {
   Object.defineProperty(Navigator.prototype, 'clipboard', { configurable: true, get: () => clipboard });
 };
 
-/** The snackbars shown so far (KEEPING_CLIPBOARD), once one has been. */
-const told = (page) => page.waitForFunction(() => window.__told.length > 0 && window.__told).then((handle) => handle.jsonValue());
+/** Each snackbar as it is shown: what it says, its status, whether it is in the page's host of snackbars, and the main action's glyph at that moment. */
+const SNACKBARS = { host: 'tanrei-snackbar-host.docs-snackbars', read: { glyph: '.docs-page-actions-icon' } };
 
 /** The actions, the head and the title, as boxes. */
 const boxes = (page) =>
@@ -140,6 +122,7 @@ for (const engine of ENGINES) {
     const open = async ({ viewport = WIDE, url = PAGE, scripts = true, javaScriptEnabled = true } = {}) => {
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce', javaScriptEnabled });
       await context.addInitScript(KEEPING_CLIPBOARD);
+      await context.addInitScript(KEEP_SNACKBARS, SNACKBARS);
       const page = await context.newPage();
       if (!scripts) await page.route(/\.m?js(\?|$)/, (route) => route.abort());
       await page.goto(`${origin}${url}`);
@@ -248,7 +231,7 @@ for (const engine of ENGINES) {
         const expected = await (await page.request.get(`${origin}${MARKDOWN}`)).text();
         assert.equal(await page.evaluate(() => window.__copied[0]), expected);
         assert.ok(asked.some((url) => url.endsWith(MARKDOWN)), 'the Markdown is fetched as the press is handled');
-        assert.deepEqual(await told(page), [{ message: en.copiedMessage, status: 'default', inHost: true, glyph: 'check' }], 'one message, in the page’s host, and the main action’s glyph a check while it shows');
+        assert.deepEqual(await snackbarsShown(page), [{ message: en.copiedMessage, status: 'default', inHost: true, glyph: 'check' }], 'one message, in the page’s host, and the main action’s glyph a check while it shows');
       } finally {
         await context.close();
       }
@@ -259,7 +242,7 @@ for (const engine of ENGINES) {
       try {
         await page.route(`${origin}${MARKDOWN}`, (route) => route.fulfill({ status: 404, body: '' }));
         await page.getByRole('button', { name: en.copy, exact: true }).click();
-        assert.deepEqual((await told(page)).map(({ message, status, inHost }) => ({ message, status, inHost })), [{ message: en.copyFailed, status: 'error', inHost: true }]);
+        assert.deepEqual((await snackbarsShown(page)).map(({ message, status, inHost }) => ({ message, status, inHost })), [{ message: en.copyFailed, status: 'error', inHost: true }]);
         assert.equal(await page.evaluate(() => window.__copied.length), 0);
       } finally {
         await context.close();
@@ -288,7 +271,7 @@ for (const engine of ENGINES) {
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => window.__copied.length === 1);
         assert.equal(await page.evaluate(() => window.__copied[0]), claudeCodeCommand);
-        assert.deepEqual((await told(page)).map(({ message, status, inHost }) => ({ message, status, inHost })), [{ message: en.commandCopied, status: 'default', inHost: true }]);
+        assert.deepEqual((await snackbarsShown(page)).map(({ message, status, inHost }) => ({ message, status, inHost })), [{ message: en.commandCopied, status: 'default', inHost: true }]);
         await page.waitForFunction(() => document.querySelector('.docs-page-actions').open === false);
         assert.equal(await trailing.evaluate((button) => button.matches(':focus')), true, 'focus returns to the menu button');
         // Escape closes a menu opened again, and focus comes back to the same button.
