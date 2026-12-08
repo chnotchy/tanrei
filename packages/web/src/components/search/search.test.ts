@@ -23,7 +23,7 @@ import { coveredText } from '../../../test/covered-text.js';
 import { opticalSize } from '../../../test/icons.js';
 import { motionCount, motionEnded } from '../../../test/motions.js';
 import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
-import { type MotionRun, entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { holdClock } from '../../../test/page-clock.js';
 import { type Probe, sampleFrames } from '../../../test/frames.js';
@@ -1200,16 +1200,16 @@ test.describe('opening and closing', () => {
   test('SRC-23, SRC-41: a search in the page’s markup with expanded is there in its first frame — its docked, full-screen or dialog view plays no entrance, nor does a scrim — and one mounted expanded after the first paint brings its view in with it (MOT-4)', async ({ page }) => {
     await page.setViewportSize({ width: 720, height: 480 });
     // The docked view grows in by an animation of its own (`view-open`); the full-screen and dialog views are a modal
-    // `<dialog>`, which fades in (with its scrim, WebKit naming no pseudo-element for it).
-    const entering = (runs: MotionRun[]) => [...entrances(runs), ...runs.filter((run) => run.name === 'view-open')];
+    // `<dialog>`, which fades in (with its scrim, WebKit naming no pseudo-element for it). Each is a surface that appears
+    // (test/mounted-open.ts), read from its first frame.
     for (const id of ['docked', 'full-screen', 'dialog-results']) {
       const fixture = spec.fixtures.find((f) => f.id === id)!;
       const atLoad = await loadOpen(page, spec, { icons: true, fixtures: [{ ...fixture, props: { ...fixture.props, inline: false } }] });
-      expect(entering(atLoad), `${id} in the page’s markup`).toEqual([]);
-      expectDrawnFromFirstFrame(page, `${id} in the page’s markup`, { drawn: id !== 'docked' });
+      expect(entrances(atLoad), `${id} in the page’s markup`).toEqual([]);
+      expectDrawnFromFirstFrame(page, `${id} in the page’s markup`);
       expect(await prop(host(page, id), 'expanded')).toBe(true);
       await mountOpenAgain(page);
-      expect(entering(await runsAtRest(page)), `${id} mounted after the first paint`).not.toEqual([]);
+      expect(entrances(await runsAtRest(page)), `${id} mounted after the first paint`).not.toEqual([]);
     }
   });
 
