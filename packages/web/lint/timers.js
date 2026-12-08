@@ -9,6 +9,7 @@
 //   a motion held to the next frame  `startFromNextFrame()`, `startTogetherFromNextFrame()` (motion.ts)
 //   a motion's end                   `AppearController`, `AnimatedSize` (motion.ts): its transitions' own `finished`
 //   what moves under an overlay      `FollowController` (follow.ts)
+//   a press until its click          `PressUntilClick` (press-until-click.ts): or the task after it ends, if none comes
 //   a wait the spec names            `ShowDelay`, `PressController`, `PausedAnnouncement` (show-delay.ts, press.ts,
 //                                    paused-announcement.ts); a new one goes into a primitive first
 //
@@ -41,7 +42,7 @@ export const TIMERS = new Map([
   ],
   [
     'setTimeout',
-    'A motion\'s end is its own `finished` (`AppearController`, `AnimatedSize`, src/primitives/motion.ts), never a duration waited out. A wait the spec names is a controller in src/primitives/ that owns it (`ShowDelay`, `PressController`, `PausedAnnouncement`): a new one goes into a primitive first. For what is not in place yet, read it when it is: `readTogether()` (src/primitives/read-together.ts) or `readInPhase()` (src/primitives/read-phase.ts).',
+    'A motion\'s end is its own `finished` (`AppearController`, `AnimatedSize`, src/primitives/motion.ts), never a duration waited out. A wait the spec names is a controller in src/primitives/ that owns it (`ShowDelay`, `PressController`, `PausedAnnouncement`): a new one goes into a primitive first. A press answered as it came down, whose click is not answered again, is held until that click — or the task after the press ends — by `PressUntilClick` (src/primitives/press-until-click.ts). For what is not in place yet, read it when it is: `readTogether()` (src/primitives/read-together.ts) or `readInPhase()` (src/primitives/read-phase.ts).',
   ],
   ['setInterval', 'A repeated wait the spec names is a controller in src/primitives/ that owns it, as `ShowDelay` and `PressController` own theirs: a new one goes into a primitive first. A motion is a CSS transition or animation, never stepped by a timer.'],
   ['requestIdleCallback', 'Work put off until the page is idle has no moment a test can hold, and an engine (WebKit) has no idle callback: read with the turn, `readTogether()` (src/primitives/read-together.ts), or in the frame\'s read phase, `readInPhase()` (src/primitives/read-phase.ts).'],

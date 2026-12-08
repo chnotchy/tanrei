@@ -51,6 +51,7 @@ import { FocusedStop, disabledWaitsWhileFocused } from '../../primitives/disable
 import { focusedAtFirst } from '../../primitives/autofocus.js';
 import { TanreiElement } from '../../primitives/element.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { PressUntilClick } from '../../primitives/press-until-click.js';
 
 /** The three looks of the input box (`comp.input-box`): a filled box whose label is the row of the Field that frames it (`stacked`), or the label floating inside a `filled` or `outlined` box. A design system may leave some out or add values. */
 export type TanreiSelectVariant = keyof TanreiInputBoxVariantRegistry;
@@ -331,7 +332,7 @@ export class TanreiSelect extends TanreiElement {
   /** What opened the list last: a key shows the active option's focus indicator, a press does not (SEL-32). */
   private byKeyboard = false;
   /** A mouse press on the container was answered as it went down: the click that follows it is not a second press. */
-  private pressed = false;
+  private readonly mousePress = new PressUntilClick(this);
   /** SEL-64: what left the element with the frame has been reported for this element. */
   private reportedLeft = false;
   private unregister: (() => void) | null = null;
@@ -697,25 +698,15 @@ export class TanreiSelect extends TanreiElement {
 
   #onPointerDown(event: PointerEvent) {
     if (event.pointerType !== 'mouse' || event.button !== 0) return;
-    this.pressed = true;
-    // A press that ends somewhere else brings no click: it is over once the pointer is lifted.
-    const over = () => {
-      window.removeEventListener('pointerup', over, true);
-      window.removeEventListener('pointercancel', over, true);
-      setTimeout(() => (this.pressed = false), 0);
-    };
-    window.addEventListener('pointerup', over, true);
-    window.addEventListener('pointercancel', over, true);
+    // A press that ends somewhere else brings no click: it is over in the task after the pointer is lifted.
+    this.mousePress.begin();
     this.toggleByPress();
   }
 
   /** A touch, a pen and assistive technology press with a click; a mouse press was answered as it went down. */
   #onClick(event: MouseEvent) {
-    if (this.pressed) {
-      this.pressed = false;
-      // The click of that mouse press; a click made by script or by assistive technology (detail 0) is a press of its own.
-      if (event.detail > 0) return;
-    }
+    // The click of that mouse press; a click made by script or by assistive technology (detail 0) is a press of its own.
+    if (this.mousePress.take() && event.detail > 0) return;
     this.toggleByPress();
   }
 

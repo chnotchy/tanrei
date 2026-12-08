@@ -72,6 +72,7 @@ import { PointerMovedController } from '../../primitives/pointer-moved.js';
 import { DelegatedAriaWriter, delegatesAria, holdsProductName, nameHost, namedByProduct, syncDelegation } from '../../primitives/delegated-aria.js';
 import { DEBUG } from '../../primitives/debug.js';
 import { DocumentPointerMoves } from '../../primitives/document-pointer-moves.js';
+import { PressUntilClick } from '../../primitives/press-until-click.js';
 
 /** Where the surface goes against the anchor. A closed set; an unknown value is drawn as `bottom-start` (MNU-14). */
 export type TanreiMenuPlacement = MenuPlacement;
@@ -1530,8 +1531,11 @@ export class TanreiMenu extends TanreiElement {
   /** MNU-45: the items the pointer crossed on its way, which are not drawn hovered, and the pause that ends the way. */
   private readonly crossed = new Set<TanreiMenuRowBase>();
   private pause: ReturnType<typeof setTimeout> | null = null;
-  /** MNU-47: the click of a press that closed a covering submenu activates nothing. */
-  private swallowClick = false;
+  /**
+   * MNU-47: the click of a press that closed a covering submenu activates nothing — the press is held until its click,
+   * or the task after it ends where none comes.
+   */
+  private readonly coveredPress = new PressUntilClick(this);
   /** The menu itself is placing focus (MNU-1, MNU-43): that is not the person moving it to another item (MNU-48). */
   private placing = false;
   /**
@@ -2101,7 +2105,7 @@ export class TanreiMenu extends TanreiElement {
     this.stopResting();
     this.endAim();
     this.pointerItem = null;
-    this.swallowClick = false;
+    this.coveredPress.end();
   }
 
   /**
@@ -2204,41 +2208,20 @@ export class TanreiMenu extends TanreiElement {
    * the submenu — the way back for a person with no keyboard — and activates nothing.
    */
   private readonly onPointerDown = (event: PointerEvent) => {
-    this.swallowClick = false;
+    this.coveredPress.end();
     if (!this.open) return;
     const { level } = this.locate(event);
     const covering = level ? this.openIn(level).find((submenu) => submenu.overlap) : undefined;
     if (!covering) return;
     event.preventDefault();
     event.stopPropagation();
-    this.swallowClick = true;
-    // The click of this press follows its pointerup at once; a press that ends elsewhere has none to swallow.
-    this.coveredPressEnded = () => setTimeout(() => (this.swallowClick = false));
-    this.coveredPress.follow(true);
+    // A press that ends elsewhere, or is cancelled, has no click to swallow.
+    this.coveredPress.begin();
     this.closeSubmenu(covering, true, 'pointer');
   };
 
-  /** MNU-47: what the end of a press that closed a covering submenu does, set as the press comes down. */
-  private coveredPressEnded: (() => void) | null = null;
-  /**
-   * MNU-47: how a press that closed a covering submenu ends — its release or its cancel, whichever comes first, both heard
-   * by the listeners `DocumentPointerMoves` keeps from the connection, never a pair added for each press (the one the
-   * press did not end with would stay behind, and WebKit on Linux restyles the whole document for each).
-   */
-  private readonly coveredPress = new DocumentPointerMoves(
-    this,
-    () => {},
-    () => {
-      this.coveredPress.follow(false);
-      const ended = this.coveredPressEnded;
-      this.coveredPressEnded = null;
-      ended?.();
-    },
-  );
-
   private readonly onClickCapture = (event: MouseEvent) => {
-    if (!this.swallowClick) return;
-    this.swallowClick = false;
+    if (!this.coveredPress.take()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };

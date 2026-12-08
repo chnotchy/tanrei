@@ -95,6 +95,8 @@
 //                 disabled anchor), readDestination() / readTarget() / linkRel() (what a destination is), LINK_MARK,
 //                 DISABLED and styledAsAnchorToo() (the anchor is the same styled part)
 //   after-click — afterClick(): `change` after the `click` has gone through the page, as a native checkbox (CHP-11, BTN-14)
+//   press-until-click — PressUntilClick: a press answered as it came down, held until its click, or the task after it
+//                 ends where none comes (MNU-47, SEL-23). Imported from its own module, not from here.
 //   long-press  — TOUCH_SLOP and LONG_PRESS, the platform's where it names none (LST-36, MNU-60), and swallowRelease():
 //                 the press under way ends where something opened under it, its release and click going no further
 //                 (TIP-13, MNU-60)

@@ -91,7 +91,6 @@ marquee-text/marquee-text.ts TanreiMarqueeText.startViews setTimeout
 marquee-text/marquee-text.ts TanreiMarqueeText.startViews setTimeout
 marquee-text/marquee-text.ts TanreiMarqueeText.startViews setTimeout
 menu/menu.ts TanreiMenu.hover setTimeout
-menu/menu.ts TanreiMenu.onPointerDown setTimeout
 menu/menu.ts TanreiMenu.onPointerMove setTimeout
 menu/menu.ts TanreiMenu.onAreaPress setTimeout
 menubar/menubar.ts TanreiMenubarMenu.firstUpdated requestAnimationFrame
@@ -132,7 +131,6 @@ search/search.ts TanreiSearch.constructor queueMicrotask
 segmented-button/segmented-button.ts TanreiSegment.connectedCallback requestAnimationFrame
 segmented-button/segmented-button.ts TanreiSegment.connectedCallback requestAnimationFrame
 select/select.ts TanreiSelect.present requestAnimationFrame
-select/select.ts TanreiSelect.#onPointerDown setTimeout
 side-sheet/side-sheet.ts TanreiSideSheet.onPointerUp setTimeout
 side-sheet/side-sheet.ts TanreiSideSheet.onPointerUp requestAnimationFrame
 side-sheet/side-sheet.ts TanreiSideSheet.show requestAnimationFrame
