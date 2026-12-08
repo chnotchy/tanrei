@@ -29,7 +29,8 @@
 // same task as the boxes: its start edge from the anchor's, the room from its end edge to the window's edge and its top,
 // in each frame. The edges drawn in the frame of a change must be where they settle: a frame count misses an edge a
 // frame late when the frame of the change draws nothing new and the next draws it all. And the start edge must settle
-// where the subject says its placement puts it (`placedStart`): a surface drawn at the wrong edge in the frame of a
+// where the subject says its placement puts it (`placedStart`), or, where its placement aligns its end edge with the
+// anchor's instead (a FAB menu's items), the end edge (`placedEnd`): a surface drawn at the wrong edge in the frame of a
 // change, and left there, passes the comparison with where it settles. Each anchor stands away from the window's
 // edges, in either direction, so that the window's margin moves no surface off the edge it is placed at. A subject that
 // places a further surface against another anchor (`surfaces`: a submenu, against the menu's surface) has its edges read
@@ -125,6 +126,13 @@ interface Subject {
    * start edges align. The edge each change settles at is compared with it, within half a pixel.
    */
   placedStart?: number;
+  /**
+   * For a subject whose placement aligns the surface's end edge with the anchor's instead (a FAB menu's items, FBM-13,
+   * FBM-22), where that end edge settles: in drawn CSS pixels from the anchor's end edge toward the end
+   * (`Edges.toEnd`), 0 where their end edges align. Its start edge then moves with the surface's width, as its
+   * placement says. A placed subject states one of the two.
+   */
+  placedEnd?: number;
   /**
    * The page's own resize observer watches a box of the page's around the element, as tall as the element: a product
    * that lays out by the size of what holds the element. A size the element writes in its report changes that box after
@@ -224,7 +232,8 @@ interface Placed {
  * included, has the edges of its surface read in each frame (`Edges`), and those drawn in the frame of a change must be
  * where they settle. A frame count misses an edge a frame late when the frame of the change draws nothing new and the
  * next one draws it all, or when the edge is the only thing late. Every such subject states where the start edge
- * settles (`placedStart`), which that comparison cannot see: an edge drawn wrong from the frame of a change on.
+ * settles (`placedStart`), or the end edge where its placement aligns that one (`placedEnd`), which that comparison
+ * cannot see: an edge drawn wrong from the frame of a change on.
  */
 const PLACED: Record<string, Placed> = {
   // MNU-2, MNU-32.
@@ -296,11 +305,6 @@ interface Fit {
 interface Fitted {
   length: number;
   shown: number;
-  /**
-   * Known to settle elsewhere after this change, where and why: the check then expects what it settles at now, and
-   * fails once it settles as stated, to have the mark taken off.
-   */
-  known?: { length: number; shown: number; why: string };
 }
 
 const placedOf = (subject: Subject): Placed | undefined => {
@@ -865,6 +869,117 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
+    // Below the start of the element it wraps (TIP-22), away from the window's edges. The tooltip writes its container's
+    // `left`, so right to left — its start edge at the element's right edge (TIP-20) — a container that changes width
+    // must be placed again in the frame of the change: its text, a property, and the page's rule on its text, heard by
+    // nothing but the report of the container, change its width; the box's width moves the element, right to left, and
+    // the container with it (TIP-9). The direction also flips while it is shown (TIP-19).
+    name: 'tooltip, below the start of the element it wraps, whose text changes width, in either direction (TIP-9, TIP-19, TIP-20, TIP-22)',
+    tag: 'tanrei-tooltip',
+    props: { text: 'Move to trash', placement: 'bottom-start', open: true },
+    html: '<tanrei-button variant="outlined" style="margin-inline-start: 200px">Delete</tanrei-button>',
+    placedStart: 0,
+    width: 640,
+    height: 120,
+    fill: false,
+    steps: [
+      { props: { text: 'Move the selected files to the trash' } },
+      { props: { text: 'Move to trash' } },
+      { dir: 'rtl' },
+      { props: { text: 'Move the selected files to the trash' } },
+      { props: { text: 'Move to trash' } },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 2px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 6px }' },
+      { width: 520 },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 1px }' },
+      { width: 640 },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 2px }' },
+      { sheet: '' },
+      { zoom: 1.5 },
+      { dir: 'rtl' },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 2px }' },
+      { width: 560 },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { zoom: 1 },
+      { width: 640 },
+    ],
+  },
+  {
+    // Its view under the bar, as wide as the bar and aligned with it (SRC-7), away from the window's edges. The search
+    // writes the view's `left` and its width from the bar's box, so right to left — the bar's right edge moving with
+    // the box's width — the view must be placed and sized again in the frame of the change. The direction also flips
+    // while the view is shown (SRC-31).
+    name: 'search, docked, its view under a bar whose width changes, in either direction (SRC-7, SRC-31)',
+    tag: 'tanrei-search',
+    props: { label: 'Search mail', placeholder: 'Search mail', value: 'inv', expanded: true, clearLabel: 'Clear search' },
+    html: '<tanrei-search-suggestion value="invoices" headline="invoices"></tanrei-search-suggestion><tanrei-search-suggestion value="invoice template" headline="invoice template"></tanrei-search-suggestion>',
+    style: 'margin-inline-start: 40px; inline-size: calc(100% - 80px)',
+    placedStart: 0,
+    width: 560,
+    height: 120,
+    steps: [
+      { width: 400 },
+      { width: 560 },
+      { dir: 'rtl' },
+      { width: 400 },
+      { width: 640 },
+      { width: 480 },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { zoom: 1.5 },
+      { width: 400 },
+      { width: 560 },
+      { dir: 'ltr' },
+      { zoom: 1 },
+      { window: { width: 900, height: 500 } },
+      { dir: 'rtl' },
+      { width: 400 },
+      { window: { width: 1280, height: 720 } },
+      { width: 560 },
+      { dir: 'ltr' },
+    ],
+  },
+  {
+    // Its items above the toggle, every item's end edge on the toggle's (FBM-13): right to left, its left edge
+    // (FBM-22), which is the edge the FAB menu writes (`left`), so its start edge moves with the list's width, as its
+    // placement says, and its end edge stays. The page's rule on the items' labels changes their width alone, heard by
+    // nothing but the report of the list; the box's width moves the toggle, right to left, and the list with it.
+    name: 'FAB menu, open, its items above the toggle, whose labels the page restyles, in either direction (FBM-13, FBM-22)',
+    tag: 'tanrei-fab-menu',
+    props: { open: true, label: 'Create' },
+    html: '<span slot="icon">add</span><tanrei-fab-menu-item label="Document" icon="description"></tanrei-fab-menu-item><tanrei-fab-menu-item label="Folder" icon="create_new_folder"></tanrei-fab-menu-item><tanrei-fab-menu-item label="Upload" icon="upload"></tanrei-fab-menu-item>',
+    style: 'margin-block-start: 280px; margin-inline-start: 240px',
+    placedEnd: 0,
+    width: 640,
+    height: 360,
+    fill: false,
+    steps: [
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 2px }' },
+      { sheet: '' },
+      { dir: 'rtl' },
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 2px }' },
+      { sheet: '' },
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 6px }' },
+      { width: 520 },
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 1px }' },
+      { width: 640 },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { dir: 'rtl' },
+      { zoom: 1.5 },
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 2px }' },
+      { width: 560 },
+      { sheet: '' },
+      { dir: 'ltr' },
+      { zoom: 1 },
+      { width: 640 },
+    ],
+  },
+  {
     name: 'date-time-picker, inline (DTM-10, DTM-34)',
     tag: 'tanrei-date-time-picker',
     props: { open: true, inline: true, presentation: 'docked', mode: 'date-time', value: '2026-08-17T07:30', today: '2026-09-24', locale: 'en-US', label: 'Select date and time', dateLabel: 'Date', hourLabel: 'Hour', minuteLabel: 'Minute', periodLabel: 'Period', confirmLabel: 'OK', cancelLabel: 'Cancel', previousMonthLabel: 'Previous month', nextMonthLabel: 'Next month', yearViewLabel: 'Choose a year', todayLabel: 'Today', wheelsLabel: 'Wheels', dialLabel: 'Dial', entryModeLabel: 'Time input' },
@@ -1372,6 +1487,8 @@ type Applied = { frames: number; errors: number; edges: (Edges | null)[]; surfac
 interface Edges {
   /** From the anchor's start edge to the surface's start edge, toward the end. */
   start: number;
+  /** From the anchor's end edge to the surface's end edge, toward the end. */
+  toEnd: number;
   /** From the surface's end edge to the window's end edge: the room the window's margin keeps. */
   end: number;
   /** From the anchor's top to the surface's top. */
@@ -1454,6 +1571,7 @@ function setUp({ placed, surfaces, fit, ...subject }: Omit<Subject, 'steps' | 'n
     const { a, s, rtl } = drawn;
     return {
       start: round(rtl ? a.right - s.right : s.left - a.left),
+      toEnd: round(rtl ? a.left - s.left : s.right - a.right),
       end: round(rtl ? s.left : document.documentElement.clientWidth - s.right),
       block: round(s.top - a.top),
     };
@@ -1642,11 +1760,11 @@ function lateEdges(frames: (Edges | null)[]): { first: Edges | null; settled: Ed
 }
 
 /**
- * Where the start edge settles after a change, where that is not `expected` within half a pixel: `undefined` where it
- * is. No frame read, or a surface not drawn where it settles, is reported too (`null`).
+ * Where the start edge (or the end edge, `toEnd`) settles after a change, where that is not `expected` within half a
+ * pixel: `undefined` where it is. No frame read, or a surface not drawn where it settles, is reported too (`null`).
  */
-function misplacedStart(frames: (Edges | null)[], expected: number): { settled: number | null } | undefined {
-  const settled = frames.at(-1)?.start ?? null;
+function misplacedEdge(frames: (Edges | null)[], edge: 'start' | 'toEnd', expected: number): { settled: number | null } | undefined {
+  const settled = frames.at(-1)?.[edge] ?? null;
   return settled !== null && Math.abs(settled - expected) <= 0.5 ? undefined : { settled };
 }
 
@@ -1685,7 +1803,7 @@ test.describe('resize observer reports write no size', () => {
   for (const subject of SUBJECTS) {
     test(`${subject.name}: in a box of fixed size whose width, text, direction and zoom change, no frame leaves a change of size undelivered — the browser reports no "ResizeObserver loop" error`, async ({ page }) => {
       test.fail(!!subject.known, subject.known);
-      if (placedOf(subject)) expect(subject.placedStart, 'a subject that places a surface states where its start edge settles (placedStart)').toBeDefined();
+      if (placedOf(subject)) expect([subject.placedStart, subject.placedEnd].filter((each) => each !== undefined), 'a subject that places a surface states where its start edge settles (placedStart), or its end edge where its placement aligns that one (placedEnd)').toHaveLength(1);
       if (subject.surfaces) expect(placedOf(subject), 'a subject that names further surfaces places one (PLACED)').toBeDefined();
       const spec = loadSpec(subject.spec ?? subject.tag.replace(/^tanrei-/, ''));
       const pageErrors: string[] = [];
@@ -1720,12 +1838,13 @@ test.describe('resize observer reports write no size', () => {
         expect.soft(late, `the changes after which ${placed.surface} is drawn in its first frame other than where it settles against ${placed.anchor}`).toEqual([]);
         // And where it settles is where its placement puts it: a surface drawn at another edge from the frame of a
         // change on passes the check above. Soft too.
-        const expected = subject.placedStart ?? Number.NaN;
+        const [edge, expected] = subject.placedEnd === undefined ? (['start', subject.placedStart ?? Number.NaN] as const) : (['toEnd', subject.placedEnd] as const);
         const misplaced = [
-          { change: 'drawn first', ...misplacedStart(mountEdges, expected) },
-          ...seen.steps.map(({ edges }, i) => ({ change: JSON.stringify(subject.steps[i]), ...misplacedStart(edges, expected) })),
+          { change: 'drawn first', ...misplacedEdge(mountEdges, edge, expected) },
+          ...seen.steps.map(({ edges }, i) => ({ change: JSON.stringify(subject.steps[i]), ...misplacedEdge(edges, edge, expected) })),
         ].filter((each) => 'settled' in each);
-        expect.soft(misplaced, `the changes after which ${placed.surface}'s start edge settles other than ${expected}px from ${placed.anchor}'s start edge`).toEqual([]);
+        const named = edge === 'start' ? 'start' : 'end';
+        expect.soft(misplaced, `the changes after which ${placed.surface}'s ${named} edge settles other than ${expected}px from ${placed.anchor}'s ${named} edge`).toEqual([]);
         for (const [i, surface] of (subject.surfaces ?? []).entries()) {
           // Read from the first frame the placed surface is drawn in, as it is (`mountEdges`).
           const first = seen.mountSurfaces[i]!.slice(seen.mountSurfaces[i]!.length - mountEdges.length);
@@ -1763,12 +1882,10 @@ test.describe('resize observer reports write no size', () => {
           })),
         ].map(({ change, frames, expected }) => ({ change, expected, settled: frames.at(-1) ?? null }));
         test.info().annotations.push({ type: 'fit', description: JSON.stringify(changes.map(({ settled }) => (settled ? `${settled.length}/${settled.shown}` : null))) });
-        // Where it is known to settle elsewhere, what it settles at now (`Fitted.known`): one that settles as stated is
-        // reported too, to have the mark taken off. Soft, so that the frame count below is reported for the same run; it
-        // fails the test all the same.
-        const as = (settled: Fitted | null, { length, shown }: Omit<Fitted, 'known'>) => !!settled && Math.abs(settled.length - length) <= 0.5 && settled.shown === shown;
-        const otherwise = changes.filter(({ expected, settled }) => !as(settled, expected.known ?? expected));
-        expect.soft(otherwise, `the changes after which ${fit.box} settles at another length, or shows another number of items, than the subject says, or than it is known to (one marked known that settles as stated has the mark taken off)`).toEqual([]);
+        // Soft, so that the frame count below is reported for the same run; it fails the test all the same.
+        const as = (settled: Fitted | null, { length, shown }: Fitted) => !!settled && Math.abs(settled.length - length) <= 0.5 && settled.shown === shown;
+        const otherwise = changes.filter(({ expected, settled }) => !as(settled, expected));
+        expect.soft(otherwise, `the changes after which ${fit.box} settles at another length, or shows another number of items, than the subject says`).toEqual([]);
       }
       expect(seen.mount, 'the frames that changed what it draws from the first one it is drawn in').toBe(1);
       // Each change is drawn whole in the frame of the change: nothing it draws changes again in a later frame.

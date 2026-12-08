@@ -29,6 +29,8 @@ scratch/
 # ── Build outputs (derived; regenerate, never commit) ───────────────────
 node_modules/
 dist/
+# The lock a test run holds while it builds the dist/ beside it (packages/tools/src/built-before-tests.js).
+dist.lock/
 .turbo/
 .astro/
 *.tsbuildinfo

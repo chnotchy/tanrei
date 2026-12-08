@@ -18,6 +18,7 @@ import { serveDist } from './host.mjs';
 import { engines, launch, outstanding, settlePage } from './launch.mjs';
 import { SETTLE } from './waits.mjs';
 import { siteBuilt } from './site-built.mjs';
+import { KEEP_SNACKBARS } from './snackbars-shown.mjs';
 
 // Each test's limit, the backstop for a wait with none of its own (launch.mjs): the slowest, the preview’s five
 // screens, took 64 s in CI.
@@ -58,17 +59,10 @@ const box = (page, selector) => page.locator(selector).first().evaluate((el) => 
 const layer = (page) => page.evaluate(() => window.tanreiStudio.getLayer());
 const param = (page) => page.evaluate(() => new URLSearchParams(location.hash.slice(1)).get('layer'));
 /**
- * From now on, what each snackbar says as it is shown (`window.shown`), not read afterwards: a message with no action
- * leaves by itself 4 s after it is shown (the snackbar's short timeout), and on a busy runner a read after the action
- * that shows it could come later. Over the open Export sheet a snackbar is shown inside the sheet's modal dialog, in its
- * shadow root, where a `toggle` (which does not cross a shadow root) never reaches the document: both are listened to.
+ * From now on, each snackbar as it is shown (snackbars-shown.mjs), not read afterwards. Over the open Export sheet a
+ * snackbar is shown inside the sheet's modal dialog, in its shadow root, which is listened to as the document is.
  */
-const keepSnackbars = (page) =>
-  page.evaluate(() => {
-    window.shown = [];
-    const keep = (event) => event.target.localName === 'tanrei-snackbar' && event.newState === 'open' && window.shown.push(event.target.message);
-    for (const root of [document, document.querySelector('[data-export-sheet]')?.shadowRoot]) root?.addEventListener('toggle', keep, true);
-  });
+const keepSnackbars = (page) => page.evaluate(KEEP_SNACKBARS, { within: ['[data-export-sheet]'] });
 /** Choose a base system, as a person does: the rail's Base system, then its radio button. */
 const chooseBase = async (page, id) => {
   if (!(await page.locator('[data-panel="base"]').count())) await page.locator('[data-rail] [data-row="base"]').click();
@@ -625,9 +619,9 @@ for (const engine of ENGINES) {
         await page.locator('[data-export-copy-link]').click();
         // (Copied, or — where the engine refuses the clipboard — where the link is.)
         const answers = ['Link copied.', 'Couldn’t copy the link. It’s this page’s address — copy it from your browser’s address bar.'];
-        const snackbar = await page.waitForFunction((answers) => answers.includes(window.shown.at(-1)) && window.shown.at(-1), answers, { timeout: 5000 }).then(
+        const snackbar = await page.waitForFunction((answers) => answers.includes(window.__snackbars.at(-1)?.message) && window.__snackbars.at(-1).message, answers, { timeout: 5000 }).then(
           (handle) => handle.jsonValue(),
-          () => page.evaluate(() => window.shown.at(-1)),
+          () => page.evaluate(() => window.__snackbars.at(-1)?.message),
         );
         assert.ok(answers.includes(snackbar), 'the snackbar says what was done');
         if (engine === 'chromium') {
@@ -660,9 +654,9 @@ for (const engine of ENGINES) {
           await page.waitForFunction(() => document.querySelector('[data-export-sheet]').open);
           await keepSnackbars(page);
           await page.locator('[data-export-copy-link]').click();
-          const messages = await page.waitForFunction((said) => window.shown.includes(said) && window.shown, said, { timeout: 5000 }).then(
+          const messages = await page.waitForFunction((said) => window.__snackbars.some(({ message }) => message === said) && window.__snackbars.map(({ message }) => message), said, { timeout: 5000 }).then(
             (handle) => handle.jsonValue(),
-            () => page.evaluate(() => window.shown),
+            () => page.evaluate(() => window.__snackbars.map(({ message }) => message)),
           );
           assert.ok(messages.includes(said), `the snackbar says where the link is: ${JSON.stringify(messages)}`);
           await page.keyboard.press('Escape');

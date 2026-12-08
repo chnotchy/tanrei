@@ -12,7 +12,7 @@ import { watchTransitions, transitionsRun } from '../../../test/transitions.js';
 import { appearProbe, bezierOf, expectAppearStart, expectExitEnd, expectSlideExitEnd, expectSlidOnly, resolveEasing, sheetProbe, slidOut } from '../../../test/appear.js';
 import { type Frames, type Probe, expectAnimated, expectNoFlicker, freezeFirstFrame, sampleFrames } from '../../../test/frames.js';
 import { EVERY_ANIMATION, expectFromNextFrame, motionEnded } from '../../../test/motions.js';
-import { entrances, loadOpen } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen } from '../../../test/mounted-open.js';
 import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
 import { type DocumentOptions, type Fixture, type FixtureItem, type MountOptions, dialogWindow, fixturesDocument, iconFaceArrives, innerStrokeAtEdges, loadSpec, mountFixtures, resolveColor, resolveToken, tab, tabTo, rootTokens, withoutIconFont, isRobotoMonoGlyphWarning } from '../../../test/harness.js';
 import { expectBaseline } from '../../../test/baseline.js';
@@ -479,6 +479,7 @@ test.describe('presentation and focus', () => {
     expect(await native.evaluate((el) => (el as HTMLDialogElement).open)).toBe(true);
     expect(await native.evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).scale])).toEqual(['1', 'none']);
     expect(entrances(atLoad)).toEqual([]);
+    expectDrawnFromFirstFrame(page);
   });
 
   test('DLG-13, DLG-10, MOT-3: a dialog in the page\'s markup with open whose actions are stacked (laid out again as it opens) starts no motion at all as the page loads — its scrim does not fade in either', async ({ page }) => {
@@ -486,6 +487,7 @@ test.describe('presentation and focus', () => {
       await page.setViewportSize(dialogWindow(id));
       const atLoad = await loadOpen(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => f.id === id) });
       expect(atLoad, `${id} in the page’s markup`).toEqual([]);
+      expectDrawnFromFirstFrame(page, `${id} in the page’s markup`);
       const scrim = await dialog(page, id).evaluate((el) => getComputedStyle(el, '::backdrop').opacity);
       expect(scrim, `${id}: the scrim is drawn whole`).toBe('1');
     }

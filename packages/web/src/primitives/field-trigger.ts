@@ -1,5 +1,5 @@
 import { type CSSResult, type ReactiveController, type ReactiveControllerHost, type TemplateResult, html, nothing, unsafeCSS } from 'lit';
-import { labelLines } from './label-lines.js';
+import { labelLines, noteCopySizes } from './label-lines.js';
 import { outlineGap } from './outline-gap.js';
 import { cancelPhaseRead, readInPhase } from './read-phase.js';
 import { productText } from '../styles/product-text.js';
@@ -492,8 +492,9 @@ export class FloatingLabelController implements ReactiveController {
     else this.ask();
   }
 
-  /** Measures in the next frame's read phase. */
-  private readonly ask = () => {
+  /** Measures in the next frame's read phase; a report of the copies' observer hands their sizes over first. */
+  private readonly ask = (entries?: readonly ResizeObserverEntry[]) => {
+    if (entries) noteCopySizes(entries);
     readInPhase(this, this.read);
   };
 
