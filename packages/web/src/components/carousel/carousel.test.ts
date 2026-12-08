@@ -23,6 +23,7 @@ import { contrastChecked } from '../../../test/contrast-checked.js';
 import { type Frame, type Frames, expectAnimated, sampleFrames } from '../../../test/frames.js';
 import { bezierOf, cubicBezier, resolveEasing } from '../../../test/appear.js';
 import { restyle } from '../../../test/restyle.js';
+import { rewrite } from '../../../test/frame-asked.js';
 import { countListeners, listenersCounted } from '../../../test/window-listeners.js';
 
 const spec = loadSpec('carousel');
@@ -2966,6 +2967,40 @@ test.describe('behavior', () => {
     await away(page);
     expect(await listenersCounted(page)).toEqual([]);
   });
+
+  for (const end of ['pointerup', 'pointercancel'] as const) {
+    test(`CRL-33: a carousel taken out and put back while a press holds it stays held until that press ends — here its ${end === 'pointerup' ? 'release' : 'cancel'} on the window — and the time then goes on from where it held, as after a press it was never taken out in`, async ({ page }) => {
+      // The carousel's disconnection stops it hearing how the press ends; its connection, with the press still held,
+      // has it hear that again. Without that, the press would hold autoplay for good once the carousel was put back.
+      await clockPage(page, only('autoplay'));
+      const id = 'autoplay';
+      const every = await interval(page);
+      const s = await step(page, id);
+      // A touch, which no hover comes with, still down while the carousel is moved.
+      const touch = (type: string) =>
+        carousel(page, id).evaluate((el, t) => {
+          const init = { bubbles: true, composed: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0 };
+          (t === 'pointerdown' ? el : window).dispatchEvent(new PointerEvent(t, init));
+        }, type);
+      await page.clock.runFor(every / 2);
+      await touch('pointerdown');
+      // Taken out, then put back where it stood, the press still down.
+      await rewrite(carousel(page, id), (el) => {
+        const [parent, next] = [el.parentNode!, el.nextSibling];
+        el.remove();
+        parent.insertBefore(el, next);
+      });
+      expect(await carousel(page, id).evaluate((el) => el.isConnected)).toBe(true);
+      await page.clock.runFor(every * 2);
+      expect(await offset(page, id), 'held by the press it was taken out and put back in').toBe(0);
+      // The press ends on the window: the hold ends, and the time goes on from where it held — half an interval to go.
+      await touch(end);
+      await page.clock.runFor(every / 2 - 100);
+      expect(await offset(page, id), 'not yet').toBe(0);
+      await page.clock.runFor(200);
+      await expect.poll(() => offset(page, id), `its ${end} ends the hold`).toBe(s);
+    });
+  }
 
   test('CRL-33: pressing play lifts the hover and focus holds in effect until the pointer and focus leave and come back', async ({ page }) => {
     await clockPage(page, only('autoplay-paused'));
