@@ -7,7 +7,7 @@ import { appearProbe, bezierOf, expectAppearStart, expectExitEnd, expectTurnedAl
 import { type Frames, expectAnimated, expectNoFlicker, sampleFrames } from '../../../test/frames.js';
 import { motionEnded } from '../../../test/motions.js';
 import { askForFrame } from '../../../test/frame-asked.js';
-import { entrances, loadOpen } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen } from '../../../test/mounted-open.js';
 import { decodePng } from '../../../test/png.js';
 import { PLACEMENTS, type TanreiTooltipPlacement, type TooltipArrow, placeTooltip } from './tooltip-placement.js';
 import { expectBaseline } from '../../../test/baseline.js';
@@ -1824,6 +1824,7 @@ test.describe('motion', () => {
     expect(await early.locator('.surface').evaluate((el) => el.matches(':popover-open') && el.classList.contains('open'))).toBe(true);
     expect(await early.locator('.motion').evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).scale])).toEqual(['1', 'none']);
     expect(entrances(atLoad)).toEqual([]);
+    expectDrawnFromFirstFrame(page);
   });
 
   test('TIP-28: a tooltip that takes over from one that is open, or still fading out, or that closed within the warm time because the pointer left its anchor, appears whole at once without its show delay, and the other disappears at once; after the warm time the next one waits and moves again', async ({ page }) => {

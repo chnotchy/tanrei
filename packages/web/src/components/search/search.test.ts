@@ -23,7 +23,7 @@ import { coveredText } from '../../../test/covered-text.js';
 import { opticalSize } from '../../../test/icons.js';
 import { motionCount, motionEnded } from '../../../test/motions.js';
 import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
-import { type MotionRun, entrances, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
+import { type MotionRun, entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { holdClock } from '../../../test/page-clock.js';
 import { type Probe, sampleFrames } from '../../../test/frames.js';
@@ -1206,6 +1206,7 @@ test.describe('opening and closing', () => {
       const fixture = spec.fixtures.find((f) => f.id === id)!;
       const atLoad = await loadOpen(page, spec, { icons: true, fixtures: [{ ...fixture, props: { ...fixture.props, inline: false } }] });
       expect(entering(atLoad), `${id} in the page’s markup`).toEqual([]);
+      expectDrawnFromFirstFrame(page, `${id} in the page’s markup`, { drawn: id !== 'docked' });
       expect(await prop(host(page, id), 'expanded')).toBe(true);
       await mountOpenAgain(page);
       expect(entering(await runsAtRest(page)), `${id} mounted after the first paint`).not.toEqual([]);

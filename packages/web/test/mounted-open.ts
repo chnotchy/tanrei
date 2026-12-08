@@ -10,7 +10,17 @@
 // shadow root, listened to from before the first element is defined (test/transitions.ts says why an event and not a
 // question to the clock). The page is loaded by a navigation, not written into the window with `setContent`, whose
 // navigation is over before it: the document's first paint is then the page's own.
-import type { Page } from '@playwright/test';
+//
+// An event says only that something moved. A surface could still be drawn in its first frame at another opacity, size
+// or transform than its open one and jump to it with no transition at all (a state written a frame late, a closed
+// value its first render stood at). So what each surface that appears — the element an appearance moves
+// (`data-tanrei-appear`, src/primitives/motion.ts) and a `<dialog>`, with a modal one's scrim — draws is read too, in
+// every frame from the first, where it is painted; the first frame that draws it is kept, and once the page is at rest
+// it is read again (`surfaceFrames`):
+//
+//   expect(changedFromFirstFrame(surfaceFrames(page))).toEqual([]);   // or, where the page draws a surface:
+//   expectDrawnFromFirstFrame(page);
+import { type Page, expect } from '@playwright/test';
 import { type DocumentOptions, type Spec, fixturesDocument } from './harness.js';
 import { motionEnded } from './motions.js';
 
@@ -36,6 +46,7 @@ export interface MotionRun {
 /** Records into `window.__motionRuns` from the first element made on: the first thing in the page's body. */
 const RECORD = `<script>(() => {
   const runs = (window.__motionRuns = []);
+  const roots = [document];
   const listen = (root, host, owner) => {
     const note = (event) => {
       const target = event.target;
@@ -56,9 +67,98 @@ const RECORD = `<script>(() => {
   Element.prototype.attachShadow = function (init) {
     const root = attach.call(this, init);
     listen(root, this.localName, this);
+    roots.push(root);
     return root;
   };
+  // The surfaces that appear, read in each frame where it is painted — after its layout, from a resize observer made
+  // anew each frame, as test/frames.ts reads — from the first frame of the page until loadOpen settles it (surfaceFrames).
+  const labelOf = (el) => {
+    const chain = [];
+    for (let node = el; node; node = node.getRootNode().host) chain.unshift([node.localName, ...node.classList].join('.'));
+    return chain.join(' > ');
+  };
+  const read = (el) => {
+    const style = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    const at = (n) => String(Math.round(n * 64) / 64);
+    const values = {
+      opacity: style.opacity,
+      visibility: style.visibility,
+      scale: style.scale,
+      translate: style.translate,
+      rotate: style.rotate,
+      transform: style.transform,
+      filter: style.filter,
+      'clip-path': style.clipPath,
+      size: at(box.width) + ' ' + at(box.height),
+      place: at(box.left) + ' ' + at(box.top),
+    };
+    if (el.localName === 'dialog' && el.matches(':modal')) values['::backdrop opacity'] = getComputedStyle(el, '::backdrop').opacity;
+    return values;
+  };
+  const surfaces = () => roots.flatMap((root) => [...root.querySelectorAll('[data-tanrei-appear], dialog')]);
+  const drawn = (el) => el.isConnected && el.getClientRects().length > 0;
+  const first = new Map();
+  let frame = 0;
+  let settling = null;
+  const next = () => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      frame += 1;
+      for (const el of surfaces()) if (!first.has(el) && drawn(el)) first.set(el, { frame, values: read(el) });
+      if (!settling) return requestAnimationFrame(next);
+      const seen = [...first].map(([el, kept]) => ({ surface: labelOf(el), frame: kept.frame, first: kept.values, rest: drawn(el) ? read(el) : null }));
+      settling(seen);
+    });
+    observer.observe(document.documentElement);
+  };
+  requestAnimationFrame(next);
+  window.__surfaceFrames = { settle: () => new Promise((resolve) => (settling = resolve)) };
 })();</script>`;
+
+/** A surface that appears, as the first frame that drew it and the page at rest draw it. */
+export interface SurfaceFrame {
+  /** The surface, as `localName.class.class` under each host it is in (`tanrei-dialog > dialog.container`). */
+  surface: string;
+  /** The frame of the page that drew it first, counted from 1. */
+  frame: number;
+  /**
+   * What it draws: its opacity, visibility, scale, translate, rotate, transform, filter and clip-path, computed; its box's
+   * size and place (as drawn, transforms included); and a modal dialog's `::backdrop` opacity.
+   */
+  first: Record<string, string>;
+  /** The same at rest, or null where it is no longer drawn. */
+  rest: Record<string, string> | null;
+}
+
+const settled = new WeakMap<Page, SurfaceFrame[]>();
+
+/**
+ * Every surface that appears that the page drew as it loaded (`loadOpen`), with what its first frame and the page at
+ * rest draw — read in a frame after the page came to rest.
+ */
+export const surfaceFrames = (page: Page): SurfaceFrame[] => {
+  const seen = settled.get(page);
+  if (!seen) throw new Error('surfaceFrames: no page loaded with loadOpen');
+  return seen;
+};
+
+/** What a surface draws in its first frame that it no longer draws at rest, as `<surface> <what>: <first> → <rest>`. */
+export const changedFromFirstFrame = (seen: SurfaceFrame[]): string[] =>
+  seen.flatMap(({ surface, frame, first, rest }) =>
+    rest === null ? [] : Object.keys(first).filter((what) => first[what] !== rest[what]).map((what) => `${surface} ${what} in frame ${frame}: ${first[what]} → ${rest[what]}`),
+  );
+
+/**
+ * The page loaded by `loadOpen` drew a surface that appears, still drawn at rest — unless `drawn` is false, for a page
+ * whose open view is no such surface (a docked view, which grows in by an animation of its own) — and each such surface
+ * drew in its first frame what it draws at rest. `name` heads the messages.
+ */
+export function expectDrawnFromFirstFrame(page: Page, name = 'in the page’s markup', { drawn = true }: { drawn?: boolean } = {}): void {
+  const seen = surfaceFrames(page);
+  if (drawn) expect(seen.filter((surface) => surface.rest !== null).length, `${name}: a surface that appears is drawn`).toBeGreaterThan(0);
+  expect(changedFromFirstFrame(seen), `${name}: each surface that appears draws in its first frame what it draws at rest`).toEqual([]);
+}
 
 /** Every motion that has started since the page was loaded, or since `mountOpenAgain`. */
 export const motionRuns = (page: Page): Promise<MotionRun[]> => page.evaluate(() => [...(window as unknown as { __motionRuns: MotionRun[] }).__motionRuns]);
@@ -80,7 +180,9 @@ export async function loadOpen(page: Page, spec: Spec, { tail = '', ...options }
   await page.route(url, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: markup }));
   await page.goto(url);
   await page.waitForFunction((tag) => !!customElements.get(tag), spec.platforms.web.name);
-  return runsAtRest(page);
+  const runs = await runsAtRest(page);
+  settled.set(page, await page.evaluate(() => (window as unknown as { __surfaceFrames: { settle(): Promise<SurfaceFrame[]> } }).__surfaceFrames.settle()));
+  return runs;
 }
 
 /**

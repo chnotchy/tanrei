@@ -12,7 +12,7 @@ import { pressHoldAsRun } from '../../../test/harsh.js';
 import { transitionsRun, watchTransitions } from '../../../test/transitions.js';
 import { expectFromNextFrame, motionCount, motionEnded } from '../../../test/motions.js';
 import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
-import { entrances, loadOpen, mountOpenAgain } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain } from '../../../test/mounted-open.js';
 import { bezierOf, expectAppearStart, expectExitEnd, expectTurnedAlone, turnHeld } from '../../../test/appear.js';
 import { type Flicker, type Frame, type Frames, type Probe, expectAnimated, expectNoFlicker, sampleFrames } from '../../../test/frames.js';
 import { expectBaseline } from '../../../test/baseline.js';
@@ -1020,6 +1020,7 @@ test.describe('behavior', () => {
     expect(await shown(page, 'files')).toBe(true);
     for (const label of ['Document', 'Folder', 'Upload']) expect(await cssOf(item(page, 'files', label).locator('.appear'), 'opacity'), label).toBe('1');
     expect(entrances(atLoad), 'no item plays its entrance').toEqual([]);
+    expectDrawnFromFirstFrame(page);
     // Mounted open after the document was painted: the items appear with their motion (40 s: read while it runs).
     await override(page, { [T('motion-open-duration')]: '40s' });
     await mountOpenAgain(page);

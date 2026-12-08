@@ -13,7 +13,7 @@ import { expectKeyPressOutlastsPointer } from '../../../test/key-press-pointer-l
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { EVERY_ANIMATION, expectFromNextFrame, motionEnded } from '../../../test/motions.js';
 import { transitionsRun, watchTransitions } from '../../../test/transitions.js';
-import { entrances, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
 import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
 import { bezierOf, expectSlideExitEnd, expectSlidOnly, resolveEasing, sheetProbe, slidOut, turnHeld } from '../../../test/appear.js';
 import { type Frames, expectNoFlicker, freezeFirstFrame, sampleFrames } from '../../../test/frames.js';
@@ -714,6 +714,7 @@ test.describe('forms, focus and dismissal', () => {
   test('BSH-1: a modal sheet in the page’s markup with open is there in its first frame — neither it nor its scrim plays its entrance — and one mounted open after the first paint slides in over its fading scrim (MOT-4); a standard sheet mounted open appears in place, before the first paint and after it (BSH-4)', async ({ page }) => {
     await page.setViewportSize(WINDOW);
     expect(entrances(await loadOpen(page, spec, { fixtures: [fx('s', {}, LONG)] })), 'in the page’s markup').toEqual([]);
+    expectDrawnFromFirstFrame(page);
     expect(await top(page)).toBeCloseTo(WINDOW.height / 2, 1);
     await mountOpenAgain(page);
     expect(entrances(await runsAtRest(page)).map((run) => run.name).sort(), 'mounted after the first paint').toEqual(['opacity', 'translate']);

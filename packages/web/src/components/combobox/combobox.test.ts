@@ -16,7 +16,7 @@ import { appearingFixture } from '../../../test/first-frame.js';
 import { motionCount, motionEnded } from '../../../test/motions.js';
 import { restyle } from '../../../test/restyle.js';
 import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
-import { entrances, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { holdClock } from '../../../test/page-clock.js';
 import { expectPressShownAndHeld, watchPress } from '../../../test/watched-press.js';
@@ -2504,6 +2504,7 @@ test.describe('behavior: the list', () => {
     const fixture = spec.fixtures.find((f) => f.id === 'stacked-open')!;
     const atLoad = await loadOpen(page, spec, { icons: true, fixtures: [{ ...fixture, props: { ...fixture.props, inline: false } }] });
     expect(entrances(atLoad), 'in the page’s markup').toEqual([]);
+    expectDrawnFromFirstFrame(page);
     expect(await host(page, 'stacked-open').evaluate((el) => (el as HTMLElement & { open: boolean }).open)).toBe(true);
     await mountOpenAgain(page);
     expect(entrances(await runsAtRest(page)).map((run) => run.name).sort(), 'mounted after the first paint').toEqual(['opacity', 'scale']);
