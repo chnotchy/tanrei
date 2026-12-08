@@ -7,9 +7,10 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
  * while a touch is held in its area (MNU-60), a drop zone while files are dragged within it (DRZ-7); and, from its
  * connection to its disconnection, a menu or a list of options that notes where each pointer last was, to tell a move
  * from what WebKit sends after a scroll (`PointerMovedController`: MNU-8, SEL-32, CMB-26). A press also hears how it
- * ends — the window's `pointerup` and `pointercancel` — where it gives `ended`; a menu's press that closed a covering
- * submenu (MNU-47), a number input's press on a stepper (NMI-27) and a resizable frame's on a handle (RSF-10) hear
- * only that.
+ * ends — the window's `pointerup` and `pointercancel` — where it gives `ended`. A menu's press that closed a covering
+ * submenu (MNU-47), a select's mouse press (SEL-23), a number input's press on a stepper (NMI-27), a resizable frame's
+ * on a handle (RSF-10) and a press on a carousel, which holds its autoplay (CRL-33), hear only that: they give no
+ * `moved`, so they are no follower of the moves, and no reason for the document's `pointermove` listener.
  *
  * Playwright's WebKit on Linux keeps in every element's style whether the document listens for pointer moves, and
  * how: a `pointermove` listener added to the document or taken off it has the next read of a style restyle and lay out
@@ -56,14 +57,16 @@ const moves = new Heard(() => document, ['pointermove']);
 const ends = new Heard(() => window, ['pointerup', 'pointercancel']);
 
 export class DocumentPointerMoves implements ReactiveController {
-  private readonly moved: (event: PointerEvent) => void;
+  private readonly moved: ((event: PointerEvent) => void) | null;
   private readonly ended: ((event: PointerEvent) => void) | undefined;
 
   /**
-   * `moved` is handed each `pointermove` the document hears while the host follows them; `ended`, where given, each
-   * `pointerup` and `pointercancel` the window hears then.
+   * `moved`, where given, is handed each `pointermove` the document hears while the host follows them; `ended`, where
+   * given, each `pointerup` and `pointercancel` the window hears then. A host that hears only how a press ends gives
+   * `null` for `moved`: the document's `pointermove` listener is kept only while a host that follows the moves is
+   * connected.
    */
-  constructor(host: ReactiveControllerHost, moved: (event: PointerEvent) => void, ended?: (event: PointerEvent) => void) {
+  constructor(host: ReactiveControllerHost, moved: ((event: PointerEvent) => void) | null, ended?: (event: PointerEvent) => void) {
     this.moved = moved;
     this.ended = ended;
     host.addController(this);
@@ -71,26 +74,26 @@ export class DocumentPointerMoves implements ReactiveController {
 
   hostConnected() {
     if (typeof document === 'undefined') return;
-    moves.connect();
+    if (this.moved) moves.connect();
     if (this.ended) ends.connect();
   }
 
   hostDisconnected() {
     this.follow(false);
     if (typeof document === 'undefined') return;
-    moves.disconnect();
+    if (this.moved) moves.disconnect();
     if (this.ended) ends.disconnect();
   }
 
-  /** Whether the host follows the document's pointer moves, and the window's ends where it hears them, from now on. */
+  /** Whether the host follows the document's pointer moves and the window's ends, each where it hears them, from now on. */
   follow(on: boolean) {
     const method = on ? 'add' : 'delete';
-    moves.followers[method](this.moved);
+    if (this.moved) moves.followers[method](this.moved);
     if (this.ended) ends.followers[method](this.ended);
   }
 
   /** Whether the host follows them now. */
   get following(): boolean {
-    return moves.followers.has(this.moved);
+    return this.moved ? moves.followers.has(this.moved) : !!this.ended && ends.followers.has(this.ended);
   }
 }

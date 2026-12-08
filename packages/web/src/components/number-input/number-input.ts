@@ -358,11 +358,7 @@ export class TanreiNumberInput extends TanreiElement {
    * press to its end, both heard by the listeners `DocumentPointerMoves` keeps from the connection, never a pair added
    * for each press (WebKit on Linux restyles the whole document for each).
    */
-  private readonly pressEnd = new DocumentPointerMoves(
-    this,
-    () => {},
-    () => this.onPointerEnd(),
-  );
+  private readonly pressEnd = new DocumentPointerMoves(this, null, () => this.onPointerEnd());
 
   /** NMI-43: sizes and variants a design system adds, and a value the active system does not have (src/primitives/axes.ts). */
   private readonly axes = new OpenAxesController(this, { component: 'number-input', behavior: 'NMI-43', axes: AXES });

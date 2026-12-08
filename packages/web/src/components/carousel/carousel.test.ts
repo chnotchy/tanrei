@@ -2928,12 +2928,19 @@ test.describe('behavior', () => {
     await expect.poll(() => offset(page, id)).toBe(3 * s);
   });
 
-  test('CRL-33: a press holds the time until its release or its cancel, heard by listeners kept from the connection: no press adds a listener to the window or the document, or takes one off', async ({ page }) => {
+  test('CRL-33: a press holds the time until its release or its cancel, heard by the page\'s one pair of listeners on the window, kept from the first connection: no carousel connected beside it, and no press, adds a listener to the window or the document, or takes one off', async ({ page }) => {
     await clockPage(page, only('autoplay'));
     const id = 'autoplay';
     const every = await interval(page);
     const s = await step(page, id);
     await countListeners(page, 'pointer(move|up|cancel)');
+    // Two more carousels, connected and rendered, then taken out: the pair the first one connected is theirs too.
+    await page.evaluate(async () => {
+      const more = [0, 1].map(() => document.body.appendChild(document.createElement('tanrei-carousel')) as HTMLElement & { updateComplete: Promise<unknown> });
+      await Promise.all(more.map((element) => element.updateComplete));
+      for (const element of more) element.remove();
+    });
+    expect(await listenersCounted(page), 'no pair of their own').toEqual([]);
     // A touch, which no hover comes with, held over two intervals and then cancelled by the browser.
     const touch = (type: string) =>
       carousel(page, id).evaluate((el, t) => {
