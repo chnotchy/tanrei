@@ -44,18 +44,26 @@
 // draws the page without it, as none draws the page without any stylesheet or script the head names: a gallery
 // example's `<link>`; the reader's own theme's `<style>`, from storage at once, else computed there and then by the
 // worker's script (lib/sheet-worker.mjs), which the head's script gives the parser as a classic script of the head —
-// the parser runs it, and the microtasks after it, before it reads the body. How each engine waits for a `<link>` that
-// is slow to come (measured with Playwright's engines, the sheet held 3 s and 8 s, the frames read from its video):
-// Chromium and Firefox hold the page's first paint until the sheet has loaded, however long it takes. WebKit holds it
-// for about 5 s; past that it shows an empty frame, its view's own background (the same dark grey in either scheme,
-// not the page in any look), until the sheet has loaded, and then draws the page in its look. Meanwhile WebKit runs
-// animation frames and resolves styles without the sheet, so a script that reads the root's custom properties then
-// sees the default system's values, though nothing is drawn from them. A stylesheet a script appends to the head
-// (measured with Playwright's Chromium 153.0.8010.12, Firefox 155.0 and WebKit 26.6, the sheet held 2 s, ten loads
-// of each case, the first contentful paint and the video's frames): Chromium and Firefox draw the page without it at
-// once, whether an inline classic script or a module script appends it. WebKit holds the first paint for a sheet an
-// inline classic script of the head appends, as it does for the parser's own (also with the sheet held 8 s), and not
-// for one a module script appends. A page hidden until the sheet came, with a time limit, was drawn in the default
+// the parser runs it, and the microtasks after it, before it reads the body. How each engine waits for that `<link>`
+// when it is slow to come, measured on the built button page under a gallery example, the host holding the sheet 8 s
+// (Playwright's Chromium 153.0.8010.12, Firefox 155.0 and WebKit 26.6 on macOS, five loads headless and five headed,
+// WebKit's in the light and the dark scheme; each load's video read at 20 frames a second, and an init script counting
+// animation frames and reading the root's custom properties in each): no engine drew the page before the sheet had
+// loaded, and each drew it in its look after. Chromium and Firefox showed only blank white frames (or, in Chromium's
+// video, no frame) and ran no animation frame until the sheet came (10 of 10 loads each). WebKit showed white for about
+// 5 s, then its view's own dark grey (rgb(30, 30, 30) in either scheme) until the sheet came (20 of 20), and from 5 s
+// ran animation frames (92 to 94 before the sheet came, in each of the 20): in them the root's custom properties
+// resolved to the default system's values, while the document was still loading and no element of the page was defined
+// (2 of 2 loads where that was read), so no module of the page's own had run to read them. With the sheet held 3 s,
+// WebKit showed white until it came and ran no animation frame before it (10 of 10). A page of one box and a `<link>`
+// to the same sheet, the parser's or `document.write`'s, with or without a script in its body, held 8 s in headless
+// WebKit, stayed white and ran no animation frame until the sheet came (9 of 9): what turns WebKit's wait on the site's
+// page grey and lets its animation frames run after 5 s was not found. A stylesheet a script appends to the head
+// (measured with Playwright's Chromium 153.0.8010.12, Firefox 155.0 and WebKit 26.6, the sheet held 2 s, ten loads of
+// each case, the first contentful paint and the video's frames): Chromium and Firefox draw the page without it at once,
+// whether an inline classic script or a module script appends it. WebKit holds the first paint for a sheet an inline
+// classic script of the head appends, as it does for the parser's own (also with the sheet held 8 s), and not for one a
+// module script appends. A page hidden until the sheet came, with a time limit, was drawn in the default
 // system on a long page or a slow machine: the parser's work on the body came first.
 
 import { PAGE_SHEETS_EVENT } from '@tanrei/studio/page-sheets-event';
@@ -291,8 +299,8 @@ export const sheetKey = (build: string, hash: string) => `${build}:${hash}`;
  *
  * The look's stylesheet is written into the document where the script stands (`document.write`), for the parser to
  * read as it reads the rest of the head: in every engine, the page is not drawn without a stylesheet the parser puts
- * in the head (WebKit shows an empty frame once it has waited about 5 s: the top of this file says how each engine
- * waits), and a script it puts there holds the parser until it has run. Under a gallery example, its
+ * in the head (on the site's page WebKit shows its view's grey once it has waited about 5 s: the top of this file says
+ * what was measured), and a script it puts there holds the parser until it has run. Under a gallery example, its
  * sheet's `<link>`. Under the reader's own theme, its sheet from storage, at once; where storage holds none for this
  * build and theme, the worker's script, as a classic script: run by the parser, it gives its element the page sheet
  * (`PAGE_SHEETS_EVENT`), which computes the theme's sheet in the microtasks that follow it — before the parser reads
