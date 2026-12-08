@@ -9,6 +9,7 @@ import '../handle/handle.js';
 import type { TanreiHandle, TanreiHandleResizeDetail, TanreiHandleStepDetail } from '../handle/handle.js';
 import { HANDLES, SIZE_INDICATORS, VARIANTS, styles } from './resizable-frame.styles.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { DocumentPointerMoves } from '../../primitives/document-pointer-moves.js';
 
 /** The two looks: `outlined`, a box a preview is checked in; `plain`, the edge of a pane (a navigation drawer, a side bar). */
 export type TanreiResizableFrameVariant = 'outlined' | 'plain';
@@ -297,8 +298,6 @@ export class TanreiResizableFrame extends TanreiElement {
     this.observer?.disconnect();
     this.observed = [];
     if (this.drag) this.endDrag();
-    window.removeEventListener('pointerup', this.onRelease, true);
-    window.removeEventListener('pointercancel', this.onRelease, true);
   }
 
   // ---- RSF-4 to RSF-6: the drag ----
@@ -441,14 +440,21 @@ export class TanreiResizableFrame extends TanreiElement {
 
   private readonly onHandleDown = () => {
     this.held = true;
-    window.addEventListener('pointerup', this.onRelease, true);
-    window.addEventListener('pointercancel', this.onRelease, true);
+    this.pressEnd.follow(true);
   };
-  private readonly onRelease = () => {
-    window.removeEventListener('pointerup', this.onRelease, true);
-    window.removeEventListener('pointercancel', this.onRelease, true);
-    this.held = false;
-  };
+  /**
+   * RSF-10: how a press on a handle ends — its release or its cancel, whichever comes first — followed from the press to
+   * its end, both heard by the listeners `DocumentPointerMoves` keeps from the connection, never a pair added for each
+   * press (WebKit on Linux restyles the whole document for each).
+   */
+  private readonly pressEnd = new DocumentPointerMoves(
+    this,
+    () => {},
+    () => {
+      this.pressEnd.follow(false);
+      this.held = false;
+    },
+  );
   private readonly onFocusIn = (event: FocusEvent) => {
     const handle = event.currentTarget as TanreiHandle;
     this.keyed = !!handle.shadowRoot?.querySelector('.container')?.matches(':focus-visible');
