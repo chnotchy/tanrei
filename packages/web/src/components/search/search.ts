@@ -2211,6 +2211,18 @@ export class TanreiSearch extends TanreiElement {
     view.classList.toggle('side-top', at.side === 'top');
   }
 
+  /**
+   * SRC-7: a view drawn in place (`inline`) stands in the search's own layout, so none of the docked placement stays on
+   * it: its top, start edge, width and height limit were written in the window's pixels for the top layer, and its side
+   * names which way its entrance grows. Taken off when it stops being docked, it is placed anew when it is docked again.
+   */
+  private unplace() {
+    const view = this.view;
+    if (!view) return;
+    for (const name of ['top', 'left', 'right', 'inline-size', 'max-block-size']) view.style.removeProperty(name);
+    view.classList.remove('side-top');
+  }
+
   /** SRC-7: follows the bar while it moves (scrolling, layout, the viewport, the keyboard) — asked by FollowController, frame by frame only while something moves. */
   private readonly follow = (): boolean => {
     const layout = this.readLayout();
@@ -2256,6 +2268,7 @@ export class TanreiSearch extends TanreiElement {
       this.stopFollowing();
       this.viewShown = false;
       if (view.matches(':popover-open')) view.hidePopover();
+      this.unplace();
       return;
     }
     if (wanted && !this.viewShown) {
