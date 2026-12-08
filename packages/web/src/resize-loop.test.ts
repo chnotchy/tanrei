@@ -91,6 +91,13 @@ interface Step {
    * short included — is drawn whole in its own frame.
    */
   during?: Omit<Step, 'during' | 'window' | 'settles' | 'fits'>;
+  /**
+   * A change the product makes in the report of a resize observer of its own, which watches the holder from the step's
+   * frame callback on: made after that frame's layout, among the frame's reports, where an element a component gives to
+   * an observer no deeper than the holder is left undelivered (a menu the product opens there, which starts to follow its
+   * anchor).
+   */
+  reported?: Omit<Step, 'during' | 'window' | 'settles' | 'fits' | 'reported'>;
 }
 
 interface Subject {
@@ -840,6 +847,21 @@ const SUBJECTS: Subject[] = [
       { dir: 'ltr' },
       { zoom: 1 },
     ],
+  },
+  {
+    // A menu the product opens in the report of its own resize observer (MNU-1, MNU-2): it starts to follow its anchor
+    // there, and gives the root element and what it follows to its observer in the next frame callback, never in the
+    // report. In a product's element, which the subject is, so that the menu is closed as it is first drawn.
+    name: 'menu, below its anchor, which the product opens in its own resize observer’s report (MNU-1, MNU-2, MNU-32)',
+    tag: 'div',
+    spec: 'menu',
+    props: {},
+    html: '<tanrei-menu anchor="probe-anchor" label="Edit"><tanrei-menu-item label="Cut"></tanrei-menu-item><tanrei-menu-item label="Copy"></tanrei-menu-item><tanrei-menu-item label="Paste without formatting"></tanrei-menu-item></tanrei-menu>',
+    before: '<tanrei-button id="probe-anchor" variant="outlined" style="margin-inline-start: 25%">Edit</tanrei-button>',
+    width: 640,
+    height: 120,
+    fill: false,
+    steps: [{ reported: { set: { 'tanrei-menu': { open: true } } } }, { width: 480 }, { dir: 'rtl' }, { sheet: 'tanrei-menu-item::part(label) { letter-spacing: 2px }' }, { dir: 'ltr' }],
   },
   {
     // Its list, placed through the same anchored surface as a popover (SEL-24), wider than the field for the page's rule
@@ -1677,6 +1699,15 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
     if (change.dir) probe.holder.dir = change.dir;
     if (change.zoom !== undefined) probe.holder.style.zoom = String(change.zoom);
     if (change.slot !== undefined) probe.element.slot = change.slot;
+    if (change.reported) {
+      const reported = change.reported;
+      // Its first report comes after the layout of this frame, the frame of the change.
+      const product = new ResizeObserver(() => {
+        product.disconnect();
+        make(reported);
+      });
+      product.observe(probe.holder);
+    }
   };
   await frame();
   if (reset) {
