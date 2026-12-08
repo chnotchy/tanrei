@@ -19,7 +19,7 @@ import { clickCentre, heldPress } from '../../../test/watched-press.js';
 import { middlePressAimed } from '../../../test/middle-press.js';
 import { expectFromNextFrame, motionCount, motionEnded, settledCss } from '../../../test/motions.js';
 import { allSettled } from '../../../test/settled.js';
-import { entrances, loadOpen } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen } from '../../../test/mounted-open.js';
 import { appearProbe, bezierOf, expectAppearStart, expectExitEnd, expectTurnedAlone, resolveEasing, turnHeld } from '../../../test/appear.js';
 import { type Frames, type Probe, expectAnimated, expectNoFlicker, sampleFrames } from '../../../test/frames.js';
 import { expectBaseline } from '../../../test/baseline.js';
@@ -1066,6 +1066,7 @@ test.describe('overlay', () => {
     for (const label of ['Open recent', 'Older']) expect(await css(rowOf(labelled(page, 'files', label)), 'background-color')).toBe(await resolveColor(page, T('expanded-container-color')));
     const runs = atLoad.filter((run) => /^tanrei-(menu|submenu)$/.test(run.host));
     expect([...entrances(runs), ...runs.filter((run) => /(^|\.)row(\.|$)/.test(run.on))], 'no surface plays its open motion, and no row fades into its condition').toEqual([]);
+    expectDrawnFromFirstFrame(page);
     // Mounted open after the document was painted: the menu and each submenu open with their motion (40 s: read while it runs).
     await override(page, { [T('motion-open-duration')]: '40s' });
     await page.evaluate(() => {

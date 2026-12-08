@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { type Fixture, type FixtureItem, type Spec, fixtureWindow, itemsStagedInScript, loadSpec, stageMarkup } from '../test/harness.js';
-import { type MotionRun, loadOpen } from '../test/mounted-open.js';
+import { type MotionRun, changedFromFirstFrame, loadOpen, surfaceFrames } from '../test/mounted-open.js';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const inventory = JSON.parse(fs.readFileSync(path.join(repo, 'specs/inventory.json'), 'utf8')) as { components: { name: string }[] };
@@ -89,6 +89,7 @@ for (const spec of specs) {
         if (window) await page.setViewportSize(window);
         const runs = await loadOpen(page, spec, { icons: true, fixtures: [fixture] });
         expect(runs.filter((run) => !allowed(spec)(run))).toEqual([]);
+        expect(changedFromFirstFrame(surfaceFrames(page)), 'each surface that appears draws in its first frame what it draws at rest').toEqual([]);
       });
     }
   }
