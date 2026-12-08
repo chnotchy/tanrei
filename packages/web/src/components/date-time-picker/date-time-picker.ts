@@ -2255,7 +2255,8 @@ export class TanreiDateTimePicker extends TanreiElement {
     const margin = (Number.parseFloat(style.scrollMarginBlockEnd) || 0) * zoom;
     // Measured as it stands, never by lifting the cap (which would lay the body out without overflow and send a scrolled
     // calendar back to its top on every placement): the body is the part that scrolls under the cap (DTM-36), or the
-    // surface itself where everything scrolls together.
+    // surface itself where everything scrolls together. Its width as it stands is the width it draws once placed: as
+    // wide as its content under its cap wherever its edge is written (`.surface.docked`, date-time-picker.styles.ts).
     const scroller = surface.classList.contains('whole') ? surface : surface.querySelector<HTMLElement>('.body');
     const size = { width: layoutSize(surface).width * zoom, height: naturalHeight(surface, scroller) * zoom };
     const viewport = visibleViewport();
@@ -2448,7 +2449,7 @@ export class TanreiDateTimePicker extends TanreiElement {
           if (whole !== this.whole) this.holdWatched();
           this.whole = whole;
           surface.classList.toggle('whole', whole);
-          this.arrangement = null;
+          this.placeArranged(run);
         },
       );
     if (!box) {
@@ -2470,6 +2471,36 @@ export class TanreiDateTimePicker extends TanreiElement {
           this.stacked = this.placement.stacked;
         }
         room();
+      },
+    );
+  }
+
+  /**
+   * DTM-2, MOT-4: the last step of `arrange()`. A docked picker is placed again for the size the arrangement drew, read
+   * with every other picker's, in the same report as the arrangement's writes, so that whatever reads the frame after
+   * them finds it placed. Left to the follow loop, it was placed in that loop's own report of the surface's new size: a
+   * round of reports later, which Firefox and WebKit deliver after a read made in the root element's round. There a docked
+   * time picker that turned to the horizontal layout (DTM-9) once its actions had drawn their labels was 464 px wide at
+   * the left edge placed for the 300 px it had been before.
+   */
+  private placeArranged(run: object) {
+    this.step(
+      run,
+      () => (this.shown && !this.inline && !this.modal ? this.readLayout() : null),
+      (layout) => {
+        this.arrangement = null;
+        if (layout === this.lastLayout) return;
+        this.lastLayout = layout;
+        const cap = this.surface?.style.maxBlockSize;
+        this.place();
+        // A placement moves the surface, which no observer hears. Where it changes its height too (its cap, DTM-36),
+        // what is watched is let go of until the next frame, as when the actions turn, so that a report of a part below
+        // it leaves nothing undelivered. Only then: let go of, the labels' report that arranges the actions is not
+        // heard in the next frame, which then draws the actions, and the surface, as they were.
+        if (this.surface?.style.maxBlockSize !== cap) this.holdWatched();
+      },
+      () => {
+        this.arrangement = null;
       },
     );
   }
