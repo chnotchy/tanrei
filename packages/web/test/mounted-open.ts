@@ -14,8 +14,8 @@
 // An event says only that something moved. A surface could still be drawn in its first frame at another opacity, size
 // or transform than its open one and jump to it with no transition at all (a state written a frame late, a closed
 // value its first render stood at). So what each surface that appears — the element an appearance moves
-// (`data-tanrei-appear`, src/primitives/motion.ts), a `<dialog>`, with a modal one's scrim, and a docked view that grows
-// in by an animation of its own (`DOCKED`) — draws is read too, in
+// (`data-tanrei-appear`, src/primitives/motion.ts), a `<dialog>`, with a modal one's scrim, and a docked surface that
+// comes in by a motion of its own (`DOCKED`) — draws is read too, in
 // every frame from the first, where it is painted; the first frame that draws it is kept, and once the page is at rest
 // it is read again (`surfaceFrames`):
 //
@@ -35,7 +35,7 @@ export interface MotionRun {
   on: string;
   /**
    * Whether it runs on a surface that appears — the element an appearance moves (`data-tanrei-appear`,
-   * src/primitives/motion.ts), a modal `<dialog>` or a docked view (`DOCKED`) — or on that surface's `::backdrop` (its
+   * src/primitives/motion.ts), a modal `<dialog>` or a docked surface (`DOCKED`) — or on that surface's `::backdrop` (its
    * scrim).
    */
   appear: boolean;
@@ -46,11 +46,19 @@ export interface MotionRun {
 }
 
 /**
- * The docked views, by the tag of the element whose shadow root holds them: a surface that appears, though not by an
- * appearance — each grows in by an animation of its own (a search's `view-open`, SRC-23; a docked picker's
- * `docked-open`, DTM-35) and carries no `data-tanrei-appear`.
+ * The docked surfaces, by the tag of the element whose shadow root holds them: a surface that appears, though not by an
+ * appearance, and carries no `data-tanrei-appear`. A docked view grows in by an animation of its own (a search's
+ * `view-open`, SRC-23; a docked picker's `docked-open`, DTM-35). A standard sheet or drawer is a region of the layout
+ * that comes in by a transition of its own when it is opened: a bottom sheet's slides up (BSH-1, BSH-4), a side sheet's
+ * panel and a navigation drawer's are shown as their host widens (SSH-1, NVD-18), so the panel's box reads the width.
  */
-const DOCKED: Record<string, string> = { 'tanrei-search': 'div.view', 'tanrei-date-time-picker': 'div.surface.docked' };
+const DOCKED: Record<string, string> = {
+  'tanrei-search': 'div.view',
+  'tanrei-date-time-picker': 'div.surface.docked',
+  'tanrei-bottom-sheet': 'section.sheet.standard',
+  'tanrei-side-sheet': 'aside.sheet.standard',
+  'tanrei-navigation-drawer': 'nav.drawer.standard',
+};
 
 /** Records into `window.__motionRuns` from the first element made on: the first thing in the page's body. */
 const RECORD = `<script>(() => {
