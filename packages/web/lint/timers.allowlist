@@ -173,7 +173,6 @@ text-input/text-input.ts TanreiTextInput.announce requestAnimationFrame
 text-input/text-input.ts TanreiTextInput.scheduleCount setTimeout
 text-input/text-input.ts TanreiTextInput.#onRevealChange requestAnimationFrame
 toolbar/toolbar.ts TanreiToolbar.firstUpdated requestAnimationFrame
-toolbar/toolbar.ts TanreiToolbar.observed requestAnimationFrame
 tooltip/tooltip.ts warmFor setTimeout
 tooltip/tooltip.ts TanreiTooltip.onPointerEnter setTimeout
 tooltip/tooltip.ts TanreiTooltip.onPointerLeave setTimeout

@@ -38,6 +38,7 @@ export { TanreiToolbarGroup } from './toolbar-group.js';
 export type { TanreiToolbarGroupChangeDetail, TanreiToolbarGroupSelection } from './toolbar-group.js';
 import { AXES, styles } from './toolbar.styles.js';
 import { DEBUG } from '../../primitives/debug.js';
+import { observeInNextFrame } from '../../primitives/observe-in-next-frame.js';
 
 /**
  * Where the toolbar stands: in place in the content (`inline`, the default), across the bottom edge (`docked`) or over
@@ -307,9 +308,21 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
    * reports (see `watch`).
    */
   private joining: Joining | null = null;
-  /** The frame callback a report asked for (`observed`), and whether it decides what is shown again before it observes. */
-  private nextFrame = 0;
+  /** Whether the next frame callback decides what is shown again before it observes (`observed`). */
   private refit = false;
+  /**
+   * What `watch` found is given to the observer in the next frame callback (`observeJoined`), never in the turn that
+   * found it: that may be a report, or the microtasks after one (a product's own report that changed the toolbar's
+   * content, then `settle`).
+   */
+  private readonly observeSoon = observeInNextFrame(() => {
+    const refit = this.refit;
+    this.refit = false;
+    this.resting = false;
+    if (!this.isConnected) return;
+    if (refit) this.fit();
+    this.observeJoined();
+  });
 
   private resize: ResizeObserver | null = null;
   private mutations: MutationObserver | null = null;
@@ -544,9 +557,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
     }
     if (this.isConnected) {
       this.fit();
-      // A report has asked for a frame callback (`observed`): what is watched anew is given there, not in a microtask
-      // that may still run among the reports of this frame.
-      if (!this.nextFrame) this.observeJoined();
+      this.observeSoon.ask();
       if (DEBUG) this.checkContent();
     }
   }
@@ -790,16 +801,7 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
       this.resting = true;
       this.refit = true;
     }
-    if (this.nextFrame) return;
-    this.nextFrame = requestAnimationFrame(() => {
-      const refit = this.refit;
-      this.nextFrame = 0;
-      this.refit = false;
-      this.resting = false;
-      if (!this.isConnected) return;
-      if (refit) this.fit();
-      this.observeJoined();
-    });
+    this.observeSoon.ask();
   };
 
   /**
@@ -817,10 +819,10 @@ export class TanreiToolbar extends TanreiElement implements PlacingGroup {
    * toolbar is assigned to, then the boxes of that shadow root — since those are what lay it out.
    *
    * What is no longer watched is let go of at once; what is watched anew is only noted, and given to the observer by
-   * `observeJoined`, which runs outside the observer's reports: in the turn that decided (`settle`) or in the next frame
-   * callback (`observed`). A frame delivers in a report only the boxes deeper than every box it has reported before:
-   * a box that holds the toolbar, given to the observer in its report of the container, would be left undelivered, and
-   * the browser would raise "ResizeObserver loop completed with undelivered notifications". Given in a frame callback,
+   * `observeJoined` in the next frame callback (`observeSoon`), outside every observer's reports — the toolbar's own,
+   * and a product's, in whose microtasks `settle` may run. A frame delivers in a report only the boxes deeper than every
+   * box it has reported before: a box that holds the toolbar, given to the observer in a report, would be left
+   * undelivered, and the browser would raise "ResizeObserver loop completed with undelivered notifications". Given in a frame callback,
    * each is reported in that frame, after its layout, at its first size — the size it has then, whatever changed it
    * since the report that found it — so no frame is drawn from a length the toolbar was not told of.
    */
