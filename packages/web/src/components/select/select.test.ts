@@ -15,7 +15,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { appearProbe, bezierOf, expectAppearStart, expectExitEnd, resolveEasing } from '../../../test/appear.js';
 import { expectFirstFrameAtRest, expectNoFlicker, frameAtRest, sampleFrames } from '../../../test/frames.js';
 import { shownAgain } from '../../../test/shown-again.js';
-import { motionCount, motionEnded } from '../../../test/motions.js';
+import { expectFromNextFrame, motionCount, motionEnded } from '../../../test/motions.js';
 import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
 import { entrances, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
@@ -1471,6 +1471,28 @@ test.describe('behavior: the list', () => {
     await expect.poll(async () => Number(await css(motion, 'opacity'))).toBe(1);
     await page.keyboard.press('Escape');
     await expect.poll(() => part(page, 'one', '.surface').evaluate((el) => el.matches(':popover-open'))).toBe(false);
+  });
+
+  test('SEL-30, SEL-38: closed by Escape at the end of a task that outlasts its motions, once its entrance has played out, the list leaves the same way back, and the option that was active loses its focused colors, from the first frame drawn after that task — none of it over before a frame draws it, nor left to the engine to date', async ({ page }) => {
+    // An exit from rest is held at its start and played from the next frame (AppearController.exit,
+    // src/primitives/motion.ts). Firefox cancels an entrance's transitions once they have ended, and an exit taken for
+    // one turned round from its entrance was left to the engine, which dated it from early in the long task: the list
+    // stood at its start in the first frame after it and was over in the next.
+    // The option that was active loses its focused colors as the list closes: begun in the closing task, they still
+    // waited for the engine to give them a start time in the first frame after it, in every engine, until closing held
+    // them too (AnchoredSurfaceController.hide, src/primitives/anchored.ts).
+    await mount(page, [fx('one', { value: 'fr' })], { reducedMotion: false });
+    await focusInView(page, 'one');
+    await page.keyboard.press('Enter');
+    await shownList(page, 'one').toBe(true);
+    await arrived(page, 'one');
+    await expectFromNextFrame(
+      host(page, 'one'),
+      "(el, active) => { active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })); }",
+      ['tanrei-select div.motion opacity', 'tanrei-select div.motion scale', 'tanrei-select div.row background-color'],
+      'closed by Escape',
+    );
+    await closedList(page, 'one');
   });
 
   test('SEL-31: the opening list makes the chosen option active, or the first that is not disabled where none is chosen; Down and Up Arrow move by one across groups and stop at the ends, Home and End go to the first and last, Page Down and Page Up move by ten; a disabled option is reached like any other, a title never; nothing here changes the value, and the active option is scrolled into view', async ({ page }) => {

@@ -13,7 +13,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { appearProbe, bezierOf, expectAppearStart, expectExitEnd, resolveEasing } from '../../../test/appear.js';
 import { expectFirstFrameAtRest, expectNoFlicker, sampleFrames } from '../../../test/frames.js';
 import { appearingFixture } from '../../../test/first-frame.js';
-import { motionCount, motionEnded } from '../../../test/motions.js';
+import { expectFromNextFrame, motionCount, motionEnded } from '../../../test/motions.js';
 import { restyle } from '../../../test/restyle.js';
 import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
 import { entrances, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
@@ -2536,6 +2536,28 @@ test.describe('behavior: the list', () => {
     const exit = await resolveEasing(page, T('motion-close-easing'));
     expect(exit).toBe(await resolveEasing(page, '--tanrei-sys-motion-easing-standard-accelerate'));
     expectExitEnd(closing, { duration: await resolveToken(page, T('motion-close-duration'), 'duration'), easing: bezierOf(exit) });
+  });
+
+  test('CMB-45, CMB-35: closed by Escape at the end of a task that outlasts its motions, once its entrance has played out, the list leaves the same way back, and the option that was active loses its focused colors, from the first frame drawn after that task — none of it over before a frame draws it, nor left to the engine to date', async ({ page }) => {
+    // An exit from rest is held at its start and played from the next frame (AppearController.exit,
+    // src/primitives/motion.ts). Firefox cancels an entrance's transitions once they have ended, and an exit taken for
+    // one turned round from its entrance was left to the engine, which dated it from early in the long task: the list
+    // stood at its start in the first frame after it and was over in the next.
+    // The option that was active loses its focused colors as the list closes: begun in the closing task, they still
+    // waited for the engine to give them a start time in the first frame after it, in every engine, until closing held
+    // them too (AnchoredSurfaceController.hide, src/primitives/anchored.ts).
+    await mount(page, [fx('one', { value: 'lisbon' })], { reducedMotion: false });
+    await focusInput(page, 'one');
+    await page.keyboard.press('ArrowDown');
+    await shownList(page, 'one').toBe(true);
+    await motionEnded(part(page, 'one', '.motion'));
+    await expectFromNextFrame(
+      host(page, 'one'),
+      "(el, active) => { active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })); }",
+      ['tanrei-combobox div.motion opacity', 'tanrei-combobox div.motion scale', 'tanrei-combobox div.row background-color'],
+      'closed by Escape',
+    );
+    await closedList(page, 'one');
   });
 
   test('CMB-67: iconSpace — auto keeps the leading icon column, empty, in a section where another shown option has an icon, and none in a section without icons; an option the filter hides does not count; always in every option; never only in an option that has an icon; a section is a group or a run of options outside any group; decided again when an option changes; an unknown value is auto, reported', async ({ page }) => {

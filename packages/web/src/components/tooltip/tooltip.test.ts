@@ -5,7 +5,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { type Fixture, fixturesDocument, loadSpec, mountFixtures, resolveColor, resolveToken, tab, tabTo, rootTokens, warnings } from '../../../test/harness.js';
 import { appearProbe, bezierOf, expectAppearStart, expectExitEnd, expectTurnedAlone, resolveEasing, turnHeld } from '../../../test/appear.js';
 import { type Frames, expectAnimated, expectNoFlicker, sampleFrames } from '../../../test/frames.js';
-import { motionEnded } from '../../../test/motions.js';
+import { expectFromNextFrame, motionEnded } from '../../../test/motions.js';
 import { askForFrame } from '../../../test/frame-asked.js';
 import { entrances, loadOpen } from '../../../test/mounted-open.js';
 import { decodePng } from '../../../test/png.js';
@@ -1736,6 +1736,19 @@ test.describe('motion', () => {
       // Out of the top layer once its exit has played.
       await expect.poll(() => isClosed(page, id), id).toBe(true);
     }
+  });
+
+  test('TIP-15: closed at the end of a task that outlasts its motions, once its entrance has played out, it goes back the same way from the first frame drawn after that task — none of it over before a frame draws it', async ({ page }) => {
+    // An exit from rest is held at its start and played from the next frame (AppearController.exit,
+    // src/primitives/motion.ts). Firefox cancels an entrance's transitions once they have ended, and an exit taken for
+    // one turned round from its entrance was left to the engine, which dated it from early in the long task: the
+    // tooltip stood at its start in the first frame after it and was over in the next.
+    await mount(page, [f('top', { placement: 'top' })]);
+    // The button mount() puts after the anchors is drawn before anything is waited for.
+    await askForFrame(page);
+    await openIt(page, 'top');
+    await expectFromNextFrame(tip(page, 'top'), '(el) => { el.open = false; }', ['tanrei-tooltip div.motion opacity', 'tanrei-tooltip div.motion scale'], 'closed');
+    await expect.poll(() => isClosed(page, 'top')).toBe(true);
   });
 
   test('TIP-15: a system that sets sys.motion.appear.distance sees it travel out of the anchor’s side, toward the anchor and back; where appear.origin is center it grows from its centre on every side', async ({ page }) => {
