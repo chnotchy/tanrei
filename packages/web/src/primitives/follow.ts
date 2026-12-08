@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { observeInNextFrame } from './observe-in-next-frame.js';
 import { cancelPhaseRead, readInPhase } from './read-phase.js';
 
 // An overlay in the top layer is placed by script against its anchor (a tooltip, a menu and its submenus, a FAB menu's
@@ -127,9 +128,16 @@ export class FollowController implements ReactiveController {
   /** With `changed`: a frame's check is asked of the read phase, and not made yet. */
   private phased = false;
   private quiet = 0;
-  private reobserve = 0;
   /** What the next frame callback gives to the resize observer (`observeLater`). */
   private readonly toObserve = new Set<Element>();
+  /** The root element and each element still watched, of `toObserve`, given to the resize observer. */
+  private readonly reobserve = observeInNextFrame(() => {
+    const watched = new Set([document.documentElement, ...this.followed, ...this.sized]);
+    const due = [...this.toObserve];
+    this.toObserve.clear();
+    if (!this.active) return;
+    for (const element of due) if (watched.has(element)) this.resizes?.observe(element);
+  });
   private followed: Element[] = [];
   private sized: Element[] = [];
   /** Every flat-tree ancestor of what is watched, and the watched elements themselves. */
@@ -192,6 +200,10 @@ export class FollowController implements ReactiveController {
     if (typeof ResizeObserver !== 'undefined') this.resizes = new ResizeObserver(this.onResize);
     if (typeof MutationObserver !== 'undefined') this.attributes = new MutationObserver(this.onMutation);
     this.watch();
+    // Not here: `start()` may run in a report — a product's own, that opened the overlay, or the microtasks after it
+    // (the host's update) — where an element given to the observer no deeper than the last one reported, the root
+    // element above all, is left undelivered (src/primitives/observe-in-next-frame.ts).
+    this.observeLater([document.documentElement, ...this.followed, ...this.sized]);
     this.request();
   }
 
@@ -199,8 +211,8 @@ export class FollowController implements ReactiveController {
     if (!this.active) return;
     this.active = false;
     cancelAnimationFrame(this.frame);
-    cancelAnimationFrame(this.reobserve);
-    this.frame = this.reobserve = 0;
+    this.reobserve.cancel();
+    this.frame = 0;
     this.toObserve.clear();
     cancelPhaseRead(this);
     this.phased = false;
@@ -351,29 +363,20 @@ export class FollowController implements ReactiveController {
     const before = new Set([...this.followed, ...this.sized]);
     this.unwatch(false);
     for (const element of before) if (!now.has(element)) this.resizes?.unobserve(element);
-    this.watch(followed, sized, false);
+    this.watch(followed, sized);
     this.observeLater([...now].filter((element) => !before.has(element)));
   }
 
   /** Gives `elements` to the resize observer in the next frame callback, each one still watched then. */
   private observeLater(elements: Iterable<Element>) {
     for (const element of elements) this.toObserve.add(element);
-    if (!this.toObserve.size || this.reobserve) return;
-    this.reobserve = requestAnimationFrame(() => {
-      this.reobserve = 0;
-      const watched = new Set([...this.followed, ...this.sized]);
-      const due = [...this.toObserve];
-      this.toObserve.clear();
-      if (!this.active) return;
-      for (const element of due) if (watched.has(element)) this.resizes?.observe(element);
-    });
+    if (this.toObserve.size) this.reobserve.ask();
   }
 
-  /** `observe`: the root element and what is followed and sized are given to the resize observer now (not in a report). */
+  /** What is followed and sized, watched by events and attributes now; given to the resize observer by `observeLater`. */
   private watch(
     followed = [...this.options.followed()].filter((element): element is Element => !!element),
     sized = [...(this.options.sized?.() ?? [])].filter((element): element is Element => !!element),
-    observe = true,
   ) {
     this.followed = followed;
     this.sized = sized;
@@ -395,10 +398,6 @@ export class FollowController implements ReactiveController {
       for (const type of MOTION_EVENTS) root.addEventListener(type, this.onMotion, { capture: true, passive: true });
     }
     for (const element of this.chain) this.attributes?.observe(element, { attributes: true });
-    if (observe) {
-      this.resizes?.observe(document.documentElement);
-      for (const element of [...followed, ...sized]) this.resizes?.observe(element);
-    }
     for (const element of followed) this.arm(element);
   }
 

@@ -72,6 +72,8 @@
 //                 (apart from read-phase, so that what reads together only does not bring the phase's observer)
 //   resize-watch — ResizeWatch: one resize observer for every dialog, side sheet, date-time picker and snackbar, each laying out
 //                 when a part of its own changes size, all of them from one report of the frame
+//   observe-in-next-frame — observeInNextFrame(): what gives an element to a resize observer gives it in the next frame
+//                 callback, outside every report (a product's own included), where none is left undelivered
 //   flat-tree   — flatParent(): an element's parent in the flat tree (its slot, its parent, its shadow root's host), the
 //                 one walk up for what lays out, clips, scrolls, inherits or is inert
 //   layout-scale — layoutScale(): how much larger an element is drawn than laid out (a transformed ancestor), for what is
