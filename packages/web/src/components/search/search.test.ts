@@ -27,6 +27,8 @@ import { entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtR
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { holdClock } from '../../../test/page-clock.js';
 import { type Probe, sampleFrames } from '../../../test/frames.js';
+import { rewrite } from '../../../test/frame-asked.js';
+import { restyle } from '../../../test/restyle.js';
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
 import { STACKED_DIALOG, STACKED_LAYER, addStackedSurfaces, expectStackedInOrder } from '../../../test/stacked-surfaces.js';
@@ -1046,6 +1048,76 @@ test.describe('opening and closing', () => {
     await host(page, 's').evaluate((el) => el.insertAdjacentHTML('beforeend', '<tanrei-search-suggestion value="a" headline="a"></tanrei-search-suggestion>'));
     await expect.poll(() => popoverOpen(view(page, 's'))).toBe(true);
   });
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test(`SRC-7, SRC-31: a docked view switched to inline while it is shown sits and sizes as a search mounted inline does — none of the placement the docked view was given stays on it — and switched back while still shown it is placed under the bar, by its start edge and as wide as the bar, from its first frame (${dir})`, async ({ page }) => {
+      await page.setViewportSize({ width: 480, height: 800 });
+      await mount(page, [live('s', { value: 'inv' }), live('fresh', { value: 'inv', expanded: true, inline: true })], { dir });
+      const rtl = dir === 'rtl';
+      // Where the view stands from its bar: its start edge from the bar's, its top from the bar's bottom, and its size.
+      const placed = async (id: string) => {
+        const [b, v] = [await bounds(bar(page, id)), await bounds(view(page, id))];
+        const tenth = (n: number) => Math.round(n * 10) / 10;
+        return { start: tenth(rtl ? b.x + b.width - (v.x + v.width) : v.x - b.x), below: tenth(v.y - (b.y + b.height)), width: tenth(v.width), height: tenth(v.height) };
+      };
+      // What the docked placement writes on the view, which a view drawn in place never carries.
+      const written = (id: string) =>
+        view(page, id).evaluate((el: HTMLElement) => ({
+          top: el.style.top,
+          left: el.style.left,
+          right: el.style.right,
+          inlineSize: el.style.inlineSize,
+          maxBlockSize: el.style.maxBlockSize,
+          sideTop: el.classList.contains('side-top'),
+        }));
+      await input(page, 's').focus();
+      await page.keyboard.press('ArrowDown');
+      await expect.poll(() => popoverOpen(view(page, 's'))).toBe(true);
+      // Docked: in the top layer, under the bar and as wide as it.
+      const offset = await resolveToken(page, T('view-offset'));
+      const docked = await placed('s');
+      expect(docked.start).toBeCloseTo(0, 1);
+      expect(docked.below).toBeCloseTo(offset, 1);
+      expect(docked.width).toBeCloseTo((await bounds(bar(page, 's'))).width, 1);
+
+      // Switched to inline while shown: drawn in place, as the search mounted inline is.
+      await rewrite(host(page, 's'), (el) => {
+        (el as unknown as { inline: boolean }).inline = true;
+      });
+      await expect(view(page, 's')).toHaveClass(/\binline\b/);
+      expect(await popoverOpen(view(page, 's'))).toBe(false);
+      expect(await placed('s'), 'inline: where the view stands from its bar, and its size').toEqual(await placed('fresh'));
+      expect(await written('s'), 'inline: no placement written on the view').toEqual(await written('fresh'));
+      // Its holder narrows: drawn in place, the view follows it as the search mounted inline does.
+      for (const id of ['s', 'fresh']) await restyle(host(page, id), { 'inline-size': '280px' });
+      const narrowed = await placed('fresh');
+      expect(narrowed.width, 'the search mounted inline narrows with its holder').toBeLessThan(docked.width);
+      expect(await placed('s'), 'inline, narrowed: where the view stands from its bar, and its size').toEqual(narrowed);
+      for (const id of ['s', 'fresh']) await restyle(host(page, id), { 'inline-size': '' });
+
+      // Switched back to docked while still shown: placed under the bar from the first frame it is drawn in.
+      const probe: Probe = (root) => {
+        const search = root.querySelector('[data-fixture="s"] tanrei-search');
+        const b = search?.shadowRoot?.querySelector('.bar')?.getBoundingClientRect();
+        const viewEl = search?.shadowRoot?.querySelector<HTMLElement>('.view');
+        const v = viewEl?.getBoundingClientRect();
+        if (!b || !v || !viewEl?.matches(':popover-open')) return { shown: false };
+        const isRtl = getComputedStyle(search!).direction === 'rtl';
+        return { shown: true, start: isRtl ? b.right - v.right : v.left - b.left, below: v.top - b.bottom, widthLess: b.width - v.width };
+      };
+      const seen = await sampleFrames(page.locator('body'), () =>
+        rewrite(host(page, 's'), (el) => {
+          (el as unknown as { inline: boolean }).inline = false;
+        }), { probe, elements: false });
+      expect(seen.rest.probe.shown, 'docked again, the view is shown').toBe(true);
+      expect(seen.frames.filter((frame) => frame.probe.shown).length, 'the view is drawn in the frames sampled').toBeGreaterThan(0);
+      const misplaced = seen.frames
+        .filter((frame) => frame.probe.shown)
+        .filter((frame) => Math.abs(Number(frame.probe.start)) > 0.5 || Math.abs(Number(frame.probe.below) - offset) > 0.5 || Math.abs(Number(frame.probe.widthLess)) > 0.5)
+        .map((frame) => `frame ${frame.index}: start ${frame.probe.start}, below ${frame.probe.below}, width short by ${frame.probe.widthLess}`);
+      expect(misplaced).toEqual([]);
+    });
+  }
 
   test('SRC-8: docked, focus stays in the input while the view is open — the arrows, a press on a suggestion or on the view do not take it; nothing is inert and there is no scrim; focus stays where the person put it', async ({ page }) => {
     await mount(page, [live('s', { value: 'inv' })]);
