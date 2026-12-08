@@ -11,6 +11,11 @@
 // nothing moves any more (`loadOpen`, test/mounted-open.ts). A fixture whose markup alone is not the fixture (its items
 // are handed over by a step in script) is not run.
 //
+// What each surface that appears draws is read from the page's first frame (`surfaceFrames`), and a fixture written
+// open reads at least one: one that read none would check nothing there, and a surface drawn wrong in its first frames
+// would pass. `NO_SURFACE` lists the open fixtures that draw none, each with why (a disclosure in the flow, a state told
+// only to assistive technology, a slot a fixture cannot fill); each of them reads none, so the list only shrinks.
+//
 // Two lists hold what is let through:
 // - `ALLOWED`: a motion that is not a transition into the state the page was written in — a cycle that runs while its
 //   element is shown, a change that comes after the page has settled — each with its rule. It only shrinks.
@@ -98,6 +103,27 @@ const KNOWN: Record<string, string> = {
     'DTM-2, MOT-4: the docked time picker is drawn in its first frame 388 px wide at 92 px, and jumps to 464 px at 8 px once it is placed again',
 };
 
+/**
+ * The open fixtures that draw no surface that appears, by `<spec>` (every fixture of it) or `<spec>/<fixture>`, with
+ * `+overlay` for the real overlay, each with why. Every other open fixture reads at least one surface, and each of these
+ * reads none.
+ */
+const NO_SURFACE: Record<string, string> = {
+  accordion: 'ACC-13: an item written open shows its content in the flow, the item grown to its height: a disclosure, not a surface that appears',
+  'tree-view': 'TRV-11: a parent written open shows the rows under it in the flow: a disclosure, not a surface that appears',
+  'table-of-contents': 'TOC-26: the compact presentation written open shows its list in the flow below its row, the block grown: a disclosure, not a surface that appears',
+  snackbar: 'SNK-24: a snackbar written expanded shows its whole message, its bar grown in place: not a surface that appears',
+  handle: 'HDL-22: expanded is a state the handle tells assistive technology; what it switches is the product’s to draw',
+  'navigation-drawer/responsive-medium':
+    'NVD-40: in its medium window a responsive drawer is a collapsible modal drawer’s column, closed: a region of the layout, written open only by the group it holds',
+  'button-with-menu': 'SPB-20: a fixture cannot fill the menu slot, so its open form presents no menu; with its menu’s items written in (`OVERLAY_CONTENT`) the menu is read',
+};
+
+const noSurface = (spec: Spec, id: string, overlay: boolean): string | undefined => {
+  const plus = overlay ? '+overlay' : '';
+  return NO_SURFACE[`${spec.name}/${id}${plus}`] ?? NO_SURFACE[`${spec.name}${plus}`];
+};
+
 const allowed = (spec: Spec) => (run: MotionRun) => ALLOWED.some((a) => (a.spec === undefined || a.spec === spec.name) && a.run(run));
 
 for (const spec of specs) {
@@ -111,8 +137,22 @@ for (const spec of specs) {
         if (window) await page.setViewportSize(window);
         const runs = await loadOpen(page, spec, { icons: true, fixtures: [fixture] });
         expect(runs.filter((run) => !allowed(spec)(run))).toEqual([]);
+        const read = surfaceFrames(page).filter((surface) => surface.rest !== null).map((surface) => surface.surface);
+        const none = noSurface(spec, fixture.id, !!form);
+        if (none) expect(read, `it draws no surface that appears: ${none}`).toEqual([]);
+        else expect(read.length, 'a surface that appears is drawn, and read from its first frame').toBeGreaterThan(0);
         expect(changedFromFirstFrame(surfaceFrames(page)), 'each surface that appears draws in its first frame what it draws at rest').toEqual([]);
       });
     }
   }
 }
+
+test('every entry of NO_SURFACE names an open fixture loaded here', () => {
+  const loaded = specs.flatMap((spec) =>
+    spec.fixtures
+      .filter((f) => writtenOpen(f.props) || holdsOpen(f.items))
+      .flatMap((written) => forms(spec, written).map(({ form, fixture }) => ({ spec: spec.name, id: fixture.id, plus: form ? '+overlay' : '' }))),
+  );
+  const names = (key: string) => loaded.some(({ spec, id, plus }) => key === `${spec}/${id}${plus}` || key === `${spec}${plus}`);
+  expect(Object.keys(NO_SURFACE).filter((key) => !names(key))).toEqual([]);
+});
