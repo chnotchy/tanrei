@@ -51,8 +51,12 @@
 // not the page in any look), until the sheet has loaded, and then draws the page in its look. Meanwhile WebKit runs
 // animation frames and resolves styles without the sheet, so a script that reads the root's custom properties then
 // sees the default system's values, though nothing is drawn from them. A stylesheet a script appends to the head
-// does not hold the first paint in Firefox or WebKit, and a page hidden until it came, with a time limit, was drawn in
-// the default system on a long page or a slow machine: the parser's work on the body came first.
+// (measured with Playwright's Chromium 153.0.8010.12, Firefox 155.0 and WebKit 26.6, the sheet held 2 s, ten loads
+// of each case, the first contentful paint and the video's frames): Chromium and Firefox draw the page without it at
+// once, whether an inline classic script or a module script appends it. WebKit holds the first paint for a sheet an
+// inline classic script of the head appends, as it does for the parser's own (also with the sheet held 8 s), and not
+// for one a module script appends. A page hidden until the sheet came, with a time limit, was drawn in the default
+// system on a long page or a slow machine: the parser's work on the body came first.
 
 import { PAGE_SHEETS_EVENT } from '@tanrei/studio/page-sheets-event';
 
