@@ -25,6 +25,7 @@ import { NOTCH_CASES, NOTCH_LABELS, NOTCH_WIDTHS, notchAcrossWidths } from '../.
 import { mountForAppearing, shownAfterMountedHidden } from '../../../test/first-frame.js';
 import { PROPERTIES, expectFirstFrameAtRest } from '../../../test/frames.js';
 import { shownAgain } from '../../../test/shown-again.js';
+import { countListeners, listenersCounted } from '../../../test/window-listeners.js';
 
 const spec = loadSpec('number-input');
 type P = Page;
@@ -1386,6 +1387,28 @@ test.describe('behavior: the steppers, the unit and what the product sets', () =
     expect(await value('leave'), 'left: no more steps').toBe(3);
     expect((await heard(page)).at(-1)).toBe('change 3');
     await page.mouse.up();
+  });
+
+  test('NMI-26, NMI-27: the end of a press on a stepper — its release, or its cancel, which ends a hold with one change — is heard by listeners kept from the connection: no press adds a listener to the window or the document, or takes one off', async ({ page }) => {
+    await mount(page, [fx('one', { value: 0 })]);
+    await listen(page, 'one');
+    await countListeners(page, 'pointer(move|up|cancel)');
+    await pressOn(stepper(page, 'one', 'up'));
+    await pressOn(stepper(page, 'one', 'down'));
+    expect(await heard(page), 'a mouse’s presses, each released').toEqual(['input 1', 'change 1', 'input 0', 'change 0']);
+    // A touch the browser cancels, before the hold's first repeat: one step, and the hold ends with its change.
+    await stepper(page, 'one', 'up').evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const at = { clientX: b.x + b.width / 2, clientY: b.y + b.height / 2, bubbles: true, composed: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0 };
+      el.shadowRoot!.querySelector('button')!.dispatchEvent(new PointerEvent('pointerdown', at));
+      window.dispatchEvent(new PointerEvent('pointercancel', at));
+    });
+    expect(await heard(page), 'a cancelled touch').toEqual(['input 1', 'change 1']);
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect([await read(page, 'one'), await heard(page)], 'no repeat after the cancel').toMatchObject([{ value: 1 }, []]);
+    await pressOn(stepper(page, 'one', 'down'));
+    expect(await heard(page)).toEqual(['input 0', 'change 0']);
+    expect(await listenersCounted(page)).toEqual([]);
   });
 
   test('NMI-28: the prefix stands before the number and the suffix after the input, affix.gap from it, on the input’s line and in its text style, in the affix color, never cut — the input gives up its width first; they are not selected or edited, a press on them focuses the input, and they are kept from being read as texts of their own', async ({ page }) => {
