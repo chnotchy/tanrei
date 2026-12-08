@@ -14,7 +14,8 @@
 // An event says only that something moved. A surface could still be drawn in its first frame at another opacity, size
 // or transform than its open one and jump to it with no transition at all (a state written a frame late, a closed
 // value its first render stood at). So what each surface that appears — the element an appearance moves
-// (`data-tanrei-appear`, src/primitives/motion.ts) and a `<dialog>`, with a modal one's scrim — draws is read too, in
+// (`data-tanrei-appear`, src/primitives/motion.ts), a `<dialog>`, with a modal one's scrim, and a docked view that grows
+// in by an animation of its own (`DOCKED`) — draws is read too, in
 // every frame from the first, where it is painted; the first frame that draws it is kept, and once the page is at rest
 // it is read again (`surfaceFrames`):
 //
@@ -34,7 +35,8 @@ export interface MotionRun {
   on: string;
   /**
    * Whether it runs on a surface that appears — the element an appearance moves (`data-tanrei-appear`,
-   * src/primitives/motion.ts) or a modal `<dialog>` — or on that surface's `::backdrop` (its scrim).
+   * src/primitives/motion.ts), a modal `<dialog>` or a docked view (`DOCKED`) — or on that surface's `::backdrop` (its
+   * scrim).
    */
   appear: boolean;
   /** The transitioned property, or the animation's name. */
@@ -43,10 +45,20 @@ export interface MotionRun {
   pseudo: string;
 }
 
+/**
+ * The docked views, by the tag of the element whose shadow root holds them: a surface that appears, though not by an
+ * appearance — each grows in by an animation of its own (a search's `view-open`, SRC-23; a docked picker's
+ * `docked-open`, DTM-35) and carries no `data-tanrei-appear`.
+ */
+const DOCKED: Record<string, string> = { 'tanrei-search': 'div.view', 'tanrei-date-time-picker': 'div.surface.docked' };
+
 /** Records into `window.__motionRuns` from the first element made on: the first thing in the page's body. */
 const RECORD = `<script>(() => {
   const runs = (window.__motionRuns = []);
-  const roots = [document];
+  const docked = ${JSON.stringify(DOCKED)};
+  const SURFACES = '[data-tanrei-appear], dialog';
+  const surfacesIn = (host) => (docked[host] ? SURFACES + ', ' + docked[host] : SURFACES);
+  const roots = [{ root: document, host: 'document' }];
   const listen = (root, host, owner) => {
     const note = (event) => {
       const target = event.target;
@@ -54,7 +66,7 @@ const RECORD = `<script>(() => {
         host,
         owner: owner ? [owner.localName, ...owner.classList].join('.') : 'document',
         on: [target.localName, ...target.classList].join('.'),
-        appear: target.hasAttribute('data-tanrei-appear') || target.localName === 'dialog',
+        appear: target.matches(surfacesIn(host)),
         name: event.propertyName || event.animationName,
         pseudo: event.pseudoElement || '',
       });
@@ -67,7 +79,7 @@ const RECORD = `<script>(() => {
   Element.prototype.attachShadow = function (init) {
     const root = attach.call(this, init);
     listen(root, this.localName, this);
-    roots.push(root);
+    roots.push({ root, host: this.localName });
     return root;
   };
   // The surfaces that appear, read in each frame where it is painted — after its layout, from a resize observer made
@@ -96,7 +108,7 @@ const RECORD = `<script>(() => {
     if (el.localName === 'dialog' && el.matches(':modal')) values['::backdrop opacity'] = getComputedStyle(el, '::backdrop').opacity;
     return values;
   };
-  const surfaces = () => roots.flatMap((root) => [...root.querySelectorAll('[data-tanrei-appear], dialog')]);
+  const surfaces = () => roots.flatMap(({ root, host }) => [...root.querySelectorAll(surfacesIn(host))]);
   const drawn = (el) => el.isConnected && el.getClientRects().length > 0;
   const first = new Map();
   let frame = 0;
@@ -150,13 +162,12 @@ export const changedFromFirstFrame = (seen: SurfaceFrame[]): string[] =>
   );
 
 /**
- * The page loaded by `loadOpen` drew a surface that appears, still drawn at rest — unless `drawn` is false, for a page
- * whose open view is no such surface (a docked view, which grows in by an animation of its own) — and each such surface
- * drew in its first frame what it draws at rest. `name` heads the messages.
+ * The page loaded by `loadOpen` drew a surface that appears, still drawn at rest, and each such surface drew in its
+ * first frame what it draws at rest. `name` heads the messages.
  */
-export function expectDrawnFromFirstFrame(page: Page, name = 'in the page’s markup', { drawn = true }: { drawn?: boolean } = {}): void {
+export function expectDrawnFromFirstFrame(page: Page, name = 'in the page’s markup'): void {
   const seen = surfaceFrames(page);
-  if (drawn) expect(seen.filter((surface) => surface.rest !== null).length, `${name}: a surface that appears is drawn`).toBeGreaterThan(0);
+  expect(seen.filter((surface) => surface.rest !== null).length, `${name}: a surface that appears is drawn`).toBeGreaterThan(0);
   expect(changedFromFirstFrame(seen), `${name}: each surface that appears draws in its first frame what it draws at rest`).toEqual([]);
 }
 
