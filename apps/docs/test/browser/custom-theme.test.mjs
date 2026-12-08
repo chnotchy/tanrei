@@ -206,6 +206,7 @@ for (const engine of ENGINES) {
       assert.deepEqual(axe.violations.map((violation) => `${violation.id}: ${violation.nodes[0]?.target}`), [], 'axe: the Share menu');
 
       const took = await pressed(studio, toggle);
+      t.diagnostic(`${engine} the switch: drawn ${took.total.toFixed(0)} ms after its press, heard after ${took.heard.toFixed(0)} ms`);
       assert.ok(took.total < INTERACTION, `the switch is drawn on within ${INTERACTION} ms of its press (${took.total.toFixed(0)} ms; heard after ${took.heard.toFixed(0)} ms)`);
       const kept = await state(studio);
       assert.equal(kept.stored.look, CUSTOM_LOOK, 'the look is the reader’s theme');
@@ -244,7 +245,7 @@ for (const engine of ENGINES) {
       assert.deepEqual(problems, [], 'no console errors, page errors or refusals of the policy');
     });
 
-    test('the header: “My theme” listed while it is kept, chosen in one press, and the default system one choice away; axe finds nothing in the panel', LIMIT, async () => {
+    test('the header: “My theme” listed while it is kept, chosen in one press, and the default system one choice away; axe finds nothing in the panel', LIMIT, async (t) => {
       const { context: tabs, problems } = await context();
       const page = await tabs.newPage();
       await page.goto(`${origin}${PAGE}`);
@@ -270,6 +271,7 @@ for (const engine of ENGINES) {
       const axe = await new AxeBuilder({ page }).include('tanrei-popover[anchor="docs-appearance"]').analyze();
       assert.deepEqual(axe.violations.map((violation) => `${violation.id}: ${violation.nodes[0]?.target}`), [], 'axe: the panel with the reader’s theme');
       const took = await pressed(page, mine, 'docs-appearance');
+      t.diagnostic(`${engine} the choice: drawn ${took.total.toFixed(0)} ms after its press, heard after ${took.heard.toFixed(0)} ms`);
       assert.ok(took.total < INTERACTION, `the choice is drawn within ${INTERACTION} ms of its press (${took.total.toFixed(0)} ms; heard after ${took.heard.toFixed(0)} ms)`);
       await drawn(page);
       assert.equal((await state(page)).stored.look, CUSTOM_LOOK);
