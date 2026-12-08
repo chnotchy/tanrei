@@ -11,7 +11,7 @@ import { countDrawnFrames, drawnErrors, drawnSince, lateLabelFace } from '../../
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { EVERY_ANIMATION, expectFromNextFrame, motionEnded } from '../../../test/motions.js';
 import { transitionsRun, watchTransitions } from '../../../test/transitions.js';
-import { entrances, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
 import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
 import { bezierOf, expectSlideExitEnd, expectSlidOnly, resolveEasing, sheetProbe, slidOut, turnHeld } from '../../../test/appear.js';
 import { type Frames, expectNoFlicker, freezeFirstFrame, sampleFrames } from '../../../test/frames.js';
@@ -1048,6 +1048,7 @@ test.describe('forms, focus and dismissal', () => {
   test('SSH-2: a modal sheet in the page’s markup with open is there in its first frame — neither it nor its scrim plays its entrance — and one mounted open after the first paint slides in over its fading scrim (MOT-4); a standard sheet mounted open takes its place at once, before the first paint and after it (SSH-1)', async ({ page }) => {
     await page.setViewportSize(WINDOW);
     expect(entrances(await loadOpen(page, spec, { fixtures: [fx('s', { variant: 'modal' }, TEXT, ACTIONS)] })), 'in the page’s markup').toEqual([]);
+    expectDrawnFromFirstFrame(page);
     expect(await offset(page)).toBeCloseTo(0, 1);
     await mountOpenAgain(page);
     expect(entrances(await runsAtRest(page)).map((run) => run.name).sort(), 'mounted after the first paint').toEqual(['opacity', 'translate']);
@@ -1062,6 +1063,7 @@ test.describe('forms, focus and dismissal', () => {
   test('SSH-2, SSH-11, MOT-3: a modal sheet in the page’s markup with open whose actions are stacked (laid out again as it opens) starts no motion at all as the page loads — its scrim does not fade in either', async ({ page }) => {
     await page.setViewportSize(WINDOW);
     expect(await loadOpen(page, spec, { icons: true, fixtures: [fixtureOf('modal-stacked')] }), 'in the page’s markup').toEqual([]);
+    expectDrawnFromFirstFrame(page);
     const sheet = page.locator('[data-fixture="modal-stacked"] tanrei-side-sheet').locator('dialog');
     expect(await sheet.evaluate((el) => getComputedStyle(el, '::backdrop').opacity), 'the scrim is drawn whole').toBe('1');
   });

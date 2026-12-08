@@ -10,7 +10,7 @@ import { type Fixture, dialogWindow, loadSpec, mountFixtures, resolveColor, reso
 import { expectFromNextFrame, motionEnded } from '../../../test/motions.js';
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
-import { entrances, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
 
 const spec = loadSpec('modal-layer');
 type P = Page;
@@ -408,6 +408,7 @@ test.describe('motion', () => {
   test('MDL-7: a layer in the page’s markup with open is there in its first frame — neither its container nor its scrim fades in — and one mounted open after the first paint fades both in (MOT-4)', async ({ page }) => {
     await page.setViewportSize(WINDOW);
     expect(entrances(await loadOpen(page, spec, { fixtures: [f('l', { open: true })] })), 'in the page’s markup').toEqual([]);
+    expectDrawnFromFirstFrame(page);
     expect(await isOpen(page, 'l')).toBe(true);
     expect(await css(container(page, 'l'), 'opacity')).toBe('1');
     await mountOpenAgain(page);

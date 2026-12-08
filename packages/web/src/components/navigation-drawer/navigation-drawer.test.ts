@@ -16,7 +16,7 @@ import { expectKeyPressOutlastsPointer } from '../../../test/key-press-pointer-l
 import { EVERY_ANIMATION, expectFromNextFrame, motionCount, motionEnded } from '../../../test/motions.js';
 import { mirroring, mirroringAfterDirection } from '../../../test/mirror-word.js';
 import { allSettled } from '../../../test/settled.js';
-import { entrances, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
 import { withoutFocusVisibleOption } from '../../../test/focus-visible-option.js';
 import { holdClock, releaseClock } from '../../../test/page-clock.js';
 import { shownAgain } from '../../../test/shown-again.js';
@@ -2561,6 +2561,7 @@ test.describe('forms and focus', () => {
       await page.setViewportSize(drawerWindow(id));
       const atLoad = await loadOpen(page, spec, { icons: true, fixtures: spec.fixtures.filter((f) => f.id === id) });
       expect(entrances(atLoad), `${id} in the page’s markup`).toEqual([]);
+      expectDrawnFromFirstFrame(page, `${id} in the page’s markup`);
       await expect(drawer(page, id).locator('dialog')).toHaveJSProperty('open', true);
       await mountOpenAgain(page);
       // (WebKit names no pseudo-element for the scrim's fade: it is counted as the drawer's.)
@@ -2571,6 +2572,7 @@ test.describe('forms and focus', () => {
     await page.setViewportSize(drawerWindow('modal-collapsible-open'));
     const atLoad = await loadOpen(page, spec, { icons: true, fixtures: only('modal-collapsible-open') });
     expect(entrances(atLoad), 'modal-collapsible-open in the page’s markup').toEqual([]);
+    expectDrawnFromFirstFrame(page, 'modal-collapsible-open in the page’s markup');
     await mountOpenAgain(page);
     const widening = entrances(await runsAtRest(page)).map((run) => run.name);
     expect(widening.some((name) => name === 'width' || name === 'inline-size'), `modal-collapsible-open mounted after the first paint: ${widening.join(', ')}`).toBe(true);

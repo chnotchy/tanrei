@@ -14,7 +14,7 @@ import { type Frame, type Frames, type Probe, expectAnimated, expectNoFlicker, f
 import { expectFromNextFrame, motionEnded } from '../../../test/motions.js';
 import { allSettled } from '../../../test/settled.js';
 import { countDrawnFrames, drawnErrors, drawnSince, lateLabelFace } from '../../../test/label-faces.js';
-import { entrances, loadOpen } from '../../../test/mounted-open.js';
+import { entrances, expectDrawnFromFirstFrame, loadOpen } from '../../../test/mounted-open.js';
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { holdClock, releaseClock } from '../../../test/page-clock.js';
 import { transitionsRun, watchTransitions } from '../../../test/transitions.js';
@@ -333,6 +333,7 @@ test.describe('presentation', () => {
     expect(await isShown(page)).toBe(true);
     expect(await part(page, '.motion').evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).scale])).toEqual(['1', 'none']);
     expect(entrances(atLoad)).toEqual([]);
+    expectDrawnFromFirstFrame(page);
   });
 
   test('POP-27: a motion that is turned round goes on from the opacity and the size it has reached; closed or closing the popover takes no pointer and no focus, and closed it takes no room, draws nothing and exposes nothing', async ({ page }) => {

@@ -12,7 +12,7 @@ import { type Frames, expectNoFlicker, sampleFrames } from '../../../test/frames
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { withoutFocusVisibleOption } from '../../../test/focus-visible-option.js';
 import { expectFromNextFrame, motionEnded } from '../../../test/motions.js';
-import { type MotionRun, entrances, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
+import { type MotionRun, entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtRest } from '../../../test/mounted-open.js';
 import { holdClock, releaseClock } from '../../../test/page-clock.js';
 import { STOPPED_AFTER, flingThenHold, strokes } from '../../../test/stopped-release.js';
 import { expectOneThumb, readThumb } from '../../../test/thumb.js';
@@ -2398,6 +2398,7 @@ test.describe('ranges, actions, motion, overflow and semantics', () => {
       await page.setViewportSize(pickerWindow(fixture));
       const atLoad = await loadOpen(page, spec, { icons: true, fixtures: [fixture] });
       expect(entering(atLoad), `${fixture.id} in the page’s markup`).toEqual([]);
+      expectDrawnFromFirstFrame(page, `${fixture.id} in the page’s markup`, { drawn: fixture.props.presentation !== 'docked' });
       expect(await host(page, fixture.id).evaluate((el) => (el as HTMLElement & { open: boolean }).open)).toBe(true);
       await mountOpenAgain(page);
       expect(entering(await runsAtRest(page)), `${fixture.id} mounted after the first paint`).not.toEqual([]);
