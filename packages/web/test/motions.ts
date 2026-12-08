@@ -43,7 +43,11 @@ export const HELD_FRAMES = 2;
  * drawn frame gives and no page clock holds (`page.clock` holds `requestAnimationFrame`, and with it the frame that
  * plays a held entrance: a held clock holds that motion too). In a hidden document no frame is drawn, and nothing holds
  * a motion for one: a paused animation is held at once. Each evaluation makes one function, whose waits share their
- * frames. For a script the test writes into the page itself, as `EVERY_ANIMATION`.
+ * frames. The root is observed from a task of its own (a message, which no page clock holds either): the wait asks for
+ * the next frame in the microtasks of the report that ended the last one, and an observation begun while resize
+ * observers report is left undelivered there — every engine raises "ResizeObserver loop completed with undelivered
+ * notifications" for it, once a frame, which a test that counts them (src/resize-loop.test.ts) takes for the page's.
+ * For a script the test writes into the page itself, as `EVERY_ANIMATION`.
  */
 export const OUT_OF_MOTION = `(() => {
   let next = null;
@@ -54,7 +58,12 @@ export const OUT_OF_MOTION = `(() => {
         next = null;
         resolve(undefined);
       });
-      observer.observe(document.documentElement);
+      const soon = new MessageChannel();
+      soon.port1.onmessage = () => {
+        soon.port1.close();
+        observer.observe(document.documentElement);
+      };
+      soon.port2.postMessage(0);
     }));
   return (animation) => {
     let settled = false;

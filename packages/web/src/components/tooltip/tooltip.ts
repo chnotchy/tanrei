@@ -53,6 +53,14 @@ const WAITS = [
   { prop: 'touchTimeout', attribute: 'touch-timeout', token: 'comp.tooltip.timeout.touch' },
 ] as const;
 
+/**
+ * TIP-22, TIP-24, TIP-25, TIP-26: the props a shown tooltip is placed again for at once, in the task of the update that
+ * changed them (TIP-22: "at once, without a motion") — what the placement is made from: its side and alignment and the
+ * offsets, which the follow loop does not compare, and whether an arrow is drawn, the form and the look the arrow's
+ * elevation is drawn in, which it compares only in a frame's check after the update.
+ */
+const PLACED_AT_ONCE = ['placement', 'offset', 'crossOffset', 'arrow', 'inverse', 'variant'] as const;
+
 /** TIP-27: the element that takes focus inside `element`: itself, or the native control a component draws in its shadow root. */
 function focusableOf(element: Element): Element {
   for (let current = element; ; ) {
@@ -1026,7 +1034,10 @@ export class TanreiTooltip extends TanreiElement {
         this.touchShown = false;
         this.hide();
       }
-    } else if (this.open && this.shown) this.place();
+    } else if (this.open && this.shown && PLACED_AT_ONCE.some((prop) => changed.has(prop))) this.place();
+    // What the container holds (its text, its title, its shortcut) is placed by the follow loop, which watches the
+    // container's size and places it again in the report of that size, before the frame of the change is painted
+    // (TIP-9). Placed here as well, it would be placed twice, and the page laid out for it in the update's own task.
   }
 
   protected override render() {

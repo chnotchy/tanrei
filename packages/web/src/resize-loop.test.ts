@@ -18,7 +18,10 @@
 // hears: the page's rule on a part or on what the element holds (`sheet`), of a size that changes no box above what it
 // changes (a label's letter spacing, not its height, where the surface around it is watched too). A subject that
 // writes nothing under reduced motion is also run with its motion played (`motion`), and a change that ends a motion is
-// also made while one runs (`during`).
+// also made while one runs (`during`). The surface a placed subject draws is an overlay, which plays its entrance as it
+// is mounted with its motion played (MOT-4) and turns round when it is opened again while it leaves (MOT-2): no count of
+// frames holds that motion, so what such a subject draws is read once it has ended (`enters`, `plays`), the changes
+// made while it ran included, and from then on nothing it draws may change.
 // Each change is made in a frame callback of its own, before that frame's layout. The probe counts the loop errors —
 // none is allowed — and the frames in which anything the element draws (its host, what it holds, and what their shadow
 // roots hold) changed size or place, each read in a task after the frame that drew it, at the window size that frame was
@@ -42,6 +45,7 @@
 // affected: each component — each test names in its title the components it draws.
 import { type Page, expect, test } from '@playwright/test';
 import { loadSpec, mountFixtures, writeRootTokens } from '../test/harness.js';
+import { motionEnded } from '../test/motions.js';
 
 /** One change, made in a frame callback before that frame's layout (`window` is the window's size, set by the test). */
 interface Step {
@@ -92,6 +96,13 @@ interface Step {
    */
   during?: Omit<Step, 'during' | 'window' | 'settles' | 'fits'>;
   /**
+   * The change plays the entrance or the exit of the surface a placed subject draws (its motion played), and its
+   * `during` change, if any, the motion that turns it round: what it draws is read once the motion has ended
+   * (`motionEnded()`), its frames counted and its edges compared from there, and nothing it draws then changes. The loop
+   * errors are counted throughout.
+   */
+  plays?: boolean;
+  /**
    * A change the product makes in the report of a resize observer of its own, which watches the holder from the step's
    * frame callback on: made after that frame's layout, among the frame's reports, where an element a component gives to
    * an observer no deeper than the holder is left undelivered (a menu the product opens there, which starts to follow its
@@ -125,6 +136,12 @@ interface Subject {
   style?: string;
   /** Its motion played: the page is mounted without reduced motion. */
   motion?: boolean;
+  /**
+   * The surface it places enters as it is first drawn (an overlay mounted open after the document's first paint, its
+   * motion played: MOT-4): what it draws as it is first drawn is read once that entrance has ended, as a step that
+   * `plays` is, and nothing it draws then changes.
+   */
+  enters?: boolean;
   /** Markup of the holder's own, before the element (an anchor). */
   before?: string;
   /**
@@ -932,10 +949,12 @@ const SUBJECTS: Subject[] = [
   },
   {
     // Its view under the bar, as wide as the bar and aligned with it (SRC-7), away from the window's edges. The search
-    // writes the view's `left` and its width from the bar's box, so right to left — the bar's right edge moving with
-    // the box's width — the view must be placed and sized again in the frame of the change. The direction also flips
-    // while the view is shown (SRC-31).
-    name: 'search, docked, its view under a bar whose width changes, in either direction (SRC-7, SRC-31)',
+    // writes the view's width from the bar's box and its start edge from the bar's — its `left`, or right to left its
+    // `right` — so the bar's edges moving with the box's width have the view placed and sized again in the frame of the
+    // change. The direction also flips while the view is shown (SRC-31). The page's rule on the view's part narrows it
+    // (`max-inline-size`), heard by nothing but the report of the view: its start edge stays on the bar's, right to left
+    // its right edge, which a `left` written for a view as wide as the bar would not keep.
+    name: 'search, docked, its view under a bar whose width changes, narrowed by the page, in either direction (SRC-7, SRC-31)',
     tag: 'tanrei-search',
     props: { label: 'Search mail', placeholder: 'Search mail', value: 'inv', expanded: true, clearLabel: 'Clear search' },
     html: '<tanrei-search-suggestion value="invoices" headline="invoices"></tanrei-search-suggestion><tanrei-search-suggestion value="invoice template" headline="invoice template"></tanrei-search-suggestion>',
@@ -963,6 +982,17 @@ const SUBJECTS: Subject[] = [
       { window: { width: 1280, height: 720 } },
       { width: 560 },
       { dir: 'ltr' },
+      { sheet: 'tanrei-search::part(view) { max-inline-size: 280px }' },
+      { dir: 'rtl' },
+      { width: 640 },
+      { sheet: 'tanrei-search::part(view) { max-inline-size: 320px }' },
+      { zoom: 1.5 },
+      { width: 400 },
+      { sheet: '' },
+      { sheet: 'tanrei-search::part(view) { max-inline-size: 280px }' },
+      { zoom: 1 },
+      { dir: 'ltr' },
+      { sheet: '' },
     ],
   },
   {
@@ -999,6 +1029,102 @@ const SUBJECTS: Subject[] = [
       { dir: 'ltr' },
       { zoom: 1 },
       { width: 640 },
+    ],
+  },
+  {
+    // The same tooltip, its motion played: it enters as it is mounted (TIP-15, MOT-4). Shown, a change of its text, of
+    // the page's rule on its text, of the box's width or of the direction is drawn whole in the frame of the change, with
+    // no motion of its own (TIP-19). Closed by the product, it is opened again while it leaves and turns round from where
+    // it got to (TIP-29) — with its text, the box's width, the direction or the zoom changed in the same frame — and
+    // settles placed for them.
+    name: 'tooltip, its motion played, below the start of the element it wraps, whose text changes width, opened again while it leaves, in either direction (TIP-9, TIP-15, TIP-19, TIP-20, TIP-29)',
+    tag: 'tanrei-tooltip',
+    props: { text: 'Move to trash', placement: 'bottom-start', open: true },
+    html: '<tanrei-button variant="outlined" style="margin-inline-start: 200px">Delete</tanrei-button>',
+    motion: true,
+    enters: true,
+    placedStart: 0,
+    width: 640,
+    height: 120,
+    fill: false,
+    steps: [
+      { props: { text: 'Move the selected files to the trash' } },
+      { dir: 'rtl' },
+      { props: { text: 'Move to trash' } },
+      { sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 2px }' },
+      { width: 520 },
+      { sheet: '' },
+      { props: { open: false }, plays: true, during: { props: { open: true } } },
+      { props: { open: false }, plays: true, during: { props: { open: true, text: 'Move the selected files to the trash' } } },
+      { props: { open: false }, plays: true, during: { props: { open: true }, width: 640 } },
+      { props: { open: false }, plays: true, during: { props: { open: true }, sheet: 'tanrei-tooltip::part(supporting-text) { letter-spacing: 2px }' } },
+      { props: { open: false }, plays: true, during: { props: { open: true }, dir: 'ltr' } },
+      { props: { open: false }, plays: true, during: { props: { open: true, text: 'Move to trash' }, zoom: 1.5 } },
+      { dir: 'rtl' },
+      { props: { open: false }, plays: true, during: { props: { open: true }, sheet: '', zoom: 1 } },
+      { dir: 'ltr' },
+    ],
+  },
+  {
+    // The same docked search, its motion played: its view grows in as it is mounted (SRC-23, MOT-4). Expanded, a change
+    // of the box's width, of the direction or of the page's rule on the view is drawn whole in the frame of the change,
+    // with no motion of its own (SRC-31). Collapsed by the product, it is expanded again while its view fades out —
+    // with the box's width, the direction, the page's rule or the zoom changed in the same frame — and its view settles
+    // under the bar.
+    name: 'search, docked, its motion played, its view under a bar whose width changes, expanded again while its view fades out, in either direction (SRC-7, SRC-23, SRC-31)',
+    tag: 'tanrei-search',
+    props: { label: 'Search mail', placeholder: 'Search mail', value: 'inv', expanded: true, clearLabel: 'Clear search' },
+    html: '<tanrei-search-suggestion value="invoices" headline="invoices"></tanrei-search-suggestion><tanrei-search-suggestion value="invoice template" headline="invoice template"></tanrei-search-suggestion>',
+    style: 'margin-inline-start: 40px; inline-size: calc(100% - 80px)',
+    motion: true,
+    enters: true,
+    placedStart: 0,
+    width: 560,
+    height: 120,
+    steps: [
+      { width: 400 },
+      { dir: 'rtl' },
+      { width: 560 },
+      { sheet: 'tanrei-search::part(view) { max-inline-size: 280px }' },
+      { props: { expanded: false }, plays: true, during: { props: { expanded: true } } },
+      { props: { expanded: false }, plays: true, during: { props: { expanded: true }, width: 640 } },
+      { props: { expanded: false }, plays: true, during: { props: { expanded: true }, sheet: '' } },
+      { props: { expanded: false }, plays: true, during: { props: { expanded: true }, dir: 'ltr' } },
+      { props: { expanded: false }, plays: true, during: { props: { expanded: true }, zoom: 1.5 } },
+      { dir: 'rtl' },
+      { props: { expanded: false }, plays: true, during: { props: { expanded: true }, zoom: 1, width: 400 } },
+      { dir: 'ltr' },
+    ],
+  },
+  {
+    // The same FAB menu, its motion played: its items appear as it is mounted (FBM-19, MOT-4). Open, the page's rule on
+    // the items' labels, the box's width or the direction is drawn whole in the frame of the change, with no motion of
+    // its own (FBM-25). Closed by the product, it is opened again while its items leave — with the page's rule, the
+    // box's width, the direction or the zoom changed in the same frame — and its items settle on the toggle's end edge.
+    name: 'FAB menu, its motion played, its items above the toggle, whose labels the page restyles, opened again while they leave, in either direction (FBM-13, FBM-19, FBM-22, FBM-25)',
+    tag: 'tanrei-fab-menu',
+    props: { open: true, label: 'Create' },
+    html: '<span slot="icon">add</span><tanrei-fab-menu-item label="Document" icon="description"></tanrei-fab-menu-item><tanrei-fab-menu-item label="Folder" icon="create_new_folder"></tanrei-fab-menu-item><tanrei-fab-menu-item label="Upload" icon="upload"></tanrei-fab-menu-item>',
+    style: 'margin-block-start: 280px; margin-inline-start: 240px',
+    motion: true,
+    enters: true,
+    placedEnd: 0,
+    width: 640,
+    height: 360,
+    fill: false,
+    steps: [
+      { sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 2px }' },
+      { dir: 'rtl' },
+      { sheet: '' },
+      { width: 520 },
+      { props: { open: false }, plays: true, during: { props: { open: true } } },
+      { props: { open: false }, plays: true, during: { props: { open: true }, sheet: 'tanrei-fab-menu-item::part(label) { letter-spacing: 6px }' } },
+      { props: { open: false }, plays: true, during: { props: { open: true }, width: 640 } },
+      { props: { open: false }, plays: true, during: { props: { open: true }, dir: 'ltr', sheet: '' } },
+      { props: { open: false }, plays: true, during: { props: { open: true }, zoom: 1.5 } },
+      { dir: 'rtl' },
+      { props: { open: false }, plays: true, during: { props: { open: true }, zoom: 1, width: 560 } },
+      { dir: 'ltr' },
     ],
   },
   {
@@ -1488,7 +1614,10 @@ const SUBJECTS: Subject[] = [
 /** What a run saw: the loop errors, and the frames in which what the element draws changed — as it was drawn first, and after each change. */
 interface Seen {
   errors: string[];
-  /** Frames that changed from the first frame drawn on: 1 where the first frame drawn is already at rest. */
+  /**
+   * Frames that changed from the first frame drawn on: 1 where the first frame drawn is already at rest. For a subject
+   * that enters (`enters`), and in what follows, from the end of its entrance on.
+   */
   mount: number;
   /** The placed surface's edges in each frame drawn from the first one on, for a placed subject. */
   mountEdges: (Edges | null)[];
@@ -1547,6 +1676,7 @@ function setUp({ placed, surfaces, fit, ...subject }: Omit<Subject, 'steps' | 'n
   // not `inset-inline-start`, which the holder's own direction turns into the other and which put a right-to-left
   // anchor against the window's right edge.
   const holder = document.createElement('div');
+  holder.dataset.probeHolder = '';
   if (subject.dir) holder.dir = subject.dir;
   holder.style.cssText = `position: fixed; top: 0; ${subject.edge ?? 'left'}: 0; inline-size: ${subject.width}px; block-size: ${subject.height}px; display: flex; flex-direction: column; align-items: ${subject.fill === false ? 'flex-start' : 'stretch'}`;
   holder.innerHTML = subject.before ?? '';
@@ -1731,6 +1861,15 @@ async function apply({ step, reset }: { step: Step | null; reset: boolean }): Pr
   return { frames: probe.changed, errors: probe.errors.length, edges: probe.edges, surfaces: probe.surfaces, fits: probe.fits };
 }
 
+/**
+ * What is drawn once the motion a change played has ended (`Step.plays`, `Subject.enters`): the frames in the next
+ * eight that change what the element draws, counted from the end of that motion, and the edges read in them.
+ */
+async function afterMotion(page: Page): Promise<Applied> {
+  await motionEnded(page.locator('[data-probe-holder]'));
+  return page.evaluate(apply, { step: null, reset: true });
+}
+
 function tearDown(): string[] {
   const probe = (window as unknown as { probe: Probe }).probe;
   probe.running = false;
@@ -1745,7 +1884,8 @@ async function run(page: Page, whole: Subject): Promise<Seen> {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate(setUp, { ...subject, placed: placed ? { anchor: placed.anchor, surface: placed.surface } : null, surfaces: surfaces.map(({ anchor, surface }) => ({ anchor, surface })), fit: fit?.box ?? null });
   await page.evaluate(`window.writeRootTokens = ${writeRootTokens.toString()}`);
-  const { frames: mount, edges: mountEdges, surfaces: mountSurfaces, fits: mountFits } = await page.evaluate(apply, { step: null, reset: false });
+  const drawn = await page.evaluate(apply, { step: null, reset: false });
+  const { frames: mount, edges: mountEdges, surfaces: mountSurfaces, fits: mountFits } = subject.enters ? await afterMotion(page) : drawn;
   if (subject.shown) {
     const drawn = await page.evaluate((selector) => {
       const shown = (window as unknown as { probe: Probe }).probe.element.querySelector(selector);
@@ -1770,7 +1910,10 @@ async function run(page: Page, whole: Subject): Promise<Seen> {
       await page.evaluate(() => {
         (window as unknown as { probe: Probe }).probe.window = null;
       });
-    } else seen.push(await page.evaluate(apply, { step, reset: true }));
+    } else {
+      const applied = await page.evaluate(apply, { step, reset: true });
+      seen.push(step.plays ? await afterMotion(page) : applied);
+    }
   }
   // The browser says what a frame left undelivered after that frame: one more task.
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
@@ -1918,7 +2061,8 @@ test.describe('resize observer reports write no size', () => {
         const otherwise = changes.filter(({ expected, settled }) => !as(settled, expected));
         expect.soft(otherwise, `the changes after which ${fit.box} settles at another length, or shows another number of items, than the subject says`).toEqual([]);
       }
-      expect(seen.mount, 'the frames that changed what it draws from the first one it is drawn in').toBe(1);
+      // Once its entrance has ended, for a subject that enters: nothing it draws changes after it.
+      expect(seen.mount, subject.enters ? 'the frames that changed what it draws once its entrance had ended' : 'the frames that changed what it draws from the first one it is drawn in').toBe(subject.enters ? 0 : 1);
       // Each change is drawn whole in the frame of the change: nothing it draws changes again in a later frame.
       expect(
         seen.steps.map(({ frames }, i) => ({ change: JSON.stringify(subject.steps[i]), frames })).filter(({ frames }) => frames > 1),
