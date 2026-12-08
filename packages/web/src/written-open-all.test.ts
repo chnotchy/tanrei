@@ -3,7 +3,8 @@
 // in the document's first frame without its entrance, and nothing around it fades, slides or grows into the state it
 // was written in. Where the harness draws an open surface in place (the `inline` test attribute: a menu's, a select's,
 // a search's view), the fixture is also loaded as the real overlay it stands for (`inline: false`, and an anchor where
-// the overlay needs one), which is how a product writes it.
+// the overlay needs one), which is how a product writes it. Where a fixture cannot write what the overlay presents (a
+// button with menu's menu items: `OVERLAY_CONTENT`), it is also loaded with it.
 //
 // What is counted is every `transitionrun` and `animationstart` in the document and in every shadow root, from before
 // the first element is defined until every element has updated, the document's first paint has been counted and
@@ -34,23 +35,35 @@ const writtenOpen = (props: FixtureItem['props']) => props.open === true || prop
 const holdsOpen = (items: FixtureItem[] | undefined): boolean => !!items?.some((item) => writtenOpen(item.props) || holdsOpen(item.items));
 
 /**
+ * What a product writes inside an element written open that its fixtures cannot, by spec: the overlay it presents is
+ * drawn only with it. A fixture cannot fill a button with menu's menu slot, so its open fixtures draw the open form and
+ * present no menu (SPB-20); written with items, the menu is presented (SPB-15), and is read from its first frame.
+ */
+const OVERLAY_CONTENT: Record<string, string> = {
+  'button-with-menu': '<tanrei-menu-item slot="menu" label="Save as…"></tanrei-menu-item><tanrei-menu-item slot="menu" label="Save a copy"></tanrei-menu-item>',
+};
+
+/**
  * The real overlay a fixture drawn in place stands for: `inline: false` on the element and on every item written open,
  * and, where the harness draws a surface in place unless it names an anchor (a menu, a popover, a docked picker), an
- * anchor the staging draws a button for.
+ * anchor the staging draws a button for; where its fixtures cannot write what the overlay presents, that too
+ * (`OVERLAY_CONTENT`).
  */
 function asOverlay(spec: Spec, fixture: Fixture): Fixture {
   const off = (items: FixtureItem[] | undefined): FixtureItem[] | undefined =>
     items?.map((item) => ({ ...item, props: writtenOpen(item.props) ? { ...item.props, inline: false } : item.props, items: off(item.items) }));
   const anchored = spec.name === 'menu' || (spec.name === 'popover' && !fixture.id.startsWith('compact')) || (spec.name === 'date-time-picker' && fixture.props.presentation === 'docked');
   const props = writtenOpen(fixture.props) ? { ...fixture.props, inline: false, ...(anchored && !fixture.props.anchor ? { anchor: `anchor-${fixture.id}` } : {}) } : fixture.props;
-  return { ...fixture, props, items: off(fixture.items) };
+  const content = writtenOpen(fixture.props) && OVERLAY_CONTENT[spec.name] ? { content: `${fixture.content ?? ''}${OVERLAY_CONTENT[spec.name]}` } : {};
+  return { ...fixture, props, items: off(fixture.items), ...content };
 }
 
 /** What a fixture written open is loaded as: as written, and — where that is another document — as the real overlay. */
 function forms(spec: Spec, fixture: Fixture): { form: string; fixture: Fixture }[] {
   const overlay = asOverlay(spec, fixture);
   const differs = stageMarkup(spec, overlay, '') !== stageMarkup(spec, fixture, '');
-  return [{ form: '', fixture }, ...(differs ? [{ form: ', as the real overlay (inline false),', fixture: overlay }] : [])];
+  const form = OVERLAY_CONTENT[spec.name] ? ', as the real overlay (its menu’s items written in),' : ', as the real overlay (inline false),';
+  return [{ form: '', fixture }, ...(differs ? [{ form, fixture: overlay }] : [])];
 }
 
 /**
