@@ -33,6 +33,7 @@ import {
   deepActive,
   documentPainted,
   focusWithin,
+  fromViewportRight,
   holdPageScroll,
   hostAria,
   markGlyph,
@@ -2186,6 +2187,7 @@ export class TanreiSearch extends TanreiElement {
     const offset = (Number.parseFloat(style.scrollMarginBlockStart) || 0) * zoom;
     const margin = (Number.parseFloat(style.scrollMarginBlockEnd) || 0) * zoom;
     const box = bar.getBoundingClientRect();
+    const rtl = getComputedStyle(this).direction === 'rtl';
     view.style.inlineSize = `${box.width / zoom}px`;
     const at = placeMenu({
       anchor: box,
@@ -2196,10 +2198,15 @@ export class TanreiSearch extends TanreiElement {
       placement: 'bottom-start',
       offset,
       margin,
-      rtl: false,
+      rtl,
     });
     view.style.top = `${at.top / zoom}px`;
-    view.style.left = `${box.left / zoom}px`;
+    // SRC-7, SRC-31: its start edge on the bar's, and the start edge is the one written — the left one, or right to left
+    // the right one (`fromViewportRight`) — so that the view keeps it whatever its width: the page's rule on its part
+    // (a `max-inline-size`) narrows it with nothing placing it again, and right to left a `left` written from the bar's
+    // left edge then left its start edge short of the bar's.
+    view.style.left = rtl ? '' : `${box.left / zoom}px`;
+    view.style.right = rtl ? `${fromViewportRight(box.right) / zoom}px` : '';
     view.style.maxBlockSize = `${at.maxHeight / zoom}px`;
     view.classList.toggle('side-top', at.side === 'top');
   }
@@ -2220,7 +2227,9 @@ export class TanreiSearch extends TanreiElement {
   private readLayout(): string {
     const box = this.barElement?.getBoundingClientRect();
     const scroll = this.view?.querySelector<HTMLElement>('.scroll');
-    return `${box?.x},${box?.y},${box?.width},${box?.height},${viewportKey()},${scroll?.scrollHeight}`;
+    // SRC-31: the layout direction too — it names the edge the view is placed by, so a change of it places the view
+    // again, where the bar stays (a bar as wide as its holder less the same margin on either side).
+    return `${box?.x},${box?.y},${box?.width},${box?.height},${viewportKey()},${scroll?.scrollHeight},${getComputedStyle(this).direction}`;
   }
 
   private readonly following = new FollowController(this, {
