@@ -74,16 +74,7 @@ const ALLOWED: { spec?: string; run: (run: MotionRun) => boolean; rule: string }
 ];
 
 /** Fixtures that move at load, by `<spec>/<fixture>` (with `+overlay` for the real overlay), with what they show: a defect, not fixed yet. Only shrinks. */
-const KNOWN: Record<string, string> = {
-  // In a 480 px window, the docked time picker's first frame (frame 2 or 3) has it 388.28 px wide (Firefox and WebKit
-  // 380.28) with its left edge at 91.72 px (170.48, 171.72): the first placement wrote the anchor's start edge from a
-  // width read before the surface took its own, and the fit-content surface shrank into the room right of that edge
-  // (91.72 + 388.28 = 480). A later placement (the follow loop) reads it at the window's cap, 464 px, and moves it to
-  // 8 px (WebKit 11.72): it jumps with no motion. Every element's max-content width is the same in both frames. What is
-  // missing: the first placement measures the width the surface draws at rest before it writes the edge.
-  'date-time-picker/docked-time+overlay':
-    'DTM-2, MOT-4: the docked time picker is drawn in its first frame 388 px wide at 92 px, and jumps to 464 px at 8 px once it is placed again',
-};
+const KNOWN: Record<string, string> = {};
 
 const allowed = (spec: Spec) => (run: MotionRun) => ALLOWED.some((a) => (a.spec === undefined || a.spec === spec.name) && a.run(run));
 
