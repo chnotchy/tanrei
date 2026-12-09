@@ -9,8 +9,9 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
  * from what WebKit sends after a scroll (`PointerMovedController`: MNU-8, SEL-32, CMB-26). A press also hears how it
  * ends — the window's `pointerup` and `pointercancel` — where it gives `ended`. A menu's press that closed a covering
  * submenu (MNU-47), a select's mouse press (SEL-23), a number input's press on a stepper (NMI-27), a resizable frame's
- * on a handle (RSF-10) and a press on a carousel, which holds its autoplay (CRL-33), hear only that: they give no
- * `moved`, so they are no follower of the moves, and no reason for the document's `pointermove` listener.
+ * on a handle (RSF-10), a press on a carousel, which holds its autoplay (CRL-33), and a touch long-press that opened
+ * a tooltip (TIP-3) hear only that: they give no `moved`, so they are no follower of the moves, and no reason for the
+ * document's `pointermove` listener.
  *
  * Playwright's WebKit on Linux keeps in every element's style whether the document listens for pointer moves, and
  * how: a `pointermove` listener added to the document or taken off it has the next read of a style restyle and lay out
