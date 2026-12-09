@@ -27,7 +27,7 @@ import { entrances, expectDrawnFromFirstFrame, loadOpen, mountOpenAgain, runsAtR
 import { expectWheelKeptFromPage } from '../../../test/contained-wheel.js';
 import { holdClock } from '../../../test/page-clock.js';
 import { type Probe, sampleFrames } from '../../../test/frames.js';
-import { rewrite } from '../../../test/frame-asked.js';
+import { askForFrame, rewrite } from '../../../test/frame-asked.js';
 import { restyle } from '../../../test/restyle.js';
 import { expectBaseline } from '../../../test/baseline.js';
 import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
@@ -86,6 +86,7 @@ async function mount(page: P, fixtures: Fixture[], options: Parameters<typeof mo
     document.querySelector('main')!.insertAdjacentHTML('afterbegin', '<button id="before" type="button">Before</button>');
     document.querySelector('main')!.insertAdjacentHTML('beforeend', '<button id="after" type="button">After</button>');
   });
+  await askForFrame(page);
 }
 /** Records the search's events, with the value or detail each one carried. */
 const wire = (locator: Locator) =>
@@ -1045,7 +1046,7 @@ test.describe('opening and closing', () => {
     await expect.poll(() => prop(host(page, 's'), 'expanded')).toBe(true);
     expect(await popoverOpen(view(page, 's'))).toBe(false);
     // Suggestions arrive: the view appears.
-    await host(page, 's').evaluate((el) => el.insertAdjacentHTML('beforeend', '<tanrei-search-suggestion value="a" headline="a"></tanrei-search-suggestion>'));
+    await rewrite(host(page, 's'), (el) => el.insertAdjacentHTML('beforeend', '<tanrei-search-suggestion value="a" headline="a"></tanrei-search-suggestion>'));
     await expect.poll(() => popoverOpen(view(page, 's'))).toBe(true);
   });
 
@@ -2595,7 +2596,7 @@ test.describe('forwarded trailing content', () => {
         wrapper.append('\n', ...(texts.includes(2) ? [`more 2`] : []), '\n');
       },
       [id, texts] as const,
-    );
+    ).then(() => askForFrame(page));
   /**
    * The bar's action buttons and the text laid out among them, in the order they are drawn: each one's kind and the
    * space before it, from the end of the one before (rounded to a hundredth).
@@ -2684,7 +2685,7 @@ test.describe('forwarded trailing content', () => {
         }
       },
       [id, count] as const,
-    );
+    ).then(() => askForFrame(page));
   /** How far each trailing Button's hit area reaches past its start edge, toward what stands before it (BTN-5), in the order they are laid out. */
   const reaches = (page: P, id: string) =>
     page.evaluate((id) => {
@@ -3021,6 +3022,7 @@ async function mountSite(page: P, fixtures: Fixture[], options: Parameters<typeo
       if (event.composedPath().some((node) => node instanceof HTMLAnchorElement)) event.preventDefault();
     });
   });
+  await askForFrame(page);
 }
 const nav = (page: P) => page.evaluate(() => (window as any).nav as string[]);
 /** What has focus, through shadow roots: its tag, and the `value` of the item (or the search) whose shadow root it is in. */
