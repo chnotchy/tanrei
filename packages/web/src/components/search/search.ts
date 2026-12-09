@@ -2396,7 +2396,9 @@ export class TanreiSearch extends TanreiElement {
     this.firstFrames(dialog);
     // MOT-4: opened before the document's first paint (written `expanded` in the page's markup), the view and its scrim
     // are drawn open at once; opened later, their fade begins in the first frame drawn after this task. Still leaving,
-    // it is taken back from where its fade has got to (MOT-2).
+    // it is taken back from where its fade has got to (MOT-2). Drawn in place until now (`inline` taken off while
+    // expanded), it is open as a plain dialog, which `openModal()` leaves as it is: it is closed at once, and opened modal.
+    if (dialog.open && !dialog.matches(':modal')) atOnce(dialog, () => dialog.close());
     if (!dialog.open) openModal(dialog);
     this.fullShown = true;
     holdPageScroll(this, true);
@@ -2446,6 +2448,10 @@ export class TanreiSearch extends TanreiElement {
       // Drawn in place from now: a view still leaving the top layer leaves it at once.
       if (this.fullShown) this.withdrawFull(false, true);
       else if (isLeaving(dialog)) void closeModal(dialog, { instant: true });
+      // SRC-9, SRC-40: the on-screen keyboard's room is the top layer's — drawn in place, the view stands in the page's
+      // layout, whose height the keyboard does not take — so none of it stays on the view; shown over the window again,
+      // it is read again as it opens (`presentFull()`).
+      dialog.style.removeProperty('--_keyboard');
       // Drawn in place, the view is marked open and takes no focus of its own (`show()` would run the dialog's
       // focusing steps, in a view the page drew and nobody opened): the input keeps it where the person's act put it.
       // MOT-4: marked open before the document's first paint (written `expanded` in the page's markup), it is there in
