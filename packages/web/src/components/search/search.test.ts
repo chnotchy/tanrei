@@ -1161,6 +1161,67 @@ test.describe('opening and closing', () => {
     expect(await dialog(page, 's').evaluate((el) => (el as HTMLDialogElement).open)).toBe(false);
   });
 
+  for (const presentation of ['full-screen', 'dialog'] as const) {
+    test(`SRC-9, SRC-40, SRC-7: a ${presentation} view shown over the on-screen keyboard and switched to inline while the keyboard is up keeps none of the keyboard’s room — it sits and sizes as a search mounted inline does — and switched back while still expanded it stands above the keyboard again`, async ({ page }) => {
+      const KEYBOARD = 300;
+      await page.setViewportSize({ width: 390, height: 700 });
+      await mount(page, [live('s', { presentation, value: 'inv' }), live('fresh', { presentation, value: 'inv', expanded: true, inline: true })]);
+      // An on-screen keyboard KEYBOARD px tall (0: none), as the visual viewport reports it.
+      const keyboard = (height: number) =>
+        page.evaluate((h) => {
+          const viewport = window.visualViewport!;
+          if (h > 0) Object.defineProperty(viewport, 'height', { configurable: true, get: () => document.documentElement.clientHeight - h });
+          else delete (viewport as unknown as Record<string, unknown>).height;
+          viewport.dispatchEvent(new Event('resize'));
+        }, height);
+      // What the keyboard's room is drawn by: the room written on the view, the scrolling content's bottom padding, and
+      // the view's box.
+      const room = async (id: string) => ({
+        written: await dialog(page, id).evaluate((el: HTMLElement) => el.style.getPropertyValue('--_keyboard')),
+        padEnd: await px(dialog(page, id).locator('.scroll'), 'padding-block-end'),
+        box: await bounds(dialog(page, id)),
+      });
+      const padBlock = await resolveToken(page, T('view-padding-block'));
+      await host(page, 's').locator('.glyph').click();
+      await expect(headerInput(page, 's')).toBeFocused();
+      await keyboard(KEYBOARD);
+      // Shown over the keyboard: its content stands above it.
+      const over = await room('s');
+      expect(over.written, 'shown: the keyboard’s room written on the view').toBe(`${KEYBOARD}px`);
+      if (presentation === 'full-screen') expect(over.padEnd, 'shown: the content padded above the keyboard').toBeCloseTo(padBlock + KEYBOARD, 1);
+      else expect(over.box.y + over.box.height, 'shown: the dialog ends above the keyboard').toBeLessThanOrEqual(700 - KEYBOARD);
+
+      // Switched to inline while the keyboard is up: drawn in place, nothing of the keyboard's room left on it.
+      await rewrite(host(page, 's'), (el) => {
+        (el as unknown as { inline: boolean }).inline = true;
+      });
+      await expect(dialog(page, 's')).toHaveClass(/\binline\b/);
+      const [inPlace, fresh] = [await room('s'), await room('fresh')];
+      expect(inPlace.written, 'inline: no keyboard room written on the view').toBe('');
+      expect(inPlace.padEnd, 'inline: the content’s bottom padding, as the search mounted inline has it').toBeCloseTo(fresh.padEnd, 1);
+      const [at, freshAt] = [await bounds(host(page, 's')), await bounds(host(page, 'fresh'))];
+      expect({ x: inPlace.box.x - at.x, y: inPlace.box.y - at.y, width: inPlace.box.width, height: inPlace.box.height }, 'inline: where the view stands in its search, and its size').toEqual({
+        x: fresh.box.x - freshAt.x,
+        y: fresh.box.y - freshAt.y,
+        width: fresh.box.width,
+        height: fresh.box.height,
+      });
+
+      // Switched back while still expanded and the keyboard still up: modal over the window again, above the keyboard.
+      await rewrite(host(page, 's'), (el) => {
+        (el as unknown as { inline: boolean }).inline = false;
+      });
+      await expect.poll(() => dialog(page, 's').evaluate((el) => el.matches(':modal')), 'shown again: modal').toBe(true);
+      const again = await room('s');
+      expect(again.written, 'shown again: the keyboard’s room read again').toBe(`${KEYBOARD}px`);
+      if (presentation === 'full-screen') {
+        expect(again.box, 'shown again: over the whole window').toEqual({ x: 0, y: 0, width: 390, height: 700 });
+        expect(again.padEnd, 'shown again: the content padded above the keyboard').toBeCloseTo(padBlock + KEYBOARD, 1);
+      } else expect(again.box.y + again.box.height, 'shown again: the dialog ends above the keyboard').toBeLessThanOrEqual(700 - KEYBOARD);
+      await keyboard(0);
+    });
+  }
+
   test('SRC-9, SRC-40, DLG-15, MDL-8: a full-screen or dialog view and a dialog, or a modal layer, opened in one task stack in the order they were set open, either way — the later above, focus in it, given back on its closing to where the earlier gives it as it opens (the bar’s input, under a surface opened before the view, cannot take it), and on the earlier’s closing to the element that had it before either opened, or to the bar’s input', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 700 });
     for (const presentation of ['full-screen', 'dialog'] as const) {
