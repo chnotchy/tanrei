@@ -36,6 +36,30 @@ export const EVERY_ANIMATION = `(function every(root) {
 export const HELD_FRAMES = 2;
 
 /**
+ * The source of an in-page function `() => Promise<void>` that settles in the next frame drawn: at a resize observer's
+ * first report of the root, which every drawn frame gives and no page clock holds (`page.clock` holds
+ * `requestAnimationFrame`). The root is observed from a task of its own (a message, which no page clock holds either).
+ * A wait that counts frames asks for the next one in the microtasks of the report that ended the last, and an
+ * observation begun while resize observers report is left undelivered there: Chromium and Firefox raise "ResizeObserver
+ * loop completed with undelivered notifications" for it, each time, and WebKit raises it as a page error — which a test
+ * that counts them (src/resize-loop.test.ts) takes for the page's. Observed from a message, the root is reported in the
+ * frame after that report: one frame a call, as `nextFrame()` (src/primitives/motion.ts) observes it.
+ */
+const NEXT_FRAME = `(() =>
+  new Promise((resolve) => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      resolve(undefined);
+    });
+    const soon = new MessageChannel();
+    soon.port1.onmessage = () => {
+      soon.port1.close();
+      observer.observe(document.documentElement);
+    };
+    soon.port2.postMessage(0);
+  }))`;
+
+/**
  * The source of an in-page expression whose value is a function `(animation) => Promise<void>` that settles once
  * `animation` is out of motion: it has finished, it was cancelled, or it has stayed paused through `HELD_FRAMES` drawn
  * frames — whether it was paused when asked or while it was waited for (the carousel's autoplay fill, held as the
@@ -43,28 +67,12 @@ export const HELD_FRAMES = 2;
  * drawn frame gives and no page clock holds (`page.clock` holds `requestAnimationFrame`, and with it the frame that
  * plays a held entrance: a held clock holds that motion too). In a hidden document no frame is drawn, and nothing holds
  * a motion for one: a paused animation is held at once. Each evaluation makes one function, whose waits share their
- * frames. The root is observed from a task of its own (a message, which no page clock holds either): the wait asks for
- * the next frame in the microtasks of the report that ended the last one, and an observation begun while resize
- * observers report is left undelivered there — every engine raises "ResizeObserver loop completed with undelivered
- * notifications" for it, once a frame, which a test that counts them (src/resize-loop.test.ts) takes for the page's.
- * For a script the test writes into the page itself, as `EVERY_ANIMATION`.
+ * frames, each asked for from a task of its own (`NEXT_FRAME`). For a script the test writes into the page itself, as
+ * `EVERY_ANIMATION`.
  */
 export const OUT_OF_MOTION = `(() => {
   let next = null;
-  const frame = () =>
-    (next ??= new Promise((resolve) => {
-      const observer = new ResizeObserver(() => {
-        observer.disconnect();
-        next = null;
-        resolve(undefined);
-      });
-      const soon = new MessageChannel();
-      soon.port1.onmessage = () => {
-        soon.port1.close();
-        observer.observe(document.documentElement);
-      };
-      soon.port2.postMessage(0);
-    }));
+  const frame = () => (next ??= (${NEXT_FRAME})().then(() => (next = null, undefined)));
   return (animation) => {
     let settled = false;
     const ended = animation.finished.then(() => undefined, () => undefined).finally(() => (settled = true));
@@ -86,21 +94,15 @@ export const OUT_OF_MOTION = `(() => {
  * test's pause of a motion at its start looks the same: the component played it on from that frame (a number ticker's
  * width, read wider than it began once a frame or two had passed). It waits `HELD_FRAMES` drawn frames — a resize
  * observer's first report of the root, which every drawn frame gives and no page clock holds, as the component's own
- * wait under a held clock — and pauses each motion played in them again at the time it was paused at. In a hidden
- * document no frame is drawn, and no motion is held: it returns at once. For a script the test writes into the page.
+ * wait under a held clock, each asked for from a task of its own (`NEXT_FRAME`) — and pauses each motion played in
+ * them again at the time it was paused at. In a hidden document no frame is drawn, and no motion is held: it returns at
+ * once. For a script the test writes into the page.
  */
 export const KEEP_PAUSED = `(async (motions) => {
   const at = motions.map((animation) => [animation, animation.currentTime]);
   if (document.visibilityState === 'hidden') return;
-  for (let frame = 0; frame < ${HELD_FRAMES}; frame++) {
-    await new Promise((resolve) => {
-      const observer = new ResizeObserver(() => {
-        observer.disconnect();
-        resolve(undefined);
-      });
-      observer.observe(document.documentElement);
-    });
-  }
+  const frame = ${NEXT_FRAME};
+  for (let drawn = 0; drawn < ${HELD_FRAMES}; drawn++) await frame();
   for (const [animation, time] of at) {
     if (animation.playState !== 'running') continue;
     animation.pause();
@@ -136,14 +138,14 @@ export const EVERY_PRESSED = `(function every(root) {
  * an element of its own, as the press itself reads it.
  *
  * A held page clock holds both timers: where a page clock stands in for the page's timers, the state is taken as held
- * once the page's time has stood still through `HELD_FRAMES` drawn frames (a resize observer's first report of the
- * root, which no page clock holds), as a motion is (`OUT_OF_MOTION`). In a hidden document no frame is drawn: there it
- * is held at once. Where the timers are the browser's own, no clock can hold the page's time, and this function's timer
- * alone ends the wait: time standing still through frames says nothing there. Firefox's `performance.now()` counts
- * whole milliseconds, and after a task that kept the page busy past a frame it reports the resize observations of the
- * frames it owes one right after another, in the same millisecond — so a press let go, on a loaded machine, was taken
- * as held by a clock and the wait returned with its state still shown. Each evaluation makes one function. For a
- * script the test writes into the page itself, as `EVERY_ANIMATION`.
+ * once the page's time has stood still through `HELD_FRAMES` drawn frames (`NEXT_FRAME`, which no page clock holds), as
+ * a motion is (`OUT_OF_MOTION`). In a hidden document no frame is drawn: there it is held at once. Where the timers are
+ * the browser's own, no clock can hold the page's time, and this function's timer alone ends the wait: time standing
+ * still through frames says nothing there. Firefox's `performance.now()` counts whole milliseconds, and after a task
+ * that kept the page busy past a frame it reports the resize observations of the frames it owes one right after
+ * another, in the same millisecond — so a press let go, on a loaded machine, was taken as held by a clock and the wait
+ * returned with its state still shown. Each evaluation makes one function. For a script the test writes into the page
+ * itself, as `EVERY_ANIMATION`.
  */
 export const PRESS_LET_GO = `(() => {
   const shown = (el) => el.matches('[data-pressed]:not([data-pressed="none"])');
@@ -158,14 +160,7 @@ export const PRESS_LET_GO = `(() => {
     probe.remove();
     return Number.isFinite(hold) ? hold : 0;
   };
-  const frame = () =>
-    new Promise((resolve) => {
-      const observer = new ResizeObserver(() => {
-        observer.disconnect();
-        resolve(undefined);
-      });
-      observer.observe(document.documentElement);
-    });
+  const frame = ${NEXT_FRAME};
   const ownTimers = /\\[native code\\]/.test(Function.prototype.toString.call(setTimeout));
   return (el) =>
     new Promise((resolve) => {
