@@ -510,7 +510,7 @@ export const RULES = {
       'src/components/rating/rating.test.ts': 2,
       'src/components/resizable-frame/resizable-frame.test.ts': 6,
       'src/components/scroll-area/scroll-area.test.ts': 3,
-      'src/components/search/search.test.ts': 63,
+      'src/components/search/search.test.ts': 35,
       'src/components/segmented-button/segmented-button.test.ts': 8,
       'src/components/select-field/select-field.test.ts': 1,
       'src/components/select/select.test.ts': 25,
