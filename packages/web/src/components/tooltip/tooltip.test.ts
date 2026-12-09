@@ -183,6 +183,33 @@ test.describe('opening and closing', () => {
     expect(await log(page)).toEqual(['a:true', 'a:false', 'a:true', 'a:false']);
   });
 
+  // How a long-press ends is heard through the one pair of listeners on the window kept from the tooltip's connection
+  // (src/primitives/document-pointer-moves.ts), never a pair added at each long-press and taken off as the finger lifts:
+  // Playwright's WebKit on Linux spends 6–12 ms on each `pointerup` or `pointercancel` listener added or taken off
+  // (test/window-listeners.ts). The first long-press is left out of the count, as the first hover is in TIP-1's.
+  test('TIP-3: from one long-press to the next — the finger lifted, or the touch cancelled — no pointer listener is added to the window or the document or taken off, and the tooltip still stays for the touch timeout and then closes', async ({ page }) => {
+    await mount(page, [f('a', {})], { touch: '600ms' });
+    await pauseClock(page);
+    const longPressEndedBy = async (end: 'pointerup' | 'pointercancel') => {
+      expect(await longPress(page), end).toBe(true);
+      expect(await isOpen(page, 'a'), end).toBe(true);
+      // A mouse's release is not the finger's: it ends nothing, and the tooltip stays past the touch timeout.
+      await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', bubbles: true, composed: true })));
+      await page.clock.runFor(1200);
+      expect(await isOpen(page, 'a'), `${end}: after a mouse's release`).toBe(true);
+      await touch(page, end, 'anchor');
+      await page.clock.runFor(599);
+      expect(await isOpen(page, 'a'), `${end}: within the touch timeout`).toBe(true);
+      await page.clock.runFor(1);
+      expect(await isOpen(page, 'a'), `${end}: at the touch timeout`).toBe(false);
+    };
+    await longPressEndedBy('pointerup');
+    await countListeners(page, 'pointer(move|over|up|cancel)');
+    await longPressEndedBy('pointerup');
+    await longPressEndedBy('pointercancel');
+    expect([await log(page), await listenersCounted(page)]).toEqual([['a:true', 'a:false', 'a:true', 'a:false', 'a:true', 'a:false'], []]);
+  });
+
   test('TIP-1: the gap between the anchor and the tooltip counts as hover, so it stays hoverable at a hide delay of 0; the gap is not drawn and takes no press', async ({ page }) => {
     await mount(page, [f('a', { hideDelay: 0 })]);
     await pauseClock(page);
@@ -914,6 +941,56 @@ test.describe('placement', () => {
         return Math.max(...[...range.getClientRects()].map((rect) => rect.right));
       });
       expect(box.right - inked, part).toBeCloseTo(inset, 0);
+    }
+  });
+
+  // The start edge of a tooltip aligned at the start is the edge it writes — right to left its right edge — so it stays
+  // on the anchor's when the container's width changes, before anything places it again. Its follow loop is made one
+  // frame late for the test (its check deferred to the next frame, and put back afterwards): what the frame of the
+  // change drew is read in that next frame, before the deferred check places it again.
+  test('TIP-9, TIP-20, TIP-22: above or below its anchor and aligned at the start, its start edge stays on the anchor’s when its text changes its width, in either direction — drawn so in the frame of the change, with its follow loop a frame late', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 600 });
+    const rtl = (id: string, props: Fixture['props']): Fixture => ({ ...f(id, props), direction: 'rtl' });
+    await mount(page, [f('ltr', { placement: 'top-start' }), rtl('rtl', { placement: 'top-start' }), rtl('rtl-below', { placement: 'bottom-start' })]);
+    for (const id of ['ltr', 'rtl', 'rtl-below']) {
+      await anchorAt(page, id, 380, 280);
+      await openIt(page, id);
+      for (const text of ['Move the selected files to the trash', 'Move to trash']) {
+        const seen = await tip(page, id).evaluate(async (el: HTMLElement, words) => {
+          const following = (el as unknown as { following: { options: { check: () => boolean } } }).following;
+          const check = following.options.check;
+          const surface = el.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+          const anchor = el.querySelector('tanrei-button')!;
+          const edgesOf = (element: Element) => {
+            const box = element.getBoundingClientRect();
+            return { left: box.left, right: box.right, width: box.width };
+          };
+          const before = edgesOf(surface);
+          try {
+            const drawn = new Promise<{ surface: ReturnType<typeof edgesOf>; anchor: ReturnType<typeof edgesOf> }>((resolve) => {
+              following.options.check = () => {
+                requestAnimationFrame(() => {
+                  const now = edgesOf(surface);
+                  // The first frame that drew the new width, read before anything places the container again.
+                  if (now.width !== before.width) resolve({ surface: now, anchor: edgesOf(anchor) });
+                  check();
+                });
+                return false;
+              };
+            });
+            (el as unknown as { text: string }).text = words;
+            return { before, ...(await drawn) };
+          } finally {
+            following.options.check = check;
+          }
+        }, text);
+        const [start, anchorStart] = id === 'ltr' ? [seen.surface.left, seen.anchor.left] : [seen.surface.right, seen.anchor.right];
+        expect(seen.surface.width, `${id}, "${text}": its width changed`).not.toBeCloseTo(seen.before.width, 0);
+        expect(start, `${id}, "${text}": its start edge on the anchor's in the frame of the change`).toBeCloseTo(anchorStart, 0);
+        await settle(page);
+        const [a, s] = [edges(await bounds(anchor(page, id))), edges(await bounds(surface(page, id)))];
+        expect(id === 'ltr' ? s.left : s.right, `${id}, "${text}": and where it settles`).toBeCloseTo(id === 'ltr' ? a.left : a.right, 0);
+      }
     }
   });
 

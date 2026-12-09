@@ -267,6 +267,15 @@ export class TanreiTooltip extends TanreiElement {
    * from one hover to the next (WebKit on Linux restyles the whole document for that).
    */
   private readonly moves = new DocumentPointerMoves(this, (event) => this.onPointerMove(event));
+  /**
+   * TIP-3: how a touch long-press ends — the window's `pointerup` or `pointercancel` — heard from the long-press until it
+   * ends by the one pair of listeners `DocumentPointerMoves` keeps from the first connection, never a pair added at each
+   * long-press and taken off as it ends (a `pointerup` or `pointercancel` listener added to the window or the document
+   * or taken off it cost 6–12 ms each in WebKit on Linux). It follows no move. Heard at the window, in the capture
+   * phase, the end comes sooner than it did at the document, and nothing it is read with has changed by then: the
+   * touch timeout starts from the finger's lift, whatever handles the release after it.
+   */
+  private readonly touchEnd = new DocumentPointerMoves(this, null, (event) => this.onTouchEnd(event));
   private keyboard = false;
   /** TIP-4, TIP-6: closed by Escape, an activation or a press on it: it stays closed until the pointer comes back or focus does. */
   private dismissed = false;
@@ -579,15 +588,13 @@ export class TanreiTooltip extends TanreiElement {
     this.dismissed = false;
     this.touchShown = true;
     this.setBySelf(true);
-    document.addEventListener('pointerup', this.onTouchEnd, true);
-    document.addEventListener('pointercancel', this.onTouchEnd, true);
+    this.touchEnd.follow(true);
   };
 
   /** The finger lifted: it stays for the touch timeout (TIP-17: 0 closes it now, having shown for the whole press). */
   private readonly onTouchEnd = (event: PointerEvent) => {
     if (event.pointerType !== 'touch') return;
-    document.removeEventListener('pointerup', this.onTouchEnd, true);
-    document.removeEventListener('pointercancel', this.onTouchEnd, true);
+    this.touchEnd.follow(false);
     clearTimeout(this.touchTimer);
     const close = () => {
       this.touchShown = false;
@@ -698,7 +705,14 @@ export class TanreiTooltip extends TanreiElement {
     });
     this.side = at.side;
     surface.style.top = own(at.top);
-    surface.style.left = own(at.left);
+    // TIP-9, TIP-20, TIP-22: above or below its anchor with its start edge on the anchor's, the start edge is the one
+    // written — right to left the right one, counted from the right edge of its window (as `fromViewportRight` counts
+    // it for the browser's) — so that the layout keeps it on the anchor's when the container's width changes (its text,
+    // the page's rule on it), placed again or not. Right to left, a `left` written moved the start edge with every change
+    // of the width, and it stood on the anchor's only once the follow loop had placed it again.
+    const byRight = rtl && (placement === 'top-start' || placement === 'bottom-start');
+    surface.style.left = byRight ? '' : own(at.left);
+    surface.style.right = byRight ? own(frame.width - at.left - size.width) : '';
     // TIP-15: the side it grows from, and whether it covers its anchor (then from its middle): read by its appearance.
     surface.dataset.side = at.side;
     surface.toggleAttribute('data-held', at.held);
@@ -767,8 +781,7 @@ export class TanreiTooltip extends TanreiElement {
     this.lastLayout = '';
     document.removeEventListener('pointerdown', this.onDocumentPress, true);
     window.removeEventListener('keydown', this.onEscape, true);
-    document.removeEventListener('pointerup', this.onTouchEnd, true);
-    document.removeEventListener('pointercancel', this.onTouchEnd, true);
+    this.touchEnd.follow(false);
   }
 
   /**
