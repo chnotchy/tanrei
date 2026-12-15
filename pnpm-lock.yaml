@@ -198,22 +198,22 @@ importers:
         version: 0.42.6(astro@7.4.12(@types/node@24.13.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(supports-color@8.1.1)(typescript@6.0.3)
       '@fontsource-variable/inter':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.2
       '@fontsource-variable/material-symbols-outlined':
         specifier: ^5.3.7
-        version: 5.3.9
+        version: 5.3.13
       '@fontsource-variable/material-symbols-rounded':
         specifier: ^5.3.7
-        version: 5.3.9
+        version: 5.3.13
       '@fontsource-variable/noto-sans-jp':
         specifier: ^5.3.0
-        version: 5.3.1
+        version: 5.3.2
       '@fontsource-variable/roboto':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@fontsource-variable/roboto-mono':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@tanrei/studio':
         specifier: workspace:*
         version: link:../../packages/studio
@@ -454,25 +454,25 @@ importers:
     dependencies:
       '@fontsource-variable/inter':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.2
       '@fontsource-variable/material-symbols-outlined':
         specifier: ^5.3.7
-        version: 5.3.9
+        version: 5.3.13
       '@fontsource-variable/material-symbols-rounded':
         specifier: ^5.3.7
-        version: 5.3.9
+        version: 5.3.13
       '@fontsource-variable/noto-sans-arabic':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@fontsource-variable/noto-sans-jp':
         specifier: ^5.3.0
-        version: 5.3.1
+        version: 5.3.2
       '@fontsource-variable/roboto':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@fontsource-variable/roboto-mono':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@material/material-color-utilities':
         specifier: ^0.4.0
         version: 0.4.0
@@ -564,19 +564,19 @@ importers:
         version: 0.11.0
       '@fontsource-variable/inter':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.2
       '@fontsource-variable/material-symbols-outlined':
         specifier: ^5.3.7
-        version: 5.3.9
+        version: 5.3.13
       '@fontsource-variable/material-symbols-rounded':
         specifier: ^5.3.7
-        version: 5.3.9
+        version: 5.3.13
       '@fontsource-variable/roboto':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@fontsource-variable/roboto-mono':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@playwright/test':
         specifier: ^1.63.0
         version: 1.63.0
@@ -1927,26 +1927,26 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.2':
     resolution: {integrity: sha512-SNI7EgUSiADqbqUzzMbj1ZeC/r2pa5eg3KyFOGAd3a7EsIA4qzjXQLp+ODWQtHVDKFCdGs4J3ovSJUqvKIK96g==}
 
-  '@fontsource-variable/inter@5.3.0':
-    resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
+  '@fontsource-variable/inter@5.3.2':
+    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
 
-  '@fontsource-variable/material-symbols-outlined@5.3.9':
-    resolution: {integrity: sha512-Q4rqYIHWgXJ07+mq8e+8/UOtfKjbi9EEwjJOdaXRtGpeMfmzujBjfeZn4hVewghPl8aljwOAQfTMXLLslP8EKg==}
+  '@fontsource-variable/material-symbols-outlined@5.3.13':
+    resolution: {integrity: sha512-vt7HAs0RDwFXL+hOUX+F/noIRYfgnz7LriW8eAh94xeLIwj292PuZEkFCRtR1aBZ9EkvL+/9ul1gg0AbT3tSeA==}
 
-  '@fontsource-variable/material-symbols-rounded@5.3.9':
-    resolution: {integrity: sha512-gM663V+62mQ7wUcXyWs/eU27ZSMHT0F5f43mus/RgwkeExZj+rnnYlvGm4QVBrJlL/zX9XRYIdyU/fhbFcJtxA==}
+  '@fontsource-variable/material-symbols-rounded@5.3.13':
+    resolution: {integrity: sha512-28HRa168hCQWBaHXFv61R+zZG6J/61lN5FEPayJ/cqAuXxjIJqa73qgzFwvnxWXv9Ob9ykMew5aQKG7P8qW5yg==}
 
-  '@fontsource-variable/noto-sans-arabic@5.3.0':
-    resolution: {integrity: sha512-Rz8+DBzza3//cmN+DBQajJhx3x+Dx12eUgnQsTOgPWbOT0+In6APmE8z4I/QQnUWfAx+s8l93+60qDT5vJH1sA==}
+  '@fontsource-variable/noto-sans-arabic@5.3.1':
+    resolution: {integrity: sha512-fNsU9VEq01HZzVZnRr0KBE2RGEFDgTKorjHloJnssqFPxon1edQ5K0IcRyijbe+eFJ351BnzraW4k/VdQmf8fg==}
 
-  '@fontsource-variable/noto-sans-jp@5.3.1':
-    resolution: {integrity: sha512-/anGvJFc5y36f8DJ+3TSh2+KAvaRLA9PaLUMvneeY5s4j8m+8X4F3lE/sjTuG9YI5BX4sykvCk4TuJMG7ecMRQ==}
+  '@fontsource-variable/noto-sans-jp@5.3.2':
+    resolution: {integrity: sha512-cTSTDvPrhRmsn1Ks55chkQ364Tem6a0MVrFhgscMPf62CP6+vK27s3mLSZMyB0hwte7HafZ+g1EBtltPZGaJIA==}
 
-  '@fontsource-variable/roboto-mono@5.3.0':
-    resolution: {integrity: sha512-h5r+KY/6qy8JEOj33JgcrFO81YAnvrc1EAwMpl/EPJLb2OIvOy0/jmB5M7qs7x/uXk5JUP5Ux4LrkeOK7faHkQ==}
+  '@fontsource-variable/roboto-mono@5.3.1':
+    resolution: {integrity: sha512-i+PJzeOpP5jZz02xSLYSW/plI1G7AVal17ar4w4JIjVb7QupvZx4sU4UWThE+7JhvmVYlYfb25SJgKLyHuR7HA==}
 
-  '@fontsource-variable/roboto@5.3.0':
-    resolution: {integrity: sha512-BoaaZiQf8fgtxv07KXkTwx1bKz/EoqIlTXq2OOKKXINxp6qXWdnlChqV+hSaDANS49yyUASFl3OVBMMDTCIHFA==}
+  '@fontsource-variable/roboto@5.3.1':
+    resolution: {integrity: sha512-EwmnbMFAw4WSkTuo6P2UFdOxW5EEN/A2dVMWy1w22/NXbH2yo0opHgaN95lbdKYoGsWBv11LbTesm8oX42DijQ==}
 
   '@github/catalyst@1.8.1':
     resolution: {integrity: sha512-dnN4WWpbeuQvA17LvsGdlXEueJdBk9y+I+WO5pdNpoHNOXPsFcz3hJrq1iRmdsNgQOf4S8e83axtwIxvG62eWA==}
@@ -7843,19 +7843,19 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.2
 
-  '@fontsource-variable/inter@5.3.0': {}
+  '@fontsource-variable/inter@5.3.2': {}
 
-  '@fontsource-variable/material-symbols-outlined@5.3.9': {}
+  '@fontsource-variable/material-symbols-outlined@5.3.13': {}
 
-  '@fontsource-variable/material-symbols-rounded@5.3.9': {}
+  '@fontsource-variable/material-symbols-rounded@5.3.13': {}
 
-  '@fontsource-variable/noto-sans-arabic@5.3.0': {}
+  '@fontsource-variable/noto-sans-arabic@5.3.1': {}
 
-  '@fontsource-variable/noto-sans-jp@5.3.1': {}
+  '@fontsource-variable/noto-sans-jp@5.3.2': {}
 
-  '@fontsource-variable/roboto-mono@5.3.0': {}
+  '@fontsource-variable/roboto-mono@5.3.1': {}
 
-  '@fontsource-variable/roboto@5.3.0': {}
+  '@fontsource-variable/roboto@5.3.1': {}
 
   '@github/catalyst@1.8.1': {}
 
