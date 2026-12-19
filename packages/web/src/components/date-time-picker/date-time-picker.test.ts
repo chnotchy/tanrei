@@ -23,6 +23,7 @@ import { expectScrimTakenAwayAtClose } from '../../../test/scrim-at-close.js';
 import { controlledElements, controlledInTree } from '../../../test/controlled-list.js';
 import { STACKED_DIALOG, STACKED_LAYER, addStackedSurfaces, expectStackedInOrder } from '../../../test/stacked-surfaces.js';
 import { askForFrame, rewrite } from '../../../test/frame-asked.js';
+import { restyle } from '../../../test/restyle.js';
 import { countDrawnFrames, drawnErrors, drawnSince, lateLabelFace } from '../../../test/label-faces.js';
 
 const spec = loadSpec('date-time-picker');
@@ -314,6 +315,34 @@ test.describe('presentation, focus and closing', () => {
     await keyboard(0);
     await expect.poll(() => bounds(s)).toEqual(before);
   });
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test(`DTM-2, DTM-9, DTM-35, DTM-41: a docked picker that takes the horizontal layout in the room below its anchor, and so is wider than the room beyond the anchor's start edge, is drawn from the first frame of its opening as wide as it rests and where it rests, shifted inside the window margins (${dir})`, async ({ page }) => {
+      // As wide as the room beyond the edge each placement wrote, the docked time picker in a window 480 px wide was
+      // first drawn 388 px wide against the window's far edge, and crept a viewport margin wider each frame as the
+      // next placement shifted it back by that margin, to 464 px a dozen frames later.
+      await mount(page, [docked('d', { mode: 'time', value: '07:30', hourCycle: 'h12' })], { dir });
+      // The anchor mid-window: below it the vertical layout overflows the room, so the picker takes the horizontal one
+      // (DTM-9), wider than the room from the anchor's start edge to the window's far edge.
+      await restyle(opener(page, 'd'), { position: 'fixed', top: '320px', 'inset-inline-start': '240px' });
+      const s = surface(page, 'd');
+      const probe = (el: Element) => {
+        const style = getComputedStyle(el);
+        return { width: Number.parseFloat(style.width), left: Number.parseFloat(style.left) };
+      };
+      const seen = await sampleFrames(s, () => host(page, 'd').evaluate((el: HTMLElement & { open: boolean }) => (el.open = true)), { probe, elements: false });
+      const vm = await resolveToken(page, T('docked-viewport-margin'));
+      const { width, left } = seen.rest.probe as { width: number; left: number };
+      expect(await s.evaluate((el: HTMLElement) => el.dataset.layout), 'the horizontal layout, in the room below the anchor').toBe('horizontal');
+      expect(width, 'at rest, as wide as the window less its margins').toBeCloseTo(480 - 2 * vm, 1);
+      expect(left, 'at rest, the margin inside the window').toBeCloseTo(vm, 1);
+      const off = seen.frames.filter((frame) => Math.abs(Number(frame.probe.width) - width) > 0.5 || Math.abs(Number(frame.probe.left) - left) > 0.5);
+      expect(
+        off.map((frame) => `frame ${frame.index}: ${frame.probe.width} wide at ${frame.probe.left}`),
+        `every frame from the opening draws it ${width} px wide at ${left} px`,
+      ).toEqual([]);
+    });
+  }
 
   test('DTM-51: an open docked picker whose anchor is no longer drawn — display none, taken out of the page, skipped by content-visibility — emits close once with the reason anchor-hidden and no change, and focus does not stay in it; a modal picker whose opener is hidden stays open', async ({ page }) => {
     await mount(page, [docked('d', { value: '2026-09-17' }), modal('m', { value: '2026-09-17' })]);

@@ -128,11 +128,15 @@ export const styles = css`
      elevation and corners. Its placement reads its two lengths through real properties. */
   /* DTM-2, DTM-36: never wider than the window less docked.viewport-margin on each side (100% is the window's width,
      the containing block of a fixed box in the top layer, without its scroll bar): capped at the whole window, a docked
-     date picker in a window 320 px wide was 320 px wide and stood against both of its edges. */
+     date picker in a window 320 px wide was 320 px wide and stood against both of its edges. Under that cap it is as
+     wide as its content, wherever its edge is written: the width the placement measures is the width it draws once
+     placed. As wide as the room beyond its edge (fit-content), it shrank into the room right of the edge each
+     placement wrote, and grew a viewport margin wider each frame as the next placement moved it back by that margin:
+     drawn first 388 px wide in a window 480 px wide, it crept to 464 px over a dozen frames. */
   .surface.docked {
     position: fixed;
     inset: auto;
-    inline-size: fit-content;
+    inline-size: max-content;
     max-inline-size: calc(100% - 2 * ${t('docked-viewport-margin')});
     background: ${t('docked-container-color')};
     box-shadow: ${t('docked-container-elevation')};
