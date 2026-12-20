@@ -132,14 +132,16 @@ export const styles = css`
      of the placeholder (.hint) makes as tall as its lines, bounded by minRows and maxRows. A width or a text style that
      changes them changes its height in the frame of the change, and no script writes a height for it, so nothing is
      written in a resize observer's report. It is not sized by its placeholder where the browser sizes it by its text:
-     WebKit does so past maxRows. An empty placeholder has no copy (Chromium matches it as shown). */
+     WebKit does so past maxRows. An empty placeholder has no copy (Chromium matches it as shown).
+     The copy asks the box whether the placeholder shows (:has()), never the text area beside it (+): WebKit restyles
+     no sibling of a text area whose value a script empties, so the copy kept no height and the box fell to none. */
   textarea.input:placeholder-shown:not([placeholder='']) {
     field-sizing: fixed;
     position: absolute;
     inset: 0;
     block-size: auto;
   }
-  .input:placeholder-shown + .hint {
+  .box:has(> .input:placeholder-shown) > .hint {
     block-size: auto;
     min-block-size: calc(var(--_rows-min, 1) * var(--_line));
     max-block-size: calc(var(--_rows-max) * var(--_line));
@@ -166,7 +168,7 @@ export const styles = css`
        have no calc-size(). */
     @supports (block-size: calc-size(auto, round(up, size / 1px - 0.05, 1) * 1px)) {
       textarea.input,
-      .input:placeholder-shown + .hint {
+      .box:has(> .input:placeholder-shown) > .hint {
         block-size: calc-size(auto, round(up, size / var(--_line) - 0.05, 1) * var(--_line));
       }
     }
