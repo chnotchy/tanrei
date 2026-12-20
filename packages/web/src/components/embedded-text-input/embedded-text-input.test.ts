@@ -596,6 +596,49 @@ test.describe('behavior', () => {
     await expect.poll(() => host(page, 'empty').evaluate((el) => [el.shadowRoot!.querySelector<HTMLElement>('.box')!.style.blockSize, el.shadowRoot!.querySelector('.box')!.hasAttribute('data-resizing')])).toEqual(['', false]);
   });
 
+  test('ETI-8, ETI-22: a multi-line value emptied while a placeholder longer than a line is set — by setting value, or by the person deleting its last character — is one motion from the height shown to the placeholder’s lines, up from one line and down from eight, through heights in between, with rowschange said at the height shown; never the jump the placeholder’s own layout makes in the frame the value empties', async ({ page }) => {
+    const LONG = 'Write what you want every member of the planning group to read before the meeting on Thursday';
+    const cases = [
+      ['up', 'a', `el.value = ''; el.performUpdate?.()`],
+      ['down', '1\n2\n3\n4\n5\n6\n7\n8', `el.value = ''; el.performUpdate?.()`],
+      ['deleted', 'a', `document.execCommand('delete')`],
+    ] as const;
+    await mount(
+      page,
+      cases.map(([id, value]) => fx(id, { multiline: true, placeholder: LONG, value })),
+      { reducedMotion: false },
+    );
+    const one = await line(page, 'up');
+    for (const [id] of cases) await restyle(host(page, id), { 'inline-size': '260px' });
+    for (const [id] of cases) await expect.poll(async () => Math.round((await box(host(page, id))).width)).toBe(260);
+    for (const [id, value, act] of cases) {
+      const lines = value.split('\n').length;
+      // The placeholder's lines at this width, measured on a copy of the native element: what the motion ends at.
+      const { drawn } = await placeholderLines(page, id);
+      expect(drawn, `${id}: the placeholder wraps, to fewer lines than eight`).toBeGreaterThanOrEqual(3);
+      expect(drawn).toBeLessThan(8);
+      near(await heightOf(page, id), lines * one, `${id}: ${lines} lines before`);
+      const emptied = await sample(page, id, act);
+      expect(emptied.running, `${id}: one motion`).toBe(1);
+      near(emptied.from, lines * one, `${id}: the height shown`);
+      near(emptied.samples![0]!, lines * one, `${id}: the motion begins at the height shown`);
+      const up = drawn > lines;
+      for (let i = 1; i < emptied.samples!.length; i++) {
+        if (up) expect(emptied.samples![i]!, `${id}: never lower than the one before`).toBeGreaterThan(emptied.samples![i - 1]!);
+        else expect(emptied.samples![i]!, `${id}: never higher than the one before`).toBeLessThan(emptied.samples![i - 1]!);
+      }
+      expect(emptied.half, `${id}: through a height in between`).toBeGreaterThan(Math.min(lines, drawn) * one + 1);
+      expect(emptied.half).toBeLessThan(Math.max(lines, drawn) * one - 1);
+      near(emptied.to, drawn * one, `${id}: as tall as the placeholder's lines`);
+      // ETI-10: the number of lines is said while the height is still the one shown.
+      expect(emptied.told, `${id}: rowschange`).toEqual([`${drawn}@${Math.round(lines * one)}`]);
+      await expect
+        .poll(() => host(page, id).evaluate((el) => [el.shadowRoot!.querySelector<HTMLElement>('.box')!.style.blockSize, el.shadowRoot!.querySelector('.box')!.hasAttribute('data-resizing'), el.shadowRoot!.querySelector('.input')!.matches(':placeholder-shown')]))
+        .toEqual(['', false, true]);
+      near(await heightOf(page, id), drawn * one, `${id}: at rest`);
+    }
+  });
+
   test('ETI-8: at every rendered frame of the motion a typed line break starts — in a holder at the top of its column and in one docked at the bottom of a column, which grows upward — the first line stays at the box’s top edge and the box never scrolls, because the caret on a line the box does not hold yet is not revealed by scrolling the box', async ({ page }) => {
     // The two holders, each with one line of text: one at the top of its stage, one docked at the bottom of a column
     // 400 px tall, as a conversation's composer is.
