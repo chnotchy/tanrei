@@ -46,6 +46,9 @@ export interface TanreiTooltipToggleDetail {
   open: boolean;
 }
 
+/** A box in the window's pixels. */
+type Box = { x: number; y: number; width: number; height: number };
+
 /**
  * TIP-9, TIP-20, TIP-22: the edges of the container that hold its place, as the window has them. Along the side it
  * stands on, the edge it is aligned by: above or below the anchor its start or end edge (right to left, its right or left
@@ -650,32 +653,22 @@ export class TanreiTooltip extends TanreiElement {
 
   /**
    * TIP-9: the window the container is kept in, in the window's pixels: the browser's, or, in place (`inline`), the
-   * padding box of the positioned ancestor that stands for it, where the container's `top` and `left` are counted from.
+   * padding box of the positioned ancestor that stands for it. `origin` is the box the container's edges are counted
+   * from: the same one, but in place with no positioned ancestor. `offsetParent` then says `body`, whose box keeps the
+   * container, while the browser counts from the initial containing block — as large as its window, at the page's start.
    */
-  private frame(surface: HTMLElement): { x: number; y: number; width: number; height: number } {
+  private frame(surface: HTMLElement): Box & { origin: Box } {
     const root = document.documentElement;
-    if (!this.inline) return { x: 0, y: 0, width: root.clientWidth, height: root.clientHeight };
+    const browser = { x: 0, y: 0, width: root.clientWidth, height: root.clientHeight };
+    if (!this.inline) return { ...browser, origin: browser };
     const parent = (surface.offsetParent as HTMLElement | null) ?? root;
     const box = parent.getBoundingClientRect();
     // Its client lengths are in its own pixels (`cssZoom()`).
     const zoom = cssZoom(parent);
-    return { x: box.x + parent.clientLeft * zoom, y: box.y + parent.clientTop * zoom, width: parent.clientWidth * zoom, height: parent.clientHeight * zoom };
-  }
-
-  /**
-   * TIP-9: the box the container's edges are counted from, in the window's pixels. It is the window's (`frame()`), but in
-   * place with no positioned ancestor: `offsetParent` then says `body`, whose box keeps the container, while the browser
-   * counts its edges from the initial containing block — as large as the browser's window, at the start of the page.
-   */
-  private origin(surface: HTMLElement, frame: { x: number; y: number; width: number; height: number }) {
-    const parent = surface.offsetParent;
-    if (!this.inline || (parent && parent !== document.body)) return frame;
-    if (parent) {
-      const { position, transform } = getComputedStyle(parent);
-      if (position !== 'static' || transform !== 'none') return frame;
-    }
-    const root = document.documentElement;
-    return { x: -window.scrollX, y: -window.scrollY, width: root.clientWidth, height: root.clientHeight };
+    const frame = { x: box.x + parent.clientLeft * zoom, y: box.y + parent.clientTop * zoom, width: parent.clientWidth * zoom, height: parent.clientHeight * zoom };
+    const { position, transform } = getComputedStyle(parent);
+    const unpositioned = (parent === root || parent === document.body) && position === 'static' && transform === 'none';
+    return { ...frame, origin: unpositioned ? { ...browser, x: -window.scrollX, y: -window.scrollY } : frame };
   }
 
   /** TIP-9: places the container against the anchor, in the coordinates of its window; closes when the anchor has gone. */
@@ -736,15 +729,13 @@ export class TanreiTooltip extends TanreiElement {
       keep: this.side,
     });
     this.side = at.side;
-    // TIP-9, TIP-20, TIP-22: the edges written are the ones that hold its place — along the side it stands on, the edge
-    // it is aligned by (its start or end edge above or below the anchor, its top or bottom edge beside it), and across
-    // that side, the edge that faces the anchor — each counted from the matching edge of the box it is placed in
-    // (`origin()`; a right edge as `fromViewportRight` counts it for the browser's window), so that the layout keeps them where they are when the
-    // container's size changes (its text, the page's rule on it), placed again or not. A `left` and a `top` written moved
-    // an end edge, a bottom edge or a right edge with every change of the size, and it stood where it belongs only once
-    // the follow loop had placed it again. Centred on the anchor, no edge holds its place: the left or top one is written.
+    // TIP-9, TIP-20, TIP-22: the edges written are the ones that hold its place (`heldEdges()`), each counted from the
+    // matching edge of the box it is placed in (`frame().origin`; a right edge as `fromViewportRight` counts it for the
+    // browser's window), so that the layout keeps them where they are when the container's size changes (its text, the
+    // page's rule on it), placed again or not. A `left` and a `top` written moved an end edge, a bottom edge or a right
+    // edge with every change of the size, and it stood where it belongs only once the follow loop had placed it again.
     const { x, y } = heldEdges(at.side, placement, rtl);
-    const origin = this.origin(surface, frame);
+    const { origin } = frame;
     const left = at.left + frame.x - origin.x;
     const top = at.top + frame.y - origin.y;
     surface.style.left = x === 'left' ? own(left) : '';
