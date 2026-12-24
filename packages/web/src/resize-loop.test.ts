@@ -908,11 +908,11 @@ const SUBJECTS: Subject[] = [
     ],
   },
   {
-    // Below the start of the element it wraps (TIP-22), away from the window's edges. The tooltip writes its container's
-    // `left`, so right to left — its start edge at the element's right edge (TIP-20) — a container that changes width
-    // must be placed again in the frame of the change: its text, a property, and the page's rule on its text, heard by
-    // nothing but the report of the container, change its width; the box's width moves the element, right to left, and
-    // the container with it (TIP-9). The direction also flips while it is shown (TIP-19).
+    // Below the start of the element it wraps (TIP-22), away from the window's edges. The tooltip writes the edge that
+    // holds its place — its `left`, or right to left its `right` (TIP-20) — so a change of the container's width leaves
+    // it there: its text, a property, and the page's rule on its text, heard by nothing but the report of the container,
+    // change its width. The box's width moves the element, right to left, and the container must be placed again with it
+    // in the frame of the change (TIP-9). The direction also flips while it is shown (TIP-19).
     name: 'tooltip, below the start of the element it wraps, whose text changes width, in either direction (TIP-9, TIP-19, TIP-20, TIP-22)',
     tag: 'tanrei-tooltip',
     props: { text: 'Move to trash', placement: 'bottom-start', open: true },
