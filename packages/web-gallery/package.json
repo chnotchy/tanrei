@@ -1,6 +1,6 @@
 {
   "name": "@tanrei/web-gallery",
-  "version": "0.1.0-next.1",
+  "version": "0.1.0-next.2",
   "description": "Tanrei design system — the presets other than the default system, on the web: their stylesheets, components manifests and entries.",
   "keywords": [
     "design-system",
