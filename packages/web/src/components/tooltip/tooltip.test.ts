@@ -382,6 +382,32 @@ test.describe('opening and closing', () => {
     expect(await log(page)).toEqual(['c:true', 'c:false', 'b:false']);
   });
 
+  // With no positioned ancestor the browser counts the container's edges from the initial containing block, not from
+  // `body`: here a body shorter than the window and set in by a margin, in a page that is scrolled.
+  test('web, TIP-8, TIP-9: inline with no positioned ancestor, each placement is against its anchor, in a page whose body is shorter than the window, has a margin and is scrolled', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 700 });
+    await mount(page, [f('a', {})]);
+    await page.addStyleTag({ content: `html { block-size: 3000px } body { margin: 24px !important; padding: 100px 260px !important; min-block-size: 0 !important; block-size: auto !important }` });
+    await page.evaluate(() => window.scrollTo(0, 60));
+    await tip(page, 'a').evaluate((el: any) => Object.assign(el, { inline: true, open: true }));
+    await askForFrame(page);
+    expect(await surface(page, 'a').evaluate((el: HTMLElement) => el.offsetParent === document.body)).toBe(true);
+    expect(await page.evaluate(() => [document.body.offsetHeight < innerHeight, scrollY])).toEqual([true, 60]);
+    const offset = await resolveToken(page, T('offset'));
+    for (const placement of ['top', 'top-end', 'bottom-start', 'start-bottom', 'end']) {
+      await tip(page, 'a').evaluate((el: any, value) => (el.placement = value), placement);
+      await settle(page);
+      const [s, a] = [edges(await bounds(surface(page, 'a'))), edges(await bounds(anchor(page, 'a')))];
+      if (placement.startsWith('top')) expect(a.top - s.bottom, placement).toBeCloseTo(offset, 0);
+      if (placement.startsWith('bottom')) expect(s.top - a.bottom, placement).toBeCloseTo(offset, 0);
+      if (placement.startsWith('start')) expect(a.left - s.right, placement).toBeCloseTo(offset, 0);
+      if (placement === 'end') expect(s.left - a.right, placement).toBeCloseTo(offset, 0);
+      if (placement === 'top-end') expect(s.right, placement).toBeCloseTo(a.right, 0);
+      if (placement === 'bottom-start') expect(s.left, placement).toBeCloseTo(a.left, 0);
+      if (placement === 'start-bottom') expect(s.bottom, placement).toBeCloseTo(a.bottom, 0);
+    }
+  });
+
   test('TIP-17: show-delay, hide-delay and touch-timeout are milliseconds used as given in place of the tokens, not scaled by the motion dial; 0 opens and closes at once', async ({ page }) => {
     const set = { showDelay: 150, hideDelay: 50, touchTimeout: 250 };
     // Unset, the tokens; set, the values as written, whatever the motion dial says.
@@ -944,15 +970,28 @@ test.describe('placement', () => {
     }
   });
 
-  // The start edge of a tooltip aligned at the start is the edge it writes — right to left its right edge — so it stays
-  // on the anchor's when the container's width changes, before anything places it again. Its follow loop is made one
-  // frame late for the test (its check deferred to the next frame, and put back afterwards): what the frame of the
-  // change drew is read in that next frame, before the deferred check places it again.
-  test('TIP-9, TIP-20, TIP-22: above or below its anchor and aligned at the start, its start edge stays on the anchor’s when its text changes its width, in either direction — drawn so in the frame of the change, with its follow loop a frame late', async ({ page }) => {
+  // The edges a tooltip writes are the ones that hold its place: along the side it stands on, the edge it is aligned by
+  // (its start or end edge above or below the anchor, its top or bottom edge beside it), and across that side, the edge
+  // that faces the anchor — each counted from the matching edge of its window, so right to left an edge at the start is
+  // its right one. The layout then keeps them where they are when the container's size changes, before anything places
+  // it again. Its follow loop is made one frame late for the test (its check deferred to the next frame, and put back
+  // afterwards): what the frame of the change drew is read in that next frame, before the deferred check places it again.
+  test('TIP-9, TIP-20, TIP-22: the edge it is aligned by and the edge that faces its anchor stay where they are when its text changes its size, above, below or beside the anchor, aligned at the start or the end, in either direction — drawn so in the frame of the change, with its follow loop a frame late', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 600 });
-    const rtl = (id: string, props: Fixture['props']): Fixture => ({ ...f(id, props), direction: 'rtl' });
-    await mount(page, [f('ltr', { placement: 'top-start' }), rtl('rtl', { placement: 'top-start' }), rtl('rtl-below', { placement: 'bottom-start' })]);
-    for (const id of ['ltr', 'rtl', 'rtl-below']) {
+    type Edge = 'left' | 'right' | 'top' | 'bottom';
+    // The edges that hold each placement's place, left to right and right to left: across the window, then down it.
+    const held: Record<string, Record<'ltr' | 'rtl', [Edge, Edge]>> = {
+      'top-start': { ltr: ['left', 'bottom'], rtl: ['right', 'bottom'] },
+      'bottom-start': { ltr: ['left', 'top'], rtl: ['right', 'top'] },
+      'top-end': { ltr: ['right', 'bottom'], rtl: ['left', 'bottom'] },
+      'bottom-end': { ltr: ['right', 'top'], rtl: ['left', 'top'] },
+      // Beside it: the edge that faces the anchor, and the top or bottom edge it is aligned by.
+      'start-bottom': { ltr: ['right', 'bottom'], rtl: ['left', 'bottom'] },
+      'end-top': { ltr: ['left', 'top'], rtl: ['right', 'top'] },
+    };
+    const cases = Object.keys(held).flatMap((placement) => (['ltr', 'rtl'] as const).map((direction) => ({ id: `${placement}-${direction}`, placement, direction })));
+    await mount(page, cases.map(({ id, placement, direction }) => ({ ...f(id, { placement }), direction })));
+    for (const { id, placement, direction } of cases) {
       await anchorAt(page, id, 380, 280);
       await openIt(page, id);
       for (const text of ['Move the selected files to the trash', 'Move to trash']) {
@@ -963,7 +1002,7 @@ test.describe('placement', () => {
           const anchor = el.querySelector('tanrei-button')!;
           const edgesOf = (element: Element) => {
             const box = element.getBoundingClientRect();
-            return { left: box.left, right: box.right, width: box.width };
+            return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width };
           };
           const before = edgesOf(surface);
           try {
@@ -984,12 +1023,18 @@ test.describe('placement', () => {
             following.options.check = check;
           }
         }, text);
-        const [start, anchorStart] = id === 'ltr' ? [seen.surface.left, seen.anchor.left] : [seen.surface.right, seen.anchor.right];
-        expect(seen.surface.width, `${id}, "${text}": its width changed`).not.toBeCloseTo(seen.before.width, 0);
-        expect(start, `${id}, "${text}": its start edge on the anchor's in the frame of the change`).toBeCloseTo(anchorStart, 0);
+        const [across, down] = held[placement][direction];
+        const what = `${id}, "${text}"`;
+        expect(seen.surface.width, `${what}: its width changed`).not.toBeCloseTo(seen.before.width, 0);
+        expect(seen.surface[across], `${what}: its ${across} edge where it was, in the frame of the change`).toBeCloseTo(seen.before[across], 0);
+        expect(seen.surface[down], `${what}: its ${down} edge where it was, in the frame of the change`).toBeCloseTo(seen.before[down], 0);
+        // The edge it is aligned by is on the anchor's: across the window above or below it, down the window beside it.
+        const aligned = placement.startsWith('top') || placement.startsWith('bottom') ? across : down;
+        expect(seen.surface[aligned], `${what}: its ${aligned} edge on the anchor's, in the frame of the change`).toBeCloseTo(seen.anchor[aligned], 0);
         await settle(page);
-        const [a, s] = [edges(await bounds(anchor(page, id))), edges(await bounds(surface(page, id)))];
-        expect(id === 'ltr' ? s.left : s.right, `${id}, "${text}": and where it settles`).toBeCloseTo(id === 'ltr' ? a.left : a.right, 0);
+        const s = edges(await bounds(surface(page, id)));
+        expect(s[across], `${what}: its ${across} edge where it settles`).toBeCloseTo(seen.before[across], 0);
+        expect(s[down], `${what}: its ${down} edge where it settles`).toBeCloseTo(seen.before[down], 0);
       }
     }
   });
